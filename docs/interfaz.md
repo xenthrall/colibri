@@ -1,0 +1,56 @@
+# Interfaz
+
+Svelte 5 en modo SPA. Rust es la fuente de verdad: la interfaz muestra lo que
+recibe y pide cambios. No guarda una copia editable del proyecto.
+
+## Archivos
+
+| Archivo | Para qué |
+| --- | --- |
+| `src/lib/api.ts` | El único que llama a Rust |
+| `src/lib/types.ts` | Reflejo de los tipos de Rust |
+| `src/lib/studio.svelte.ts` | Estado de la pantalla y acciones |
+| `src/lib/music.ts`, `grid.ts`, `time.ts` | Tiempo musical, líneas de la regla y textos |
+| `src/lib/clip-drag.svelte.ts` | Seguir el puntero al arrastrar cualquier clip |
+| `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
+| `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
+
+## Componentes
+
+| Carpeta | Contiene |
+| --- | --- |
+| `ui/` | Piezas sin conocimiento de la canción: botones, deslizadores, menús |
+| `shell/` | Marco de la app: barra superior, barra de estado, bienvenida, avisos |
+| `transport/` | Reproducir, grabar, tempo, metrónomo, micrófono |
+| `timeline/` | Regla, bucle, pistas y clips |
+| `drums/` | Caja de ritmos |
+
+Un editor nuevo es una carpeta nueva y se abre en el panel inferior, sin tapar la
+línea de tiempo.
+
+## Cambios continuos
+
+- **Deslizadores**: `studio.editContinuously`. Rust los junta en un solo deshacer.
+- **Arrastres y trazos**: se muestra una vista previa local y se manda **una**
+  edición al soltar. La vista previa se quita cuando Rust responde, para que nada
+  salte.
+
+Mientras algo suena, la interfaz consulta `status` en cada cuadro para mover el
+cursor e iluminar el paso. Eso solo dibuja: nunca decide cuándo suena algo.
+
+## Aspecto
+
+- Los colores salen de `styles/tokens.css`. Violeta es acción, magenta es
+  selección y rojo es grabar o saturación.
+- Lo que comparten todos los clips está en `app.css` (`.clip`, `.clip-name`,
+  `.clip-edge`).
+- Solo iconos de Lucide.
+
+## Teclado y accesibilidad
+
+- Todo botón tiene `title` con su función y su atajo, y foco visible.
+- Los atajos no actúan mientras se escribe.
+- La cuadrícula de pasos es un solo punto de tabulación: flechas para moverse,
+  Enter para activar, `+` y `−` para la intensidad.
+- Con movimiento reducido no hay transiciones.
+- Tamaño mínimo de la ventana: el de `tauri.conf.json`. Nada debe cortarse ahí.

@@ -1,0 +1,58 @@
+# Pruebas
+
+## Comprobaciones
+
+En `src-tauri`:
+
+```bash
+cargo fmt --all --check
+```
+
+```bash
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+```bash
+cargo test --workspace
+```
+
+En la raíz:
+
+```bash
+npm run check
+```
+
+```bash
+npm run build
+```
+
+## Qué está probado
+
+Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el código.
+`testing.rs` tiene proyectos pequeños para reutilizar.
+
+| Tema | Archivo |
+| --- | --- |
+| Ticks a muestras, sin deriva | `model/tempo.rs` |
+| Golpes exactos, bucle, tamaño de bloque, chasquidos, metrónomo | `engine/sequencer.rs` |
+| Repetición, corte de platillos, mezcla de sonidos | `engine/drum_part.rs` |
+| Volumen, paneo, fundidos | `engine/mix.rs` |
+| Guardar, recuperar, abrir versiones anteriores | `files/session.rs` |
+| Alineación de tomas | `studio/recording.rs` |
+
+Todo lo nuevo que suene se prueba también con bloques de 64, 256 y 1024 muestras.
+
+## Probar grabación sin micrófono
+
+Un cable virtual de PipeWire (`pw-loopback`) conecta la salida con la entrada. Antes
+de grabar, comprueba con `pw-link -l` que la app quedó conectada al cable y no al
+micrófono real.
+
+La alineación medida así varía entre 0 y unos 11 ms de una grabación a otra. Es
+una medida del cable virtual, no de una tarjeta real.
+
+## Lo que requiere a una persona
+
+- Cómo suena: baterías, metrónomo, chasquidos.
+- Micrófono real, monitoreo y desconectarlo mientras se graba.
+- Diálogos de archivos y arrastrar archivos a la ventana.

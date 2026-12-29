@@ -19,6 +19,7 @@ pub enum Error {
     NoProject,
     UnknownClip,
     UnknownTrack,
+    UnknownPattern,
     UnknownSource(String),
     UnknownPeakLevel(u32),
 }
@@ -41,6 +42,7 @@ impl fmt::Display for Error {
             Error::NoProject => f.write_str("Primero crea o abre un proyecto."),
             Error::UnknownClip => f.write_str("Ese clip ya no existe."),
             Error::UnknownTrack => f.write_str("Esa pista ya no existe."),
+            Error::UnknownPattern => f.write_str("Ese patrón ya no existe."),
             Error::UnknownSource(source) => {
                 write!(f, "No se encontró el audio «{source}» en el proyecto.")
             }

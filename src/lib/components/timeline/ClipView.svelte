@@ -1,0 +1,192 @@
+<script lang="ts">
+  import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
+  import { createMagnet, dragClip, editFor, visibleLength, type DragMode } from "$lib/dragging";
+  import { getPeaks, levelFor } from "$lib/peaks";
+  import { studio } from "$lib/studio.svelte";
+  import { formatLength } from "$lib/time";
+  import type { Clip, Fade, Project, Track } from "$lib/types";
+  import Waveform from "$lib/components/timeline/Waveform.svelte";
+
+  interface Props {
+    clip: Clip;
+    track: Track;
+    trackIndex: number;
+    project: Project;
+    pixelsPerSample: number;
+    gridSamples: number;
+    /** Part of the timeline worth drawing, in pixels. */
+    visibleFrom: number;
+    visibleTo: number;
+  }
+
+  let {
+    clip: savedClip,
+    track,
+    trackIndex,
+    project,
+    pixelsPerSample,
+    gridSamples,
+    visibleFrom,
+    visibleTo,
+  }: Props = $props();
+
+  const drag = new ClipDrag<Clip>({
+    select: () => (studio.selectedClipId = savedClip.id),
+    canDrag: () => !studio.isRecording,
+    preview: (mode, pixels, free) => {
+      const magnet =
+        studio.settings?.snap && !free
+          ? createMagnet(project, savedClip.id, studio.cursor, gridSamples, pixelsPerSample)
+          : null;
+      const sourceLength = studio.sourceLength(savedClip.source);
+      return dragClip(savedClip, mode, pixels / pixelsPerSample, sourceLength, magnet);
+    },
+    limitRows: (rows) => {
+      const kinds = project.tracks.map((track) => track.content.type);
+      return limitRows(kinds, trackIndex, rows);
+    },
+    commit: (mode, clip, rows) =>
+      studio.edit(editFor(mode, clip, project.tracks[trackIndex + rows].id)),
+  });
+
+  const clip = $derived(drag.clip ?? savedClip);
+  const targetTrack = $derived(project.tracks[trackIndex + drag.rows] ?? track);
+
+  const left = $derived(clip.timelineStart * pixelsPerSample);
+  const width = $derived(clip.length * pixelsPerSample);
+  const from = $derived(Math.min(width, Math.max(0, visibleFrom - left)));
+  const to = $derived(Math.max(0, Math.min(width, visibleTo - left)));
+  const selected = $derived(studio.selectedClipId === savedClip.id);
+  const name = $derived(clip.source.replace(/\.wav$/, ""));
+
+  const density = window.devicePixelRatio || 1;
+  const level = $derived(levelFor(1 / (pixelsPerSample * density)));
+  const source = $derived(savedClip.source);
+  let loaded = $state.raw<{ peaks: Int16Array; level: number } | null>(null);
+  let failed = $state(false);
+
+  $effect(() => {
+    const wanted = level;
+    let current = true;
+    getPeaks(source, wanted).then(
+      (peaks) => {
+        if (!current) return;
+        loaded = { peaks, level: wanted };
+        failed = false;
+      },
+      () => (failed = current),
+    );
+    return () => (current = false);
+  });
+
+  function fadeLine(fade: Fade): number {
+    return fade.length > 0 ? 1 - fade.skipped / fade.length : 1;
+  }
+</script>
+
+{#snippet handle(mode: DragMode, className: string, title: string, style: string)}
+  <span
+    class={className}
+    {style}
+    {title}
+    role="presentation"
+    onpointerdown={(event) => drag.start(event, mode)}
+    onpointermove={(event) => drag.move(event)}
+    onpointerup={(event) => drag.end(event)}
+    onpointercancel={() => drag.cancel()}
+  ></span>
+{/snippet}
+
+<div
+  class={["clip", { selected, muted: targetTrack.muted, dragging: drag.clip }]}
+  style:left={`${left}px`}
+  style:width={`${width}px`}
+  style:transform={drag.offsetY ? `translateY(${drag.offsetY}px)` : undefined}
+  style:--track={`var(--color-track-${targetTrack.color})`}
+  role="button"
+  tabindex="0"
+  aria-pressed={selected}
+  aria-label={`${name}, en ${track.name}, ${formatLength(clip.length, project.sampleRate)}`}
+  onfocus={() => (studio.selectedClipId = savedClip.id)}
+  onpointerdown={(event) => drag.start(event, "move")}
+  onpointermove={(event) => drag.move(event)}
+  onpointerup={(event) => drag.end(event)}
+  onpointercancel={() => drag.cancel()}
+>
+  <span class="absolute inset-x-0 top-5 bottom-1.5">
+    {#if to > from && loaded}
+      <Waveform
+        peaks={loaded.peaks}
+        samplesPerPeak={loaded.level}
+        {clip}
+        {pixelsPerSample}
+        {from}
+        {to}
+      />
+    {/if}
+  </span>
+  <svg
+    class="fade left-0"
+    width={visibleLength(clip.fadeIn) * pixelsPerSample}
+    viewBox="0 0 1 1"
+    preserveAspectRatio="none"
+  >
+    <path d={`M0 ${fadeLine(clip.fadeIn)} 1 0`} />
+  </svg>
+  <svg
+    class="fade right-0"
+    width={visibleLength(clip.fadeOut) * pixelsPerSample}
+    viewBox="0 0 1 1"
+    preserveAspectRatio="none"
+  >
+    <path d={`M0 0 1 ${fadeLine(clip.fadeOut)}`} />
+  </svg>
+  <span class="clip-name">
+    {failed ? `Falta el audio: ${name}` : name}
+  </span>
+
+  {@render handle("trimStart", "clip-edge left-0", "Arrastra para recortar el inicio", "")}
+  {@render handle("trimEnd", "clip-edge right-0", "Arrastra para recortar el final", "")}
+  {#if selected && width > 40}
+    {@render handle(
+      "fadeIn",
+      "knob",
+      "Arrastra para cambiar el fundido de entrada",
+      `left: ${Math.min(width - 14, visibleLength(clip.fadeIn) * pixelsPerSample)}px`,
+    )}
+    {@render handle(
+      "fadeOut",
+      "knob",
+      "Arrastra para cambiar el fundido de salida",
+      `right: ${Math.min(width - 14, visibleLength(clip.fadeOut) * pixelsPerSample)}px`,
+    )}
+  {/if}
+</div>
+
+<style>
+  .fade {
+    position: absolute;
+    top: 1.25rem;
+    height: calc(100% - 1.25rem);
+    fill: none;
+    stroke: currentColor;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .fade path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .knob {
+    position: absolute;
+    top: 1.25rem;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-magenta);
+    border-radius: 50%;
+    background: var(--color-cream);
+    cursor: ew-resize;
+    touch-action: none;
+  }
+</style>

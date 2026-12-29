@@ -7,13 +7,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use colibri_audio::devices::{self, InputDevice};
-use colibri_audio::edit::Edit;
-use colibri_audio::project::TrackId;
-use colibri_audio::session::{self, Session};
+use colibri_audio::engine::devices::{self, InputDevice};
+use colibri_audio::files::session::{self, Session};
+use colibri_audio::model::edit::Edit;
+use colibri_audio::model::pattern::PatternId;
+use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Settings;
 use colibri_audio::studio::{State as StudioState, Status, Studio};
-use colibri_audio::{decode, export};
+use colibri_audio::{files::decode, files::export};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -193,7 +194,9 @@ pub fn export_mix(handle: AppHandle, app: State<'_, App>) -> Result<Option<Strin
         (mix, studio.sample_rate(), name)
     };
     if mix.length() == 0 {
-        return Err("Todavía no hay nada que exportar. Graba o importa un audio.".into());
+        return Err(
+            "Todavía no hay nada que exportar. Graba, importa un audio o crea un ritmo.".into(),
+        );
     }
 
     let chosen = handle
@@ -268,6 +271,16 @@ pub fn stop(app: State<'_, App>) -> Result<StudioState> {
 #[tauri::command(async)]
 pub fn seek(app: State<'_, App>, position: u64) -> Result<()> {
     app.studio().seek(position).map_err(text)
+}
+
+/// Repeats one pattern alone, or stops it.
+#[tauri::command(async)]
+pub fn play_pattern(
+    app: State<'_, App>,
+    track: TrackId,
+    pattern: PatternId,
+) -> Result<StudioState> {
+    app.change(|studio| studio.play_pattern(track, pattern))
 }
 
 /// Starts recording, or finishes the current recording.

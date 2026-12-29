@@ -1,0 +1,373 @@
+//! The project model. Editing is non-destructive: a clip only points at a
+//! region of a source file, and the file itself is never modified.
+//!
+//! There are two units, and their types never mix:
+//! - Recorded sound ([`Clip`]) is measured in samples (frames, when the source
+//!   has several channels) at the project's sample rate.
+//! - Music ([`PatternClip`], notes, the loop) is measured in ticks, so it
+//!   follows the tempo.
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::instrument::Instrument;
+use crate::model::pattern::{Pattern, PatternId};
+use crate::model::tempo::{Clock, LoopRegion, Tempo};
+use crate::{Error, Result};
+
+pub type ClipId = u64;
+pub type TrackId = u64;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub name: String,
+    pub sample_rate: u32,
+    pub tempo: Tempo,
+    /// `loop` is a reserved word in Rust.
+    #[serde(rename = "loop")]
+    pub loop_region: LoopRegion,
+    /// Shared by every clip that uses them.
+    pub patterns: Vec<Pattern>,
+    pub tracks: Vec<Track>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Track {
+    pub id: TrackId,
+    pub name: String,
+    pub color: TrackColor,
+    pub volume_db: f32,
+    /// -1.0 is fully left, 0.0 is the center and 1.0 is fully right.
+    pub pan: f32,
+    pub muted: bool,
+    pub soloed: bool,
+    pub content: TrackContent,
+}
+
+/// What a track holds depends on its kind, so an audio clip can never end up
+/// in an instrument.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TrackContent {
+    Audio {
+        clips: Vec<Clip>,
+    },
+    Instrument {
+        instrument: Instrument,
+        clips: Vec<PatternClip>,
+    },
+}
+
+impl Track {
+    pub fn audio_clips(&self) -> &[Clip] {
+        match &self.content {
+            TrackContent::Audio { clips } => clips,
+            TrackContent::Instrument { .. } => &[],
+        }
+    }
+
+    pub fn pattern_clips(&self) -> &[PatternClip] {
+        match &self.content {
+            TrackContent::Audio { .. } => &[],
+            TrackContent::Instrument { clips, .. } => clips,
+        }
+    }
+
+    pub fn audio_clips_mut(&mut self) -> Result<&mut Vec<Clip>> {
+        match &mut self.content {
+            TrackContent::Audio { clips } => Ok(clips),
+            TrackContent::Instrument { .. } => Err(Error::Invalid(
+                "Esa pista es de instrumento. El audio va en una pista de audio.",
+            )),
+        }
+    }
+
+    pub fn pattern_clips_mut(&mut self) -> Result<&mut Vec<PatternClip>> {
+        match &mut self.content {
+            TrackContent::Instrument { clips, .. } => Ok(clips),
+            TrackContent::Audio { .. } => Err(Error::Invalid(
+                "Esa pista es de audio. Los patrones van en una caja de ritmos.",
+            )),
+        }
+    }
+
+    pub fn instrument_mut(&mut self) -> Result<&mut Instrument> {
+        match &mut self.content {
+            TrackContent::Instrument { instrument, .. } => Ok(instrument),
+            TrackContent::Audio { .. } => Err(Error::Invalid("Esa pista no tiene instrumento.")),
+        }
+    }
+}
+
+/// Colors are stored by name; the interface decides the exact shade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackColor {
+    Gold,
+    Sky,
+    Tangerine,
+    Leaf,
+    Teal,
+    Lime,
+}
+
+impl TrackColor {
+    pub const ALL: [TrackColor; 6] = [
+        TrackColor::Gold,
+        TrackColor::Sky,
+        TrackColor::Tangerine,
+        TrackColor::Leaf,
+        TrackColor::Teal,
+        TrackColor::Lime,
+    ];
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Clip {
+    pub id: ClipId,
+    /// File name of the source inside the project's `audio/` folder.
+    pub source: String,
+    /// Where the clip starts on the timeline.
+    pub timeline_start: u64,
+    /// First sample of the source that is heard.
+    pub source_start: u64,
+    pub length: u64,
+    #[serde(default)]
+    pub fade_in: Fade,
+    #[serde(default)]
+    pub fade_out: Fade,
+}
+
+/// A pattern placed on the timeline, repeated until the clip is full.
+/// Everything in ticks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PatternClip {
+    pub id: ClipId,
+    pub pattern: PatternId,
+    pub start: u64,
+    /// Point of the pattern where the clip begins.
+    pub offset: u64,
+    pub length: u64,
+}
+
+impl PatternClip {
+    pub fn end(&self) -> u64 {
+        self.start + self.length
+    }
+}
+
+/// A straight ramp between silence and full volume.
+///
+/// When a clip is divided in the middle of a fade, each half keeps its part of
+/// the same ramp. `skipped` is the piece of the ramp that fell outside.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fade {
+    pub length: u64,
+    #[serde(default)]
+    pub skipped: u64,
+}
+
+impl Fade {
+    pub fn new(length: u64) -> Self {
+        Self { length, skipped: 0 }
+    }
+
+    /// Volume at `distance` samples from the edge of the clip.
+    pub fn gain(self, distance: u64) -> f32 {
+        let position = distance + self.skipped;
+        if position >= self.length {
+            1.0
+        } else {
+            position as f32 / self.length as f32
+        }
+    }
+
+    /// What is left of the fade after removing `samples` from its edge.
+    pub fn cut(self, samples: u64) -> Self {
+        let skipped = self.skipped + samples;
+        if skipped < self.length {
+            Self { skipped, ..self }
+        } else {
+            Self::default()
+        }
+    }
+
+    /// The same visible fade starting from silence, never longer than `max`.
+    pub fn restart(self, max: u64) -> Self {
+        Self::new((self.length - self.skipped.min(self.length)).min(max))
+    }
+}
+
+impl Clip {
+    /// First timeline position after the clip.
+    pub fn timeline_end(&self) -> u64 {
+        self.timeline_start + self.length
+    }
+
+    /// First source position after the region used by the clip.
+    pub fn source_end(&self) -> u64 {
+        self.source_start + self.length
+    }
+
+    /// Volume of the fades at a position counted from the clip's start.
+    pub fn fade_gain(&self, position: u64) -> f32 {
+        self.fade_in.gain(position) * self.fade_out.gain(self.length - position)
+    }
+}
+
+impl Project {
+    pub fn new(name: String, sample_rate: u32) -> Self {
+        Self {
+            name,
+            sample_rate,
+            tempo: Tempo::default(),
+            loop_region: LoopRegion::default(),
+            patterns: Vec::new(),
+            tracks: Vec::new(),
+        }
+    }
+
+    /// Refuses values that the rest of the engine takes for granted.
+    pub fn check(&self) -> Result<()> {
+        if self.sample_rate == 0 {
+            return Err(Error::Invalid(
+                "El archivo del proyecto está dañado: no indica una frecuencia válida.",
+            ));
+        }
+        self.tempo.check()?;
+        self.patterns
+            .iter()
+            .try_for_each(|pattern| Pattern::check_bars(pattern.bars))
+    }
+
+    pub fn clock(&self) -> Clock {
+        Clock {
+            tempo: self.tempo,
+            sample_rate: self.sample_rate,
+        }
+    }
+
+    /// Position where the last clip ends, or 0 in an empty project.
+    pub fn length(&self) -> u64 {
+        let audio = self.audio_clips().map(Clip::timeline_end);
+        let patterns = self
+            .pattern_clips()
+            .map(|clip| self.clock().samples(clip.end()));
+        audio.chain(patterns).max().unwrap_or(0)
+    }
+
+    pub fn audio_clips(&self) -> impl Iterator<Item = &Clip> {
+        self.tracks.iter().flat_map(Track::audio_clips)
+    }
+
+    pub fn pattern_clips(&self) -> impl Iterator<Item = &PatternClip> {
+        self.tracks.iter().flat_map(Track::pattern_clips)
+    }
+
+    pub fn track(&self, id: TrackId) -> Result<&Track> {
+        self.tracks
+            .iter()
+            .find(|track| track.id == id)
+            .ok_or(Error::UnknownTrack)
+    }
+
+    pub fn track_mut(&mut self, id: TrackId) -> Result<&mut Track> {
+        self.tracks
+            .iter_mut()
+            .find(|track| track.id == id)
+            .ok_or(Error::UnknownTrack)
+    }
+
+    pub fn pattern(&self, id: PatternId) -> Result<&Pattern> {
+        self.patterns
+            .iter()
+            .find(|pattern| pattern.id == id)
+            .ok_or(Error::UnknownPattern)
+    }
+
+    pub fn pattern_mut(&mut self, id: PatternId) -> Result<&mut Pattern> {
+        self.patterns
+            .iter_mut()
+            .find(|pattern| pattern.id == id)
+            .ok_or(Error::UnknownPattern)
+    }
+
+    /// Clips of both kinds share their numbers, so an id is never ambiguous.
+    pub fn next_clip_id(&self) -> ClipId {
+        let audio = self.audio_clips().map(|clip| clip.id);
+        let patterns = self.pattern_clips().map(|clip| clip.id);
+        audio.chain(patterns).max().unwrap_or(0) + 1
+    }
+
+    pub fn next_pattern_id(&self) -> PatternId {
+        self.patterns
+            .iter()
+            .map(|pattern| pattern.id)
+            .max()
+            .unwrap_or(0)
+            + 1
+    }
+
+    /// Adds an empty audio track with the next color and returns its id.
+    pub fn add_track(&mut self, name: Option<String>) -> TrackId {
+        self.insert_track(name, TrackContent::Audio { clips: Vec::new() })
+    }
+
+    pub fn add_instrument_track(&mut self, name: String, instrument: Instrument) -> TrackId {
+        let content = TrackContent::Instrument {
+            instrument,
+            clips: Vec::new(),
+        };
+        self.insert_track(Some(name), content)
+    }
+
+    fn insert_track(&mut self, name: Option<String>, content: TrackContent) -> TrackId {
+        let id = self.tracks.iter().map(|track| track.id).max().unwrap_or(0) + 1;
+        self.tracks.push(Track {
+            id,
+            name: name.unwrap_or_else(|| format!("Pista {id}")),
+            color: TrackColor::ALL[(id as usize - 1) % TrackColor::ALL.len()],
+            volume_db: 0.0,
+            pan: 0.0,
+            muted: false,
+            soloed: false,
+            content,
+        });
+        id
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing;
+
+    #[test]
+    fn length_is_the_end_of_the_last_clip() {
+        assert_eq!(testing::project().length(), 300);
+    }
+
+    #[test]
+    fn empty_project_has_no_length() {
+        let project = Project {
+            tracks: Vec::new(),
+            ..testing::project()
+        };
+
+        assert_eq!(project.length(), 0);
+    }
+
+    #[test]
+    fn a_cut_fade_continues_the_same_ramp() {
+        let fade = Fade::new(100);
+
+        assert_eq!(fade.cut(30).gain(10), fade.gain(40));
+        assert_eq!(fade.cut(100), Fade::default());
+        assert_eq!(fade.cut(30).restart(500), Fade::new(70));
+        assert_eq!(fade.restart(20), Fade::new(20));
+    }
+}

@@ -26,6 +26,8 @@ export const undo = (): Changed => invoke("undo");
 export const redo = (): Changed => invoke("redo");
 
 export const play = (): Changed => invoke("play");
+export const playPattern = (track: number, pattern: number): Changed =>
+  invoke("play_pattern", { track, pattern });
 export const pause = (): Changed => invoke("pause");
 export const stop = (): Changed => invoke("stop");
 export const seek = (position: number): Promise<void> => invoke("seek", { position });

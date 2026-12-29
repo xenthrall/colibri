@@ -1,5 +1,6 @@
 // Mirrors the Rust types in `src-tauri/crates/colibri-audio/src/`.
-// Every position and length is a whole number of samples.
+// Audio clips and the playhead are measured in whole samples. Patterns, notes
+// and the loop are measured in ticks (960 per quarter note).
 
 export const TRACK_COLORS = {
   gold: "Dorado",
@@ -29,6 +30,60 @@ export interface Clip {
   fadeOut: Fade;
 }
 
+export interface Tempo {
+  /** Hundredths of BPM: 9250 is 92.5. */
+  centiBpm: number;
+  beats: number;
+  beatUnit: number;
+}
+
+export interface LoopRegion {
+  enabled: boolean;
+  start: number;
+  end: number;
+}
+
+export interface Note {
+  start: number;
+  length: number;
+  pitch: number;
+  /** From 1 to 127. */
+  velocity: number;
+}
+
+export interface Pattern {
+  id: number;
+  name: string;
+  bars: number;
+  /** From 0 (straight) to 100 (triplet). */
+  swing: number;
+  notes: Note[];
+}
+
+export interface PatternClip {
+  id: number;
+  pattern: number;
+  start: number;
+  offset: number;
+  length: number;
+}
+
+export type DrumSound = "kick" | "snare" | "closedHat" | "openHat" | "clap";
+export type ExamplePattern = "pop" | "ballad" | "hipHop";
+
+export interface Pad {
+  sound: DrumSound;
+  volumeDb: number;
+  muted: boolean;
+  soloed: boolean;
+}
+
+export type Instrument = { type: "drums"; pads: Pad[] };
+
+export type TrackContent =
+  | { type: "audio"; clips: Clip[] }
+  | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
+
 export interface Track {
   id: number;
   name: string;
@@ -37,21 +92,30 @@ export interface Track {
   pan: number;
   muted: boolean;
   soloed: boolean;
-  clips: Clip[];
+  content: TrackContent;
 }
 
 export interface Project {
   name: string;
   sampleRate: number;
+  tempo: Tempo;
+  loop: LoopRegion;
+  patterns: Pattern[];
   tracks: Track[];
 }
+
+export type SnapStep = "bar" | "quarter" | "eighth" | "sixteenth";
 
 export interface Settings {
   inputDevice: string | null;
   latencyMs: number;
   countIn: boolean;
   monitoring: boolean;
+  metronome: boolean;
+  metronomeDb: number;
   snap: boolean;
+  snapTo: SnapStep;
+  timelineUnit: "bars" | "seconds";
   recent: string[];
 }
 
@@ -69,7 +133,7 @@ export interface StudioState {
   revision: number;
 }
 
-export type Transport = "stopped" | "playing" | "countIn" | "recording";
+export type Transport = "stopped" | "playing" | "pattern" | "countIn" | "recording";
 
 export interface LiveTake {
   track: number;
@@ -79,10 +143,19 @@ export interface LiveTake {
   samplesPerPeak: number;
 }
 
+export interface PatternStatus {
+  track: number;
+  pattern: number;
+  tick: number;
+}
+
 export interface Status {
   transport: Transport;
   position: number;
+  /** Beats left before recording begins. */
   countdown: number | null;
+  /** The pattern that is being heard alone. */
+  pattern: PatternStatus | null;
   level: number;
   clipped: boolean;
   take: LiveTake | null;
@@ -96,7 +169,11 @@ export interface InputDevice {
 
 export type Edit =
   | { type: "renameProject"; name: string }
+  | { type: "setBpm"; centiBpm: number }
+  | { type: "setSignature"; beats: number; beatUnit: number }
+  | { type: "setLoop"; loop: LoopRegion }
   | { type: "addTrack" }
+  | { type: "addDrumTrack" }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -112,4 +189,26 @@ export type Edit =
   | { type: "duplicateClip"; clip: number }
   | { type: "deleteClip"; clip: number }
   | { type: "setFadeIn"; clip: number; length: number }
-  | { type: "setFadeOut"; clip: number; length: number };
+  | { type: "setFadeOut"; clip: number; length: number }
+  | { type: "addPatternClip"; track: number; pattern: number; start: number }
+  | { type: "movePatternClip"; clip: number; track: number; start: number }
+  | { type: "trimPatternStart"; clip: number; to: number }
+  | { type: "trimPatternEnd"; clip: number; to: number }
+  | { type: "addPattern" }
+  | { type: "addExamplePattern"; example: ExamplePattern }
+  | { type: "duplicatePattern"; pattern: number }
+  | { type: "renamePattern"; pattern: number; name: string }
+  | { type: "deletePattern"; pattern: number }
+  | { type: "setPatternBars"; pattern: number; bars: number }
+  | { type: "setSwing"; pattern: number; swing: number }
+  | { type: "setSteps"; pattern: number; steps: Step[] }
+  | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
+  | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }
+  | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean };
+
+/** A cell of the drum machine. Velocity 0 turns it off. */
+export interface Step {
+  sound: DrumSound;
+  step: number;
+  velocity: number;
+}

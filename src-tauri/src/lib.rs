@@ -34,6 +34,7 @@ pub fn run() -> tauri::Result<()> {
             commands::undo,
             commands::redo,
             commands::play,
+            commands::play_pattern,
             commands::pause,
             commands::stop,
             commands::seek,

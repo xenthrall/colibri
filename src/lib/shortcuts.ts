@@ -2,7 +2,11 @@ import { studio } from "./studio.svelte";
 
 export const SHORTCUTS: [keys: string, action: string][] = [
   ["Espacio", "Reproducir o pausar"],
+  ["Mayús + Espacio", "Escuchar solo el patrón"],
   ["R", "Grabar o terminar"],
+  ["L", "Activar o quitar el bucle"],
+  ["M", "Metrónomo"],
+  ["T", "Marcar el tempo (varias veces)"],
   ["Inicio", "Ir al inicio"],
   ["S", "Dividir en el cursor"],
   ["Supr", "Eliminar el clip"],
@@ -45,7 +49,13 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
   }
   switch (key) {
     case " ":
-      return studio.togglePlay;
+      return event.shiftKey ? studio.togglePattern : studio.togglePlay;
+    case "l":
+      return studio.toggleLoop;
+    case "m":
+      return () => studio.changeSettings({ metronome: !studio.settings?.metronome });
+    case "t":
+      return () => studio.tapTempo(event.timeStamp);
     case "r":
       return studio.record;
     case "s":

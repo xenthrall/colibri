@@ -1,0 +1,208 @@
+//! Patterns: short groups of notes that clips repeat along the timeline.
+//!
+//! Notes have pitch and length although the drum machine ignores the latter,
+//! so a melodic instrument can use the same patterns.
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::instrument::DrumSound;
+use crate::model::tempo::{TICKS_PER_STEP, Tempo};
+use crate::{Error, Result};
+
+pub type PatternId = u64;
+
+pub const MAX_SWING: u8 = 100;
+pub const MAX_VELOCITY: u8 = 127;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pattern {
+    pub id: PatternId,
+    pub name: String,
+    /// 1, 2 or 4. The length in ticks depends on the time signature.
+    pub bars: u32,
+    /// Delay of every second sixteenth: 0 is straight and 100 is a triplet.
+    pub swing: u8,
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    /// Ticks from the beginning of the pattern, without swing.
+    pub start: u64,
+    pub length: u64,
+    pub pitch: u8,
+    /// From 1 (barely heard) to 127.
+    pub velocity: u8,
+}
+
+impl Pattern {
+    pub fn new(id: PatternId, name: String) -> Self {
+        Self {
+            id,
+            name,
+            bars: 1,
+            swing: 0,
+            notes: Vec::new(),
+        }
+    }
+
+    pub fn length(&self, tempo: Tempo) -> u64 {
+        u64::from(self.bars) * tempo.ticks_per_bar()
+    }
+
+    pub fn check_bars(bars: u32) -> Result<()> {
+        if matches!(bars, 1 | 2 | 4) {
+            Ok(())
+        } else {
+            Err(Error::Invalid("Un patrón dura 1, 2 o 4 compases."))
+        }
+    }
+
+    /// Turns a step on with some velocity, or off with 0.
+    pub fn set_step(&mut self, sound: DrumSound, step: u32, velocity: u8) {
+        let start = u64::from(step) * TICKS_PER_STEP;
+        let pitch = sound.pitch();
+        self.notes
+            .retain(|note| note.start != start || note.pitch != pitch);
+        if velocity > 0 {
+            self.notes.push(Note {
+                start,
+                length: TICKS_PER_STEP,
+                pitch,
+                velocity: velocity.min(MAX_VELOCITY),
+            });
+            self.notes.sort_by_key(|note| (note.start, note.pitch));
+        }
+    }
+
+    /// When a note really sounds. Each eighth is stretched like a rubber band:
+    /// its middle arrives late and its ends do not move.
+    pub fn swung(&self, tick: u64) -> u64 {
+        const EIGHTH: u64 = 2 * TICKS_PER_STEP;
+        let delay = TICKS_PER_STEP / 3 * u64::from(self.swing) / u64::from(MAX_SWING);
+        let middle = TICKS_PER_STEP + delay;
+        let (eighth, inside) = (tick / EIGHTH * EIGHTH, tick % EIGHTH);
+        eighth
+            + if inside <= TICKS_PER_STEP {
+                inside * middle / TICKS_PER_STEP
+            } else {
+                middle + (inside - TICKS_PER_STEP) * (EIGHTH - middle) / TICKS_PER_STEP
+            }
+    }
+}
+
+/// Rhythms to start from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExamplePattern {
+    Pop,
+    Ballad,
+    HipHop,
+}
+
+impl ExamplePattern {
+    pub fn create(self, id: PatternId) -> Pattern {
+        use DrumSound::{Clap, ClosedHat, Kick, OpenHat, Snare};
+
+        // One character per sixteenth: `X` strong, `x` normal, `o` soft.
+        let (name, swing, rows): (_, _, &[(DrumSound, &str)]) = match self {
+            ExamplePattern::Pop => (
+                "Pop",
+                0,
+                &[
+                    (Kick, "X.....x.X......."),
+                    (Snare, "....X.......X..."),
+                    (Clap, "............x..."),
+                    (ClosedHat, "x.o.x.o.x.o.x..."),
+                    (OpenHat, "..............x."),
+                ],
+            ),
+            ExamplePattern::Ballad => (
+                "Balada",
+                0,
+                &[
+                    (Kick, "X.........x....."),
+                    (Snare, "........X......."),
+                    (ClosedHat, "x.o.o.o.x.o.o.o."),
+                ],
+            ),
+            ExamplePattern::HipHop => (
+                "Hip hop",
+                55,
+                &[
+                    (Kick, "X..x...o..X....."),
+                    (Snare, "....X..o.o..X..."),
+                    (ClosedHat, "x.x.x.xox.x.x..."),
+                    (OpenHat, "..............o."),
+                ],
+            ),
+        };
+
+        let mut pattern = Pattern {
+            swing,
+            ..Pattern::new(id, name.into())
+        };
+        for (sound, row) in rows {
+            for (step, mark) in (0..).zip(row.chars()) {
+                let velocity = match mark {
+                    'X' => 120,
+                    'x' => 95,
+                    'o' => 50,
+                    _ => 0,
+                };
+                pattern.set_step(*sound, step, velocity);
+            }
+        }
+        pattern
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_is_replaced_and_removed() {
+        let mut pattern = Pattern::new(1, "Prueba".into());
+        pattern.set_step(DrumSound::Snare, 4, 90);
+        pattern.set_step(DrumSound::Snare, 4, 200);
+        pattern.set_step(DrumSound::Kick, 0, 100);
+
+        let notes: Vec<_> = pattern
+            .notes
+            .iter()
+            .map(|note| (note.start, note.velocity))
+            .collect();
+        assert_eq!(notes, [(0, 100), (960, 127)]);
+
+        pattern.set_step(DrumSound::Snare, 4, 0);
+        assert_eq!(pattern.notes.len(), 1);
+    }
+
+    #[test]
+    fn swing_only_delays_the_second_sixteenth() {
+        let mut pattern = Pattern::new(1, "Prueba".into());
+        pattern.swing = 100;
+        let swung: Vec<_> = (0..5).map(|step| pattern.swung(step * 240)).collect();
+        assert_eq!(swung, [0, 320, 480, 800, 960]);
+
+        pattern.swing = 0;
+        assert!((0..960).all(|tick| pattern.swung(tick) == tick));
+    }
+
+    #[test]
+    fn examples_fit_in_one_bar() {
+        for example in [
+            ExamplePattern::Pop,
+            ExamplePattern::Ballad,
+            ExamplePattern::HipHop,
+        ] {
+            let pattern = example.create(1);
+            let end = pattern.length(Tempo::default());
+            assert!(pattern.notes.len() > 8);
+            assert!(pattern.notes.iter().all(|note| note.start < end));
+        }
+    }
+}

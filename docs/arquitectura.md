@@ -1,0 +1,51 @@
+# Arquitectura
+
+```text
+Interfaz (Svelte)          muestra el estado y pide cambios
+   │  src/lib/api.ts
+Comandos (Tauri)           traducen: sin lógica de audio
+   │  src-tauri/src/commands.rs
+Studio                     lo que la app puede hacer
+   ├── files               disco: proyecto, audio, importar, exportar
+   ├── model               qué es una canción y cómo se edita
+   ├── engine              convierte el modelo en sonido y graba
+   └── instruments         cómo suena cada instrumento
+```
+
+Todo lo que está debajo de los comandos vive en
+`src-tauri/crates/colibri-audio/src/` y no conoce Tauri.
+
+## Qué va en cada carpeta
+
+| Carpeta | Contiene | No contiene |
+| --- | --- | --- |
+| `model/` | Proyecto, pistas, clips, patrones, tempo, ediciones, deshacer | Disco, tarjeta de sonido, reloj real |
+| `instruments/` | Síntesis de cada instrumento | Cuándo suena cada nota |
+| `engine/` | Mezcla, secuenciador, metrónomo, reproducción, micrófono | Reglas de edición |
+| `files/` | Sesión, migraciones, WAV, decodificar, picos, exportar | Nada de tiempo real |
+| `studio/` | Une todo: transporte, grabación, estado para la interfaz | Cálculo de audio |
+
+Las dependencias van hacia abajo. La única excepción es que las ediciones
+reciben `Sources` (de `files/source.rs`) para saber cuánto dura un audio.
+
+## Recorrido de una edición
+
+1. La interfaz llama a `studio.edit({ type: "setSteps", … })`.
+2. El comando `edit` la convierte en `Edit` y llama a `Studio::edit`.
+3. `Session::edit` la aplica a una copia del proyecto. Si falla, no cambió nada;
+   si sale bien, la versión anterior pasa al historial.
+4. `Studio` arma un `Plan` nuevo y lo manda por una cola al hilo que mezcla.
+5. El comando devuelve el estado completo y la interfaz lo muestra.
+
+Una función nueva casi siempre sigue este mismo camino.
+
+## Hilos
+
+| Hilo | Qué hace | Puede bloquearse |
+| --- | --- | --- |
+| Ventana | Dibuja | No |
+| Comandos | Ediciones, disco | Sí |
+| Mezcla (`playback_thread`) | Llena la cola de audio cada 5 ms | Poco |
+| Callback de salida | Copia de la cola al dispositivo | **Nunca** |
+| Callback de entrada | Copia del micrófono a una cola | **Nunca** |
+| Escritor de grabación | Pasa la cola al WAV | Sí |

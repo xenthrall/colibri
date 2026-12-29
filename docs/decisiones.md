@@ -1,0 +1,54 @@
+# Decisiones
+
+Por qué las cosas son como son. Si cambias una, cambia también esta lista.
+
+## Proyecto y edición
+
+- **Rust es la fuente de verdad.** La interfaz pide el proyecto y lo muestra;
+  no guarda su propia copia editable.
+- **Picos por niveles.** `peaks.rs` resume la onda cada 64, 256, 1024 y 4096
+  muestras. Cada nivel sale del anterior. Viajan como bytes (`i16` mín, máx),
+  no como JSON. Los niveles están repetidos en `src/lib/peaks.ts`.
+- **Solo se dibuja lo visible.** El canvas de un clip nunca mide más que la
+  pantalla y un margen, aunque el clip dure una hora.
+- **Los colores de pista se guardan por nombre**, y la interfaz decide el tono.
+- **Regla en compases o en segundos.** Los patrones y el bucle siempre se ajustan
+  a valores musicales; el audio, a lo que muestre la regla.
+- **Fundidos lineales.** La onda dibujada ya los refleja. Al dividir un clip en
+  medio de un fundido, `skipped` guarda la parte que quedó en el otro lado, para
+  que suene idéntico.
+- **Los clips que se cruzan se suman.** Los cortos se dibujan encima.
+- **El paneo solo baja el lado contrario**; en el centro no cambia el volumen.
+- **Deshacer guarda copias del proyecto**, que son pequeñas porque el audio va
+  aparte. Los movimientos seguidos de un control cuentan como uno.
+- **El audio se carga en memoria** a la frecuencia del proyecto. Los archivos de
+  `audio/` conservan la suya.
+- **La pista armada no es parte del proyecto**: no se guarda ni se deshace, y al
+  abrir un proyecto el micrófono sigue apagado. Se arma una sola a la vez.
+- **Las tomas se alinean solas** con las marcas de tiempo de los dispositivos
+  (`align` en `studio/recording.rs`). La corrección manual se suma a eso.
+- **Nada de lo grabado se borra**: el sobrante del inicio queda escondido en el
+  clip.
+
+## Ritmo
+
+- **Los patrones se comparten.** Editar uno cambia todos sus clips; para una
+  variación se duplica.
+- **El swing es del patrón; volumen, silencio y solo de cada sonido son de la
+  pista.** El mismo patrón puede sonar distinto en dos pistas.
+- **Un paso es siempre una semicorchea.** Un compás de 3/4 tiene 12 pasos.
+- **El tempo se guarda en centésimas de BPM**, como entero, para que las cuentas
+  sean exactas.
+- **BPM son negras por minuto**, también en 6/8.
+- **Cambiar el tempo no estira las grabaciones.** Mueve patrones, bucle y cursor.
+- **El metrónomo es una preferencia de la app**: no se guarda en el proyecto, no
+  se deshace y nunca se exporta.
+- **Los sonidos se generan con código.** No hay muestras que descargar ni
+  licencias que cuidar.
+
+## Rendimiento
+
+- **`colibri-audio` se compila con optimización también en desarrollo**, porque
+  el audio sin optimizar es demasiado lento.
+- **Movimiento reducido quita las transiciones** en lugar de acortarlas: una
+  duración corta sobre `*` termina animando `width` y `left`.

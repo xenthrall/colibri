@@ -1,6 +1,6 @@
 // Pure functions that calculate how a clip looks while it is being dragged.
 // Rust applies the same limits when the pointer is released.
-import type { Clip, Edit, Fade, Project } from "./types";
+import type { Clip, Edit, Fade, PatternClip, Project } from "./types";
 
 export type DragMode = "move" | "trimStart" | "trimEnd" | "fadeIn" | "fadeOut";
 
@@ -25,7 +25,7 @@ export function createMagnet(
   pixelsPerSample: number,
 ): Magnet {
   const edges = project.tracks
-    .flatMap((track) => track.clips)
+    .flatMap((track) => (track.content.type === "audio" ? track.content.clips : []))
     .filter((clip) => clip.id !== clipId)
     .flatMap((clip) => [clip.timelineStart, clip.timelineStart + clip.length]);
   return { targets: [...edges, cursor], gridSamples, tolerance: SNAP_DISTANCE / pixelsPerSample };
@@ -103,6 +103,44 @@ export function editFor(mode: DragMode, dragged: Clip, track: number): Edit {
       return { type: "setFadeIn", clip, length: dragged.fadeIn.length };
     case "fadeOut":
       return { type: "setFadeOut", clip, length: dragged.fadeOut.length };
+  }
+}
+
+/** Mirrors `MIN_LENGTH` in `colibri-audio/src/model/edit/patterns.rs`. */
+const MIN_PATTERN_CLIP = 240;
+
+/** The same for pattern clips, in ticks. `grid` 0 means no magnet. */
+export function dragPatternClip(
+  clip: PatternClip,
+  mode: DragMode,
+  delta: number,
+  cycle: number,
+  grid: number,
+): PatternClip {
+  const end = clip.start + clip.length;
+  const snap = (tick: number) =>
+    Math.max(0, grid ? Math.round(tick / grid) * grid : Math.round(tick));
+
+  if (mode === "trimEnd") {
+    return { ...clip, length: Math.max(MIN_PATTERN_CLIP, snap(end + delta) - clip.start) };
+  }
+  if (mode === "trimStart") {
+    const start = Math.min(end - MIN_PATTERN_CLIP, snap(clip.start + delta));
+    const offset = (((clip.offset + start - clip.start) % cycle) + cycle) % cycle;
+    return { ...clip, start, offset, length: end - start };
+  }
+  return { ...clip, start: snap(clip.start + delta) };
+}
+
+export function patternEditFor(mode: DragMode, dragged: PatternClip, track: number): Edit {
+  const clip = dragged.id;
+  switch (mode) {
+    case "trimStart":
+      return { type: "trimPatternStart", clip, to: dragged.start };
+    case "trimEnd":
+      return { type: "trimPatternEnd", clip, to: dragged.start + dragged.length };
+    default:
+      return { type: "movePatternClip", clip, track, start: dragged.start };
   }
 }
 

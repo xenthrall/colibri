@@ -1,9 +1,14 @@
 import * as api from "./api";
+import { patternLength, samplesPerTick, TapTempo, ticksPerBar, tickInPattern } from "./music";
 import { forgetPeaks, LivePeaks } from "./peaks";
 import type {
   Clip,
   Edit,
+  Instrument,
   LiveTake,
+  Pattern,
+  PatternClip,
+  PatternStatus,
   Project,
   Settings,
   StudioState,
@@ -22,6 +27,17 @@ export interface Toast {
   id: number;
   text: string;
   kind: "info" | "error";
+}
+
+type Selection =
+  | { type: "audio"; track: Track; clip: Clip }
+  | { type: "pattern"; track: Track; clip: PatternClip; pattern: Pattern };
+
+interface Drums {
+  track: Track;
+  pattern: Pattern;
+  kit: Instrument;
+  clips: PatternClip[];
 }
 
 /**
@@ -52,6 +68,10 @@ class Studio {
   pixelsPerSecond = $state(40);
   showGrid = $state(true);
   selectedClipId = $state<number | null>(null);
+  /** The pattern that is being heard alone. */
+  patternStatus = $state.raw<PatternStatus | null>(null);
+  /** What the drum machine shows, or `null` if it is closed. */
+  private openDrumsIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
   toasts = $state<Toast[]>([]);
   /** Slow work in progress, such as importing. */
@@ -60,18 +80,55 @@ class Studio {
   isSounding = $derived(this.transport !== "stopped");
   isRecording = $derived(this.transport === "recording" || this.transport === "countIn");
 
-  selection = $derived.by((): { track: Track; clip: Clip } | null => {
+  selection = $derived.by((): Selection | null => {
     for (const track of this.project?.tracks ?? []) {
-      const clip = track.clips.find((clip) => clip.id === this.selectedClipId);
-      if (clip) return { track, clip };
+      const { content } = track;
+      if (content.type === "audio") {
+        const clip = content.clips.find((clip) => clip.id === this.selectedClipId);
+        if (clip) return { type: "audio", track, clip };
+      } else {
+        const clip = content.clips.find((clip) => clip.id === this.selectedClipId);
+        const pattern = this.project?.patterns.find((pattern) => pattern.id === clip?.pattern);
+        if (clip && pattern) return { type: "pattern", track, clip, pattern };
+      }
     }
     return null;
   });
 
+  /** The drum machine closes by itself if its track or pattern disappear. */
+  drums = $derived.by((): Drums | null => {
+    const ids = this.openDrumsIds;
+    const track = this.project?.tracks.find((track) => track.id === ids?.track);
+    const patterns = this.project?.patterns ?? [];
+    const pattern = patterns.find((pattern) => pattern.id === ids?.pattern) ?? patterns[0];
+    if (track?.content.type !== "instrument" || !pattern) return null;
+    return { track, pattern, kit: track.content.instrument, clips: track.content.clips };
+  });
+
+  samplesPerTick = $derived(
+    this.project ? samplesPerTick(this.project.tempo, this.project.sampleRate) : 1,
+  );
+
+  /** Place that sounds inside the open pattern, alone or in the song. */
+  patternTick = $derived.by((): number | null => {
+    const { drums, project, patternStatus } = this;
+    if (!drums || !project) return null;
+    if (patternStatus) {
+      const { track, pattern, tick } = patternStatus;
+      return track === drums.track.id && pattern === drums.pattern.id ? tick : null;
+    }
+    if (!this.isSounding) return null;
+    const tick = this.cursor / this.samplesPerTick;
+    return tickInPattern(drums.clips, drums.pattern, project.tempo, tick);
+  });
+
   /** Length of the project, in samples. */
   length = $derived.by(() => {
-    const clips = (this.project?.tracks ?? []).flatMap((track) => track.clips);
-    const ends = clips.map((clip) => clip.timelineStart + clip.length);
+    const ends = (this.project?.tracks ?? []).flatMap(({ content }) =>
+      content.type === "audio"
+        ? content.clips.map((clip) => clip.timelineStart + clip.length)
+        : content.clips.map((clip) => (clip.start + clip.length) * this.samplesPerTick),
+    );
     return Math.max(0, ...ends, this.take ? this.take.timelineStart + this.take.length : 0);
   });
 
@@ -114,6 +171,7 @@ class Studio {
 
     this.transport = status.transport;
     this.countdown = status.countdown;
+    this.patternStatus = status.pattern;
     // The meter falls smoothly, so short peaks can be seen.
     this.level = Math.max(status.level, this.level * 0.88);
     if (this.level < 0.0005) this.level = 0;
@@ -134,6 +192,7 @@ class Studio {
     if (state.folder !== this.folder) {
       forgetPeaks();
       this.selectedClipId = null;
+      this.openDrumsIds = null;
       this.cursor = 0;
     }
     this.state = state;
@@ -235,11 +294,11 @@ class Studio {
 
   duplicateSelected = async () => {
     if (!this.selection) return;
-    const before = new Set(this.selection.track.clips.map((clip) => clip.id));
+    const before = new Set(this.selection.track.content.clips.map((clip) => clip.id));
     const trackId = this.selection.track.id;
     if (!(await this.edit({ type: "duplicateClip", clip: this.selection.clip.id }))) return;
     const track = this.project?.tracks.find((track) => track.id === trackId);
-    const copy = track?.clips.find((clip) => !before.has(clip.id));
+    const copy = track?.content.clips.find((clip) => !before.has(clip.id));
     if (copy) this.selectedClipId = copy.id;
   };
 
@@ -247,9 +306,89 @@ class Studio {
     if (this.selection) return this.edit({ type: "deleteClip", clip: this.selection.clip.id });
   };
 
+  // ----- Tempo
+
+  private taps = new TapTempo();
+
+  tapTempo = (timeMs: number) => {
+    const centiBpm = this.taps.tap(timeMs);
+    if (centiBpm !== null) return this.edit({ type: "setBpm", centiBpm });
+  };
+
+  toggleLoop = () => {
+    const loop = this.project?.loop;
+    if (loop) return this.edit({ type: "setLoop", loop: { ...loop, enabled: !loop.enabled } });
+  };
+
+  // ----- Drum machine
+
+  /** Without a pattern, shows the one the track already uses. */
+  openDrums(track: number, pattern?: number) {
+    const inTrack = this.project?.tracks.find(({ id }) => id === track)?.content;
+    const used = inTrack?.type === "instrument" ? inTrack.clips[0]?.pattern : undefined;
+    const shown = pattern ?? used ?? this.openDrumsIds?.pattern ?? this.project?.patterns[0]?.id;
+    this.openDrumsIds = { track, pattern: shown ?? 0 };
+  }
+
+  closeDrums = () => {
+    this.openDrumsIds = null;
+    if (this.patternStatus) return this.run(api.pause);
+  };
+
+  addDrumTrack = async () => {
+    if (!(await this.edit({ type: "addDrumTrack" }))) return;
+    const track = this.project?.tracks.at(-1);
+    if (track) this.openDrums(track.id);
+  };
+
+  /** Runs an edit that creates a pattern, and shows it. */
+  createPattern = async (edit: Edit) => {
+    const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
+    if (!(await this.edit(edit)) || !this.openDrumsIds) return;
+    const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
+    if (!created) return;
+    const { track } = this.openDrumsIds;
+    const sounding = this.patternStatus !== null;
+    this.openDrums(track, created.id);
+    if (sounding) await this.run(() => api.playPattern(track, created.id));
+  };
+
+  /** Shows another pattern. If one was sounding alone, the new one follows. */
+  showPattern = async (pattern: number) => {
+    if (!this.openDrumsIds) return;
+    const { track } = this.openDrumsIds;
+    this.openDrums(track, pattern);
+    if (this.patternStatus) await this.run(() => api.playPattern(track, pattern));
+  };
+
+  togglePattern = () => {
+    const drums = this.drums;
+    if (!drums) return this.notify("Abre una caja de ritmos para escuchar su patrón.");
+    return this.run(() => api.playPattern(drums.track.id, drums.pattern.id));
+  };
+
+  /** Puts the open pattern on the timeline: in the bar of the playhead, or
+   *  after the last clip if that place is taken. */
+  placePattern = (tick = this.cursor / this.samplesPerTick) => {
+    const { drums, project } = this;
+    if (!drums || !project) return;
+    const bar = ticksPerBar(project.tempo);
+    const length = patternLength(drums.pattern, project.tempo);
+    let start = Math.floor(tick / bar + 1e-6) * bar;
+    const taken = drums.clips.some(
+      (clip) => clip.start < start + length && start < clip.start + clip.length,
+    );
+    if (taken) {
+      const end = Math.max(...drums.clips.map((clip) => clip.start + clip.length));
+      start = Math.ceil(end / bar) * bar;
+    }
+    const { track, pattern } = drums;
+    return this.edit({ type: "addPatternClip", track: track.id, pattern: pattern.id, start });
+  };
+
   // ----- Transport
 
-  togglePlay = () => this.run(this.isSounding ? api.pause : api.play);
+  togglePlay = () => this.run(this.transport === "playing" ? api.pause : api.play);
   stop = () => this.run(api.stop);
   record = () => this.run(api.record);
   arm = (track: number | null) => this.run(() => api.arm(track));

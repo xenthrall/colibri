@@ -1,30 +1,18 @@
-//! Audio engine and project model for Colibrí.
+//! The audio engine and the project model of Colibrí. It does not know Tauri.
 //!
-//! This crate knows nothing about Tauri or the interface, so everything in it
-//! can be tested without a window and almost everything without a sound card.
-//!
-//! - Model: [`project`], [`edit`], [`history`]
-//! - Files: [`session`], [`source`], [`wav`], [`decode`], [`export`]
-//! - Sound: [`mix`], [`resample`], [`devices`], [`player`], [`input`]
-//! - Everything together: [`studio`]
+//! - [`model`]: what a song is and how it changes.
+//! - [`instruments`]: how each instrument sounds.
+//! - [`engine`]: turns the model into sound and records the microphone.
+//! - [`files`]: everything on disk.
+//! - [`studio`]: joins all of the above for the application.
 
-pub mod decode;
-pub mod devices;
-pub mod edit;
+pub mod engine;
 pub mod error;
-pub mod export;
-pub mod history;
-pub mod input;
-pub mod mix;
-pub mod peaks;
-pub mod player;
-pub mod project;
-pub mod resample;
-pub mod session;
+pub mod files;
+pub mod instruments;
+pub mod model;
 pub mod settings;
-pub mod source;
 pub mod studio;
-pub mod wav;
 
 #[cfg(test)]
 mod testing;

@@ -1,0 +1,9 @@
+//! What a song is, and every change that can be made to it. Nothing here
+//! touches the disk, the sound card or the clock.
+
+pub mod edit;
+pub mod history;
+pub mod instrument;
+pub mod pattern;
+pub mod project;
+pub mod tempo;

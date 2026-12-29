@@ -1,0 +1,253 @@
+//! Patterns, their clips and the drum machine. Everything in ticks.
+
+use super::Step;
+use crate::model::instrument::{DrumKit, Instrument};
+use crate::model::pattern::{Pattern, PatternId};
+use crate::model::project::{ClipId, PatternClip, Project, TrackId};
+use crate::model::tempo::TICKS_PER_STEP;
+use crate::{Error, Result};
+
+/// A pattern clip always has room for at least one step.
+const MIN_LENGTH: u64 = TICKS_PER_STEP;
+
+pub fn add_drum_track(project: &mut Project) {
+    let instrument = Instrument::Drums(DrumKit::default());
+    project.add_instrument_track("Batería".into(), instrument);
+    if project.patterns.is_empty() {
+        add(project);
+    }
+}
+
+pub fn add(project: &mut Project) {
+    let id = project.next_pattern_id();
+    let pattern = Pattern::new(id, format!("Patrón {id}"));
+    project.patterns.push(pattern);
+}
+
+pub fn duplicate(project: &mut Project, id: PatternId) -> Result<()> {
+    let original = project.pattern(id)?.clone();
+    let copy = Pattern {
+        id: project.next_pattern_id(),
+        name: format!("{} (copia)", original.name),
+        ..original
+    };
+    // Next to the original, where it is easy to find.
+    let index = project.patterns.iter().position(|other| other.id == id);
+    let index = index.map_or(project.patterns.len(), |index| index + 1);
+    project.patterns.insert(index, copy);
+    Ok(())
+}
+
+pub fn delete(project: &mut Project, id: PatternId) -> Result<()> {
+    project.pattern(id)?;
+    project.patterns.retain(|pattern| pattern.id != id);
+    for track in &mut project.tracks {
+        if let Ok(clips) = track.pattern_clips_mut() {
+            clips.retain(|clip| clip.pattern != id);
+        }
+    }
+    Ok(())
+}
+
+pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result<()> {
+    let tempo = project.tempo;
+    let pattern = project.pattern_mut(id)?;
+    let count = pattern.length(tempo) / TICKS_PER_STEP;
+    for step in steps {
+        if u64::from(step.step) >= count {
+            return Err(Error::Invalid("Ese paso queda fuera del patrón."));
+        }
+        pattern.set_step(step.sound, step.step, step.velocity);
+    }
+    Ok(())
+}
+
+pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
+    let Instrument::Drums(kit) = project.track_mut(track)?.instrument_mut()?;
+    Ok(kit)
+}
+
+pub fn find(project: &mut Project, id: ClipId) -> Result<&mut PatternClip> {
+    list_with(project, id)?
+        .iter_mut()
+        .find(|clip| clip.id == id)
+        .ok_or(Error::UnknownClip)
+}
+
+/// The clips of the track where a clip lives.
+pub fn list_with(project: &mut Project, id: ClipId) -> Result<&mut Vec<PatternClip>> {
+    project
+        .tracks
+        .iter_mut()
+        .filter_map(|track| track.pattern_clips_mut().ok())
+        .find(|clips| clips.iter().any(|clip| clip.id == id))
+        .ok_or(Error::UnknownClip)
+}
+
+pub fn place(project: &mut Project, track: TrackId, pattern: PatternId, start: u64) -> Result<()> {
+    let clip = PatternClip {
+        id: project.next_clip_id(),
+        pattern,
+        start,
+        offset: 0,
+        length: project.pattern(pattern)?.length(project.tempo),
+    };
+    project.track_mut(track)?.pattern_clips_mut()?.push(clip);
+    Ok(())
+}
+
+pub fn relocate(project: &mut Project, id: ClipId, track: TrackId, start: u64) -> Result<()> {
+    let mut moved = find(project, id)?.clone();
+    moved.start = start;
+    // The destination is checked before taking the clip out of its track.
+    project.track_mut(track)?.pattern_clips_mut()?;
+    list_with(project, id)?.retain(|clip| clip.id != id);
+    project.track_mut(track)?.pattern_clips_mut()?.push(moved);
+    Ok(())
+}
+
+/// The notes stay in place. To the left there is always more pattern.
+pub fn trim_start(project: &mut Project, id: ClipId, to: u64) -> Result<()> {
+    let tempo = project.tempo;
+    let pattern = find(project, id)?.pattern;
+    let cycle = project.pattern(pattern)?.length(tempo);
+    let clip = find(project, id)?;
+
+    let end = clip.end();
+    let to = to.min(end.saturating_sub(MIN_LENGTH));
+    // Whole cycles are added first so the subtraction never goes below zero.
+    let cycles = clip.start.div_ceil(cycle) * cycle;
+    clip.offset = (clip.offset + cycles + to - clip.start) % cycle;
+    clip.start = to;
+    clip.length = end - to;
+    Ok(())
+}
+
+/// Longer than the pattern means repeating it.
+pub fn trim_end(project: &mut Project, id: ClipId, to: u64) -> Result<()> {
+    let clip = find(project, id)?;
+    clip.length = to.saturating_sub(clip.start).max(MIN_LENGTH);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::files::source::Sources;
+    use crate::model::edit::Edit;
+    use crate::model::project::Project;
+    use crate::{Error, testing};
+
+    const BAR: u64 = 3840;
+
+    fn edited(edits: &[Edit]) -> Project {
+        let mut project = testing::drum_project();
+        for edit in edits {
+            edit.apply(&mut project, &Sources::new()).unwrap();
+        }
+        project
+    }
+
+    #[test]
+    fn a_stretched_clip_repeats_and_a_trimmed_one_stays_in_place() {
+        let project = edited(&[
+            Edit::TrimPatternEnd {
+                clip: 1,
+                to: 3 * BAR,
+            },
+            Edit::MovePatternClip {
+                clip: 1,
+                track: 1,
+                start: BAR,
+            },
+            Edit::TrimPatternStart {
+                clip: 1,
+                to: BAR + 960,
+            },
+        ]);
+        let clip = &project.tracks[0].pattern_clips()[0];
+        assert_eq!((clip.start, clip.offset), (BAR + 960, 960));
+        assert_eq!(clip.end(), 4 * BAR);
+
+        // Pulling the edge to the left shows the end of the previous cycle.
+        let project = edited(&[
+            Edit::MovePatternClip {
+                clip: 1,
+                track: 1,
+                start: BAR,
+            },
+            Edit::TrimPatternStart { clip: 1, to: 2880 },
+        ]);
+        let clip = &project.tracks[0].pattern_clips()[0];
+        assert_eq!((clip.offset, clip.length), (2880, BAR + 960));
+    }
+
+    #[test]
+    fn audio_and_patterns_never_share_a_track() {
+        let mut project = testing::drum_project();
+        project.add_track(None);
+        let edit = Edit::MovePatternClip {
+            clip: 1,
+            track: 2,
+            start: 0,
+        };
+
+        assert!(matches!(
+            edit.apply(&mut project, &Sources::new()),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(project.pattern_clips().count(), 1);
+    }
+
+    #[test]
+    fn deleting_a_pattern_takes_its_clips() {
+        let project = edited(&[
+            Edit::DuplicatePattern { pattern: 1 },
+            Edit::AddPatternClip {
+                track: 1,
+                pattern: 2,
+                start: BAR,
+            },
+            Edit::DeletePattern { pattern: 1 },
+        ]);
+
+        assert_eq!(project.patterns.len(), 1);
+        assert_eq!(project.patterns[0].name, "Prueba (copia)");
+        assert_eq!(project.pattern_clips().count(), 1);
+    }
+
+    #[test]
+    fn changing_the_tempo_moves_patterns_but_not_recordings() {
+        let mut project = testing::project();
+        let audio: Vec<_> = project.audio_clips().cloned().collect();
+        for edit in [
+            Edit::AddDrumTrack,
+            Edit::AddPatternClip {
+                track: 3,
+                pattern: 1,
+                start: BAR,
+            },
+        ] {
+            edit.apply(&mut project, &testing::sources()).unwrap();
+        }
+        let before = project.length();
+        Edit::SetBpm { centi_bpm: 18_000 }
+            .apply(&mut project, &testing::sources())
+            .unwrap();
+
+        assert_eq!(project.length() * 2, before);
+        assert!(project.audio_clips().eq(audio.iter()));
+    }
+
+    #[test]
+    fn steps_outside_the_pattern_are_refused() {
+        let edit: Edit = serde_json::from_str(
+            r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"openHat","step":16,"velocity":9}]}"#,
+        )
+        .unwrap();
+
+        assert!(
+            edit.apply(&mut testing::drum_project(), &Sources::new())
+                .is_err()
+        );
+    }
+}

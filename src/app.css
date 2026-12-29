@@ -38,6 +38,21 @@
   }
 }
 
+/* Outside any layer so it also wins over the padding of each select. WebKit
+   on Linux would otherwise paint them with the gray of the desktop theme. */
+select {
+  appearance: none;
+  padding-inline-end: 1.375rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--color-muted) 50%);
+  background-position:
+    right 0.75rem center,
+    right 0.5rem center;
+  background-size: 0.25rem 0.25rem;
+  background-repeat: no-repeat;
+}
+
 /* Digits never move: fixed width and slightly condensed. */
 @utility digits {
   font-family: var(--font-mono);
@@ -71,6 +86,86 @@
   .icon-button:disabled {
     pointer-events: none;
     opacity: 0.35;
+  }
+}
+
+/* What every clip of the timeline shares, whatever it holds. `--track` is the
+   color of its track. */
+@layer components {
+  .clip {
+    position: absolute;
+    inset-block: 0.375rem;
+    display: flex;
+    align-items: flex-start;
+    overflow: clip;
+    border-radius: var(--radius-clip);
+    color: var(--track);
+    background: color-mix(in oklab, var(--track) 17%, var(--color-night));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--track) 38%, transparent);
+    transition: background-color var(--duration-quick);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .clip:hover {
+    background: color-mix(in oklab, var(--track) 24%, var(--color-night));
+  }
+
+  .clip:focus-visible {
+    outline-offset: 1px;
+  }
+
+  .clip.muted {
+    --track: var(--color-faint) !important;
+    opacity: 0.6;
+  }
+
+  .clip.selected {
+    opacity: 1;
+    z-index: 1;
+    background: color-mix(in oklab, var(--color-magenta) 20%, var(--color-night));
+    box-shadow: inset 0 0 0 2px var(--color-magenta);
+  }
+
+  .clip.dragging {
+    z-index: 5;
+    opacity: 0.88;
+    cursor: grabbing;
+  }
+
+  .clip-name {
+    position: sticky;
+    left: var(--track-header-width);
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0.25rem 0.5rem 0;
+    font-size: var(--text-label);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .clip.selected .clip-name {
+    color: var(--color-cream);
+  }
+
+  /* At most a third of the clip, so short clips can still be moved. */
+  .clip-edge {
+    position: absolute;
+    inset-block: 0;
+    width: min(9px, 33%);
+    cursor: ew-resize;
+    touch-action: none;
+  }
+
+  .clip-edge:hover,
+  .clip.selected .clip-edge {
+    background: linear-gradient(currentColor, currentColor) center / 2px 40% no-repeat;
+  }
+
+  .clip.selected .clip-edge {
+    color: var(--color-magenta);
   }
 }
 

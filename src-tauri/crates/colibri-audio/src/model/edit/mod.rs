@@ -1,0 +1,541 @@
+//! Every change the user can make to a project. Edits only touch the model:
+//! no edit reads or writes audio.
+//!
+//! This file says which edits exist; the work is in the file of each subject.
+
+mod audio_clips;
+mod clips;
+mod patterns;
+mod tracks;
+
+use serde::Deserialize;
+
+use crate::files::source::Sources;
+use crate::model::instrument::DrumSound;
+use crate::model::pattern::{ExamplePattern, MAX_SWING, Pattern, PatternId};
+use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
+use crate::model::tempo::LoopRegion;
+use crate::{Error, Result};
+
+/// A clip can never be trimmed to less than this.
+pub const MIN_CLIP_LENGTH: u64 = 64;
+pub const MIN_VOLUME_DB: f32 = -60.0;
+pub const MAX_VOLUME_DB: f32 = 6.0;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Edit {
+    RenameProject {
+        name: String,
+    },
+
+    SetBpm {
+        centi_bpm: u32,
+    },
+    SetSignature {
+        beats: u32,
+        beat_unit: u32,
+    },
+    SetLoop {
+        #[serde(rename = "loop")]
+        region: LoopRegion,
+    },
+
+    AddTrack,
+    /// A drum machine track, with a first pattern if there was none.
+    AddDrumTrack,
+    DeleteTrack {
+        track: TrackId,
+    },
+    RenameTrack {
+        track: TrackId,
+        name: String,
+    },
+    /// Moves the track to a position in the list, counted from 0.
+    MoveTrack {
+        track: TrackId,
+        index: usize,
+    },
+    SetColor {
+        track: TrackId,
+        color: TrackColor,
+    },
+    SetVolume {
+        track: TrackId,
+        db: f32,
+    },
+    SetPan {
+        track: TrackId,
+        pan: f32,
+    },
+    SetMuted {
+        track: TrackId,
+        muted: bool,
+    },
+    SetSoloed {
+        track: TrackId,
+        soloed: bool,
+    },
+
+    /// The clips that work in samples: audio.
+    MoveClip {
+        clip: ClipId,
+        track: TrackId,
+        timeline_start: u64,
+    },
+    /// Moves the left edge to a timeline position. The sound stays in place.
+    TrimStart {
+        clip: ClipId,
+        to: u64,
+    },
+    /// Moves the right edge to a timeline position.
+    TrimEnd {
+        clip: ClipId,
+        to: u64,
+    },
+    SetFadeIn {
+        clip: ClipId,
+        length: u64,
+    },
+    SetFadeOut {
+        clip: ClipId,
+        length: u64,
+    },
+
+    /// The clips that work in ticks: patterns. The first one placed lasts as
+    /// long as its pattern.
+    AddPatternClip {
+        track: TrackId,
+        pattern: PatternId,
+        start: u64,
+    },
+    MovePatternClip {
+        clip: ClipId,
+        track: TrackId,
+        start: u64,
+    },
+    TrimPatternStart {
+        clip: ClipId,
+        to: u64,
+    },
+    TrimPatternEnd {
+        clip: ClipId,
+        to: u64,
+    },
+
+    /// Both kinds of clip. `at` is a sample of the timeline.
+    SplitClip {
+        clip: ClipId,
+        at: u64,
+    },
+    DuplicateClip {
+        clip: ClipId,
+    },
+    DeleteClip {
+        clip: ClipId,
+    },
+
+    AddPattern,
+    AddExamplePattern {
+        example: ExamplePattern,
+    },
+    DuplicatePattern {
+        pattern: PatternId,
+    },
+    RenamePattern {
+        pattern: PatternId,
+        name: String,
+    },
+    /// Its clips disappear with it.
+    DeletePattern {
+        pattern: PatternId,
+    },
+    SetPatternBars {
+        pattern: PatternId,
+        bars: u32,
+    },
+    SetSwing {
+        pattern: PatternId,
+        swing: u8,
+    },
+    /// All the steps of one brush stroke, so they are undone together.
+    SetSteps {
+        pattern: PatternId,
+        steps: Vec<Step>,
+    },
+
+    SetPadVolume {
+        track: TrackId,
+        sound: DrumSound,
+        db: f32,
+    },
+    SetPadMuted {
+        track: TrackId,
+        sound: DrumSound,
+        muted: bool,
+    },
+    SetPadSoloed {
+        track: TrackId,
+        sound: DrumSound,
+        soloed: bool,
+    },
+}
+
+/// A cell of the drum machine. Velocity 0 turns it off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Step {
+    pub sound: DrumSound,
+    pub step: u32,
+    pub velocity: u8,
+}
+
+impl Edit {
+    /// Moving a slider sends many edits. Those that share a key and arrive in
+    /// quick succession are undone together.
+    pub fn merge_key(&self) -> Option<String> {
+        match self {
+            Edit::SetVolume { track, .. } => Some(format!("volume {track}")),
+            Edit::SetPan { track, .. } => Some(format!("pan {track}")),
+            Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
+            Edit::SetSwing { pattern, .. } => Some(format!("swing {pattern}")),
+            Edit::SetBpm { .. } => Some("bpm".into()),
+            _ => None,
+        }
+    }
+
+    /// Mixer edits are safe while recording; the rest would move the ground
+    /// under the clip that is being recorded.
+    pub fn allowed_while_recording(&self) -> bool {
+        matches!(
+            self,
+            Edit::SetVolume { .. }
+                | Edit::SetPan { .. }
+                | Edit::SetMuted { .. }
+                | Edit::SetSoloed { .. }
+                | Edit::SetPadVolume { .. }
+                | Edit::SetPadMuted { .. }
+                | Edit::SetPadSoloed { .. }
+        )
+    }
+
+    /// May leave the project half changed when it fails: apply it to a copy.
+    pub fn apply(&self, project: &mut Project, sources: &Sources) -> Result<()> {
+        match *self {
+            Edit::RenameProject { ref name } => project.name = clean_name(name)?,
+            Edit::SetBpm { centi_bpm } => project.tempo = project.tempo.with_bpm(centi_bpm),
+            Edit::SetSignature { beats, beat_unit } => {
+                project.tempo = project.tempo.with_signature(beats, beat_unit)?;
+            }
+            Edit::SetLoop { region } => {
+                if region.end < region.start + LoopRegion::MIN_LENGTH {
+                    return Err(Error::Invalid("El bucle es demasiado corto."));
+                }
+                project.loop_region = region;
+            }
+
+            Edit::AddTrack => {
+                project.add_track(None);
+            }
+            Edit::AddDrumTrack => patterns::add_drum_track(project),
+            Edit::DeleteTrack { track } => {
+                project.track(track)?;
+                project.tracks.retain(|other| other.id != track);
+            }
+            Edit::RenameTrack { track, ref name } => {
+                project.track_mut(track)?.name = clean_name(name)?;
+            }
+            Edit::MoveTrack { track, index } => tracks::reorder(project, track, index)?,
+            Edit::SetColor { track, color } => project.track_mut(track)?.color = color,
+            Edit::SetVolume { track, db } => project.track_mut(track)?.volume_db = volume(db),
+            Edit::SetPan { track, pan } => project.track_mut(track)?.pan = pan.clamp(-1.0, 1.0),
+            Edit::SetMuted { track, muted } => project.track_mut(track)?.muted = muted,
+            Edit::SetSoloed { track, soloed } => project.track_mut(track)?.soloed = soloed,
+
+            Edit::MoveClip {
+                clip,
+                track,
+                timeline_start,
+            } => audio_clips::relocate(project, clip, track, timeline_start)?,
+            Edit::TrimStart { clip, to } => {
+                audio_clips::trim_start(audio_clips::find(project, clip)?, to);
+            }
+            Edit::TrimEnd { clip, to } => audio_clips::trim_end(project, sources, clip, to)?,
+            Edit::SetFadeIn { clip, length } => {
+                let clip = audio_clips::find(project, clip)?;
+                clip.fade_in = Fade::new(length.min(clip.length));
+            }
+            Edit::SetFadeOut { clip, length } => {
+                let clip = audio_clips::find(project, clip)?;
+                clip.fade_out = Fade::new(length.min(clip.length));
+            }
+
+            Edit::AddPatternClip {
+                track,
+                pattern,
+                start,
+            } => patterns::place(project, track, pattern, start)?,
+            Edit::MovePatternClip { clip, track, start } => {
+                patterns::relocate(project, clip, track, start)?;
+            }
+            Edit::TrimPatternStart { clip, to } => patterns::trim_start(project, clip, to)?,
+            Edit::TrimPatternEnd { clip, to } => patterns::trim_end(project, clip, to)?,
+
+            Edit::SplitClip { clip, at } => clips::split(project, clip, at)?,
+            Edit::DuplicateClip { clip } => clips::duplicate(project, clip)?,
+            Edit::DeleteClip { clip } => clips::delete(project, clip)?,
+
+            Edit::AddPattern => {
+                patterns::add(project);
+            }
+            Edit::AddExamplePattern { example } => {
+                let id = project.next_pattern_id();
+                project.patterns.push(example.create(id));
+            }
+            Edit::DuplicatePattern { pattern } => patterns::duplicate(project, pattern)?,
+            Edit::RenamePattern { pattern, ref name } => {
+                project.pattern_mut(pattern)?.name = clean_name(name)?;
+            }
+            Edit::DeletePattern { pattern } => patterns::delete(project, pattern)?,
+            Edit::SetPatternBars { pattern, bars } => {
+                Pattern::check_bars(bars)?;
+                project.pattern_mut(pattern)?.bars = bars;
+            }
+            Edit::SetSwing { pattern, swing } => {
+                project.pattern_mut(pattern)?.swing = swing.min(MAX_SWING);
+            }
+            Edit::SetSteps { pattern, ref steps } => {
+                patterns::set_steps(project, pattern, steps)?;
+            }
+
+            Edit::SetPadVolume { track, sound, db } => {
+                patterns::kit(project, track)?.pad_mut(sound).volume_db = volume(db);
+            }
+            Edit::SetPadMuted {
+                track,
+                sound,
+                muted,
+            } => patterns::kit(project, track)?.pad_mut(sound).muted = muted,
+            Edit::SetPadSoloed {
+                track,
+                sound,
+                soloed,
+            } => patterns::kit(project, track)?.pad_mut(sound).soloed = soloed,
+        }
+        Ok(())
+    }
+}
+
+fn volume(db: f32) -> f32 {
+    db.clamp(MIN_VOLUME_DB, MAX_VOLUME_DB)
+}
+
+fn clean_name(name: &str) -> Result<String> {
+    match name.trim() {
+        "" => Err(Error::Invalid("El nombre no puede quedar vacío.")),
+        name => Ok(name.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::mix::Mix;
+    use crate::testing;
+
+    fn render(project: &Project) -> Vec<f32> {
+        let mut out = vec![0.0; 2 * 1200];
+        Mix::new(project, &testing::bank()).render(0, &mut out);
+        out
+    }
+
+    fn edited(edits: &[Edit]) -> Project {
+        let mut project = testing::project();
+        for edit in edits {
+            edit.apply(&mut project, &testing::sources()).unwrap();
+        }
+        project
+    }
+
+    #[test]
+    fn a_split_clip_sounds_identical_at_any_point() {
+        let mut original = testing::project();
+        original.tracks[0].audio_clips_mut().unwrap()[0].fade_in = Fade::new(150);
+        original.tracks[0].audio_clips_mut().unwrap()[0].fade_out = Fade::new(120);
+        let expected = render(&original);
+
+        for at in [1, 40, 100, 149, 150, 199] {
+            let mut project = original.clone();
+            Edit::SplitClip { clip: 1, at }
+                .apply(&mut project, &testing::sources())
+                .unwrap();
+
+            assert_eq!(project.tracks[0].audio_clips().len(), 2);
+            assert_eq!(render(&project), expected, "cut at {at}");
+        }
+    }
+
+    #[test]
+    fn splitting_twice_inside_a_fade_sounds_identical() {
+        let mut original = testing::project();
+        original.tracks[0].audio_clips_mut().unwrap()[0].fade_in = Fade::new(200);
+        let mut project = original.clone();
+        for edit in [
+            Edit::SplitClip { clip: 1, at: 50 },
+            Edit::SplitClip { clip: 3, at: 120 },
+        ] {
+            edit.apply(&mut project, &testing::sources()).unwrap();
+        }
+
+        assert_eq!(render(&project), render(&original));
+    }
+
+    #[test]
+    fn splitting_outside_the_clip_is_refused() {
+        let mut project = testing::project();
+        for at in [0, 200, 900] {
+            assert!(
+                Edit::SplitClip { clip: 1, at }
+                    .apply(&mut project, &testing::sources())
+                    .is_err()
+            );
+        }
+        assert_eq!(project, testing::project());
+    }
+
+    #[test]
+    fn trimming_the_start_stops_at_the_source_and_the_timeline() {
+        // Clip 2 starts at 100 and has 50 hidden samples before it.
+        let project = edited(&[Edit::TrimStart { clip: 2, to: 0 }]);
+        let clip = &project.tracks[1].audio_clips()[0];
+        assert_eq!(
+            (clip.timeline_start, clip.source_start, clip.length),
+            (50, 0, 250)
+        );
+
+        // Clip 1 also has hidden samples, but the timeline starts at 0.
+        let project = edited(&[Edit::TrimStart { clip: 1, to: 0 }]);
+        assert_eq!(project, testing::project());
+    }
+
+    #[test]
+    fn trimming_the_end_stops_where_the_source_ends() {
+        let project = edited(&[Edit::TrimEnd {
+            clip: 1,
+            to: 99_999,
+        }]);
+        let clip = &project.tracks[0].audio_clips()[0];
+
+        assert_eq!(clip.source_end(), 1000);
+    }
+
+    #[test]
+    fn trimming_never_empties_a_clip() {
+        let project = edited(&[
+            Edit::TrimStart {
+                clip: 1,
+                to: 99_999,
+            },
+            Edit::TrimEnd { clip: 2, to: 0 },
+        ]);
+
+        for clip in project.audio_clips() {
+            assert_eq!(clip.length, MIN_CLIP_LENGTH);
+        }
+        assert_eq!(project.tracks[0].audio_clips()[0].timeline_end(), 200);
+    }
+
+    #[test]
+    fn trimming_keeps_the_remaining_sound_in_place() {
+        let before = render(&testing::project());
+        let after = render(&edited(&[Edit::TrimStart { clip: 1, to: 80 }]));
+
+        assert_eq!(after[2 * 80..], before[2 * 80..]);
+    }
+
+    #[test]
+    fn fades_are_refitted_when_trimming() {
+        let project = edited(&[
+            Edit::SetFadeIn {
+                clip: 1,
+                length: 180,
+            },
+            Edit::TrimEnd { clip: 1, to: 100 },
+        ]);
+
+        assert_eq!(project.tracks[0].audio_clips()[0].fade_in, Fade::new(100));
+    }
+
+    #[test]
+    fn clips_move_between_tracks_and_duplicate_after_themselves() {
+        let project = edited(&[
+            Edit::MoveClip {
+                clip: 1,
+                track: 2,
+                timeline_start: 500,
+            },
+            Edit::DuplicateClip { clip: 1 },
+        ]);
+
+        assert!(project.tracks[0].audio_clips().is_empty());
+        let starts: Vec<_> = project.tracks[1]
+            .audio_clips()
+            .iter()
+            .map(|clip| (clip.id, clip.timeline_start))
+            .collect();
+        assert_eq!(starts, [(2, 100), (1, 500), (3, 700)]);
+    }
+
+    #[test]
+    fn moving_to_a_missing_track_loses_nothing() {
+        let mut project = testing::project();
+        let result = Edit::MoveClip {
+            clip: 1,
+            track: 9,
+            timeline_start: 0,
+        }
+        .apply(&mut project, &testing::sources());
+
+        assert_eq!(result, Err(Error::UnknownTrack));
+        assert_eq!(project, testing::project());
+    }
+
+    #[test]
+    fn tracks_are_reordered_and_limited() {
+        let project = edited(&[
+            Edit::AddTrack,
+            Edit::MoveTrack { track: 3, index: 0 },
+            Edit::SetVolume {
+                track: 1,
+                db: 100.0,
+            },
+            Edit::SetPan {
+                track: 1,
+                pan: -9.0,
+            },
+        ]);
+
+        let ids: Vec<_> = project.tracks.iter().map(|track| track.id).collect();
+        assert_eq!(ids, [3, 1, 2]);
+        assert_eq!(project.tracks[1].volume_db, MAX_VOLUME_DB);
+        assert_eq!(project.tracks[1].pan, -1.0);
+    }
+
+    #[test]
+    fn edits_arrive_as_json_from_the_interface() {
+        let edit: Edit =
+            serde_json::from_str(r#"{"type":"moveClip","clip":1,"track":2,"timelineStart":7}"#)
+                .unwrap();
+
+        assert!(matches!(
+            edit,
+            Edit::MoveClip {
+                timeline_start: 7,
+                ..
+            }
+        ));
+    }
+}

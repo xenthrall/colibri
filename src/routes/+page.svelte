@@ -2,12 +2,13 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { onFilesDropped } from "$lib/api";
-  import ClipInspector from "$lib/components/ClipInspector.svelte";
-  import StatusBar from "$lib/components/StatusBar.svelte";
-  import Timeline from "$lib/components/Timeline.svelte";
-  import Toasts from "$lib/components/Toasts.svelte";
-  import TopBar from "$lib/components/TopBar.svelte";
-  import Welcome from "$lib/components/Welcome.svelte";
+  import ClipInspector from "$lib/components/timeline/ClipInspector.svelte";
+  import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
+  import StatusBar from "$lib/components/shell/StatusBar.svelte";
+  import Timeline from "$lib/components/timeline/Timeline.svelte";
+  import Toasts from "$lib/components/shell/Toasts.svelte";
+  import TopBar from "$lib/components/shell/TopBar.svelte";
+  import Welcome from "$lib/components/shell/Welcome.svelte";
   import { handleShortcut } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
 
@@ -26,10 +27,11 @@
       return;
     }
     const lane = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-track]");
-    if (!lane) return void studio.importAudio(paths);
+    const track = studio.project.tracks.find(({ id }) => id === Number(lane?.dataset.track));
+    if (!lane || track?.content.type !== "audio") return void studio.importAudio(paths);
     const seconds = (x - lane.getBoundingClientRect().left) / studio.pixelsPerSecond;
     const at = Math.max(0, Math.round(seconds * studio.project.sampleRate));
-    void studio.importAudio(paths, Number(lane.dataset.track), at);
+    void studio.importAudio(paths, track.id, at);
   }
 </script>
 
@@ -43,9 +45,14 @@
     {#if studio.loading}
       <p class="m-auto text-muted" role="status">Abriendo el estudio…</p>
     {:else if studio.project}
-      <Timeline project={studio.project} />
-      {#if studio.selection}
-        <ClipInspector {...studio.selection} sampleRate={studio.project.sampleRate} />
+      {#if studio.settings}
+        <Timeline project={studio.project} settings={studio.settings} />
+      {/if}
+      {#if studio.selection && !(studio.drums && studio.selection.type === "pattern")}
+        <ClipInspector selection={studio.selection} project={studio.project} />
+      {/if}
+      {#if studio.drums}
+        <DrumMachine {...studio.drums} project={studio.project} />
       {/if}
     {:else}
       <Welcome />

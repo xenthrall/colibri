@@ -15,7 +15,7 @@
         "title": "Colibrí",
         "width": 1320,
         "height": 820,
-        "minWidth": 960,
+        "minWidth": 1080,
         "minHeight": 600,
         "backgroundColor": "#0b0216",
         "theme": "Dark"
