@@ -140,14 +140,16 @@
     {/each}
   </div>
 
-  <div class="ml-2 w-26 min-w-16">
+  <!-- In a narrow panel there is only room for its name. -->
+  <div class="ml-2 w-44 min-w-20 @max-[72rem]:[&_.value]:hidden">
     <Slider
+      name={t.pattern.swing}
       label={t.pattern.swingHint}
       min={0}
       max={100}
       step={1}
       value={pattern.swing}
-      format={(swing) => t.pattern.swing(t.percent(swing))}
+      format={t.percent}
       onslide={(swing) =>
         studio.editContinuously({ type: "setSwing", pattern: pattern.id, swing })}
     />

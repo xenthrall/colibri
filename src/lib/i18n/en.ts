@@ -89,13 +89,18 @@ export const en: Texts = {
     settings: "Settings…",
 
     projectName: "Project name",
-    noProject: "No project open",
     unsaved: "Unsaved changes",
     saved: "Saved",
     undo: "Undo (Ctrl+Z)",
     redo: "Redo (Ctrl+Shift+Z)",
     exportHint: "Export the mix to a WAV file",
     export: "Export",
+
+    window: "Window",
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore the size",
+    closeWindow: "Close Colibrí",
 
     closeMessage: "Close this message",
     theme: "App theme",
@@ -207,7 +212,8 @@ export const en: Texts = {
     cursor: "Playhead position",
     countdown: (beats) => `Starts in ${beats}…`,
     recording: "Recording",
-    barAndBeat: "Bar and beat",
+    barAndBeat: "Bar and beat at the playhead",
+    bar: "Bar",
 
     clippingHint: "The sound is too loud and distorts. Lower the gain or move away.",
     clipping: "Clipping",
@@ -219,7 +225,8 @@ export const en: Texts = {
 
     tempoHint: "Tempo, from 30 to 300 beats per minute",
     tempoLabel: "Tempo in beats per minute",
-    signature: "Time signature",
+    signature: "Time signature: beats in each bar and which note lasts one",
+    signatureShort: "Time",
     tempoMenu: "Tap tempo and metronome volume",
     tempo: "Tempo",
     tapHint: "Tap tempo: click several times along with the beat (T)",
@@ -325,7 +332,7 @@ export const en: Texts = {
     bars: "Pattern length in bars",
     barCount: (bars) => (bars === 1 ? "1 bar" : `${bars} bars`),
     swingHint: "Swing: delays every other 1/16 note",
-    swing: (percent) => `Swing ${percent}`,
+    swing: "Swing",
     placeHint: "Put the pattern on the timeline, at the bar of the playhead",
     place: "Add to track",
 
@@ -346,7 +353,7 @@ export const en: Texts = {
 
   drums: {
     newVelocity: "Velocity of new steps",
-    velocity: (value) => `Velocity ${value}`,
+    velocity: "Velocity",
     newHits: "Hits in new steps",
     newHitsHint: "Hits in new steps: more than one is a roll. On a step, also with the keys 1 to 4",
     oneHit: "1 hit",
@@ -405,7 +412,7 @@ export const en: Texts = {
     octave: (octave) => `Octave ${octave}`,
     octaveUp: "One octave up (X)",
     strengthHint: "How hard the letters play (C and V)",
-    strength: (value) => `Velocity ${value}`,
+    strength: "Velocity",
     pedalHint: "While you hold B, the notes keep sounding after you let go",
     pedal: "Pedal (B)",
     correctHint: "When recording with R, each note moves to the nearest grid line",
@@ -514,7 +521,7 @@ export const en: Texts = {
     onlyKey: "Only its notes",
     velocitySelected: "Velocity of the selected notes",
     velocityNew: "Velocity of new notes",
-    velocity: (value) => `Velocity ${value}`,
+    velocity: "Velocity",
     selected: (count) => (count === 1 ? "1 note selected" : `${count} notes selected`),
   },
 

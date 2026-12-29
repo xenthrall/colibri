@@ -37,15 +37,17 @@
 </script>
 
 <PatternBar {pattern} {project} examples={RHYTHMS}>
-  <div class="ml-2 w-26 min-w-16">
+  <!-- In a narrow panel there is only room for its name. -->
+  <div class="ml-2 w-44 min-w-20 @max-[72rem]:[&_.value]:hidden">
     <Slider
+      name={t.drums.velocity}
       label={t.drums.newVelocity}
       min={1}
       max={127}
       step={1}
       value={brush}
       resetTo={100}
-      format={t.drums.velocity}
+      format={String}
       onslide={async (value) => {
         brush = value;
       }}

@@ -373,6 +373,7 @@ version = "0.1.0"
 dependencies = [
  "colibri-audio",
  "colibri-demos",
+ "gtk",
  "serde",
  "tauri",
  "tauri-build",

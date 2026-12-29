@@ -30,9 +30,11 @@ serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2.9.0"
 
-# The same one that Tauri uses, to let the interface open the windows of its panels.
+# The same ones that Tauri uses, to let the interface open the windows of its
+# panels and to take the title bar away from the main one.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3.1.0"
+gtk = "0.19.0"
 
 # Audio code is unusably slow without optimizations, even while developing.
 [profile.dev.package.colibri-audio]

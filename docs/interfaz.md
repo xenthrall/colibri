@@ -60,7 +60,11 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 
 La música ocupa la pantalla; los controles, lo mínimo:
 
-- **Barra superior**: una sola fila. Lo que se usa poco va dentro de un menú.
+- **Barra superior** (`TopBar`): una sola fila, que también es la barra de título. Un lugar
+  vacío mueve la ventana (`data-tauri-drag-region`) y un doble clic la maximiza. Lo que se
+  usa poco va dentro de un menú. Sin proyecto solo quedan el menú y los botones de la
+  ventana.
+- **Avisos** (`Toasts`): abajo a la derecha, lejos de los controles de las pistas.
 - **Paneles** (`Panel`): el editor (E) y el mezclador (X). Cada uno va abajo, a la
   derecha o a pantalla completa (F). Se estiran por su borde y recuerdan lugar y
   tamaño. También puede ir en su propia ventana. Un editor nuevo es una carpeta nueva y llena el espacio que el panel le da.

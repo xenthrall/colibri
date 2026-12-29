@@ -96,13 +96,18 @@ export const es = {
     settings: "Configuración…",
 
     projectName: "Nombre del proyecto",
-    noProject: "Ningún proyecto abierto",
     unsaved: "Cambios sin guardar",
     saved: "Guardado",
     undo: "Deshacer (Ctrl+Z)",
     redo: "Rehacer (Ctrl+Mayús+Z)",
     exportHint: "Exportar la mezcla a un archivo WAV",
     export: "Exportar",
+
+    window: "Ventana",
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore: "Restaurar el tamaño",
+    closeWindow: "Cerrar Colibrí",
 
     closeMessage: "Cerrar este mensaje",
     theme: "Tema de la aplicación",
@@ -222,7 +227,8 @@ export const es = {
     cursor: "Posición del cursor",
     countdown: (beats: number) => `Empieza en ${beats}…`,
     recording: "Grabando",
-    barAndBeat: "Compás y pulso",
+    barAndBeat: "Compás y pulso donde está el cursor",
+    bar: "Compás",
 
     clippingHint:
       "El sonido llega demasiado fuerte y se distorsiona. Baja la ganancia o aléjate.",
@@ -236,7 +242,8 @@ export const es = {
 
     tempoHint: "Tempo, de 30 a 300 pulsos por minuto",
     tempoLabel: "Tempo en pulsos por minuto",
-    signature: "Compás",
+    signature: "Medida: pulsos de cada compás y qué figura dura cada uno",
+    signatureShort: "Medida",
     tempoMenu: "Marcar el tempo y volumen del metrónomo",
     tempo: "Tempo",
     tapHint: "Marca el tempo: haz clic varias veces siguiendo el ritmo (T)",
@@ -350,7 +357,7 @@ export const es = {
     bars: "Compases del patrón",
     barCount: (bars: number) => (bars === 1 ? "1 compás" : `${bars} compases`),
     swingHint: "Swing: retrasa las semicorcheas pares",
-    swing: (percent: string) => `Swing ${percent}`,
+    swing: "Swing",
     placeHint: "Coloca el patrón en la línea de tiempo, en el compás del cursor",
     place: "Poner en la pista",
 
@@ -371,7 +378,7 @@ export const es = {
 
   drums: {
     newVelocity: "Intensidad de los pasos nuevos",
-    velocity: (value: number) => `Intensidad ${value}`,
+    velocity: "Intensidad",
     newHits: "Golpes de los pasos nuevos",
     newHitsHint:
       "Golpes de los pasos nuevos: más de uno es un redoble. En un paso, también con las teclas 1 a 4",
@@ -439,7 +446,7 @@ export const es = {
     octave: (octave: number) => `Octava ${octave}`,
     octaveUp: "Subir una octava (X)",
     strengthHint: "Fuerza con la que tocan las letras (C y V)",
-    strength: (value: number) => `Fuerza ${value}`,
+    strength: "Fuerza",
     pedalHint: "Mientras presionas B, las notas siguen sonando al soltarlas",
     pedal: "Pedal (B)",
     correctHint:
@@ -562,7 +569,7 @@ export const es = {
     onlyKey: "Solo sus notas",
     velocitySelected: "Intensidad de las notas seleccionadas",
     velocityNew: "Intensidad de las notas nuevas",
-    velocity: (value: number) => `Intensidad ${value}`,
+    velocity: "Intensidad",
     selected: (count: number) =>
       count === 1 ? "1 nota seleccionada" : `${count} notas seleccionadas`,
   },

@@ -27,6 +27,10 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   abrir un proyecto el micrófono sigue apagado. Se arma una sola a la vez.
 - **Las tomas se alinean solas** con las marcas de tiempo de los dispositivos
   (`align` en `studio/recording.rs`). La corrección manual se suma a eso.
+- **La ventana no tiene la barra del sistema**: había dos barras seguidas. En Linux se
+  pone una barra vacía de GTK en vez de quitar la decoración, porque así quedan la
+  sombra y los bordes para estirarla (`keep_shadow`, en `window.rs`). En Mac siguen sus
+  botones. Las ventanas de los paneles sí tienen la del sistema.
 - **Grabar encima reemplaza, no suma.** Antes se oían las dos voces a la vez. Para sumar
   una voz se usa otra pista. Lo anterior queda guardado como toma.
 - **Nada de lo grabado se borra**: el sobrante del inicio queda escondido en el

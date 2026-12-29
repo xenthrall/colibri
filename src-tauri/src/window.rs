@@ -39,7 +39,7 @@ pub fn open(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
     let script = format!("document.documentElement.dataset.theme = {is_light} ? 'light' : 'dark';");
 
     let handle = app.clone();
-    let window = WebviewWindowBuilder::from_config(app, config)?
+    let window = without_title_bar(WebviewWindowBuilder::from_config(app, config)?)
         .theme(native(theme))
         .initialization_script(script)
         .on_new_window(move |url, features| new_window(&handle, &url, features))
@@ -57,7 +57,47 @@ pub fn open(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
         }
     });
     allow_panels(&window)?;
-    paint_background(&window)
+    paint_background(&window)?;
+    keep_shadow(&window)?;
+    window.show()
+}
+
+type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
+
+/// `TopBar.svelte` does its work: it moves the window and has its buttons.
+#[cfg(target_os = "windows")]
+fn without_title_bar(window: Builder) -> Builder {
+    window.decorations(false)
+}
+
+/// The buttons of the system stay, over the top bar.
+#[cfg(target_os = "macos")]
+fn without_title_bar(window: Builder) -> Builder {
+    window
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+}
+
+/// `keep_shadow` does it.
+#[cfg(target_os = "linux")]
+fn without_title_bar(window: Builder) -> Builder {
+    window
+}
+
+/// Without decorations, GTK also takes away the shadow and the edges that resize
+/// the window. With an empty title bar, both stay. It must not be visible yet.
+#[cfg(target_os = "linux")]
+fn keep_shadow(window: &WebviewWindow) -> tauri::Result<()> {
+    use gtk::prelude::GtkWindowExt;
+    window
+        .gtk_window()?
+        .set_titlebar(Some(&gtk::EventBox::new()));
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn keep_shadow(_: &WebviewWindow) -> tauri::Result<()> {
+    Ok(())
 }
 
 /// WebKitGTK only opens windows during a click, and the interface saves the

@@ -11,13 +11,15 @@
     onslide: (value: number) => Promise<void>;
     /** Value of a double click. */
     resetTo?: number;
+    /** Shown before the slider, with the value after it. */
+    name?: string;
     /** Shows the value beside the slider instead of below. */
     inline?: boolean;
     /** Shows the value only while the slider is being used. */
     quiet?: boolean;
   }
 
-  let { value, min, max, step, label, format, onslide, resetTo = 0, inline = false, quiet = false }: Props = $props();
+  let { value, min, max, step, label, format, onslide, resetTo = 0, name, inline = name !== undefined, quiet = false }: Props = $props();
 
   // While dragging, the value under the finger wins over older answers.
   let dragged = $state<number | null>(null);
@@ -32,6 +34,7 @@
 
 <label class={["relative flex min-w-0", { quiet }, inline ? "items-center gap-2" : "flex-col gap-0.5"]}
   title={t.common.resetTo(label, resetTo)}>
+  {#if name}<span class="shrink-0 text-label text-muted">{name}</span>{/if}
   <input
     type="range"
     {min}
@@ -43,7 +46,7 @@
     oninput={(event) => slide(event.currentTarget.valueAsNumber)}
     ondblclick={() => slide(resetTo)}
   />
-  <span class={["value digits truncate text-[0.6875rem] text-faint", { "w-14 shrink-0": inline }]}>{format(shown)}</span>
+  <span class={["value digits truncate text-[0.6875rem] text-faint", { "shrink-0": inline }, inline && (name ? "w-9" : "w-14")]}>{format(shown)}</span>
 </label>
 
 <style>

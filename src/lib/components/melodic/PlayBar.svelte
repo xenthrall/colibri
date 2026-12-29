@@ -24,15 +24,16 @@
       <Plus size={15} />
     </IconButton>
   </div>
-  <div class="w-32 min-w-20">
+  <div class="w-44 min-w-32">
     <Slider
+      name={t.melodic.strength}
       label={t.melodic.strengthHint}
       min={1}
       max={127}
       step={1}
       value={keyboard.velocity}
       resetTo={96}
-      format={t.melodic.strength}
+      format={String}
       onslide={async (value) => {
         keyboard.velocity = value;
       }}

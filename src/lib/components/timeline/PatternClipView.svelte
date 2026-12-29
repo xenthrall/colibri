@@ -73,7 +73,9 @@
     const visible = chords.filter(({ start }) => start < cycle);
     const x = (tick: number) => (tick - clip.offset) * pixelsPerTick - from;
     const last = clip.offset + to / pixelsPerTick;
-    context.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+    const style = getComputedStyle(document.body);
+    const weight = style.getPropertyValue("--clip-name-weight");
+    context.font = `${weight} 12px ${style.fontFamily}`;
     context.textBaseline = "middle";
     // One more on the left, whose name may still be seen.
     const first = Math.floor((clip.offset + from / pixelsPerTick) / cycle);

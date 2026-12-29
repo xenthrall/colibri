@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "./i18n/index.svelte";
 import type { PanelName } from "./panels";
 import type {
@@ -92,6 +93,20 @@ export const equalizerCurve = (equalizer: Equalizer, points: number): Promise<nu
   invoke("equalizer_curve", { equalizer, points });
 
 export const appVersion = (): Promise<string> => getVersion();
+
+/** There, the buttons of the window are drawn by the system. */
+export const isMac = navigator.userAgent.includes("Macintosh");
+export const minimizeWindow = (): Promise<void> => getCurrentWindow().minimize();
+export const toggleMaximizeWindow = (): Promise<void> => getCurrentWindow().toggleMaximize();
+export const closeWindow = (): Promise<void> => getCurrentWindow().close();
+
+/** Calls `onchange` now and each time that the window changes its size. */
+export function onMaximized(onchange: (maximized: boolean) => void): Promise<() => void> {
+  const window = getCurrentWindow();
+  const tell = () => void window.isMaximized().then(onchange);
+  tell();
+  return window.onResized(tell);
+}
 
 export const closePanelWindow = (panel: PanelName): Promise<void> =>
   invoke("close_panel", { panel });

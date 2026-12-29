@@ -88,6 +88,24 @@ select {
   }
 }
 
+/* One of the parts of the display of the top bar: a value and what it is. */
+@layer components {
+  .cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-left: 1px solid var(--color-line);
+    line-height: 1rem;
+  }
+
+  .caption {
+    font-size: 0.625rem;
+    line-height: 0.75rem;
+    color: var(--color-faint);
+  }
+}
+
 /* What every clip of the timeline shares, whatever it holds. `--track` is the
    color of its track. */
 @layer components {
@@ -139,7 +157,7 @@ select {
     overflow: hidden;
     padding: 0.125rem 0.5rem 0;
     font-size: var(--text-label);
-    font-weight: 600;
+    font-weight: var(--clip-name-weight);
     color: color-mix(in oklab, var(--track), var(--color-ink) var(--clip-name-ink));
     text-overflow: ellipsis;
     white-space: nowrap;

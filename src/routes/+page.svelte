@@ -94,7 +94,7 @@
     {/if}
   </main>
 
-  <StatusBar />
+  {#if studio.project}<StatusBar />{/if}
   {#if studio.settingsOpen && studio.settings}
     <SettingsDialog settings={studio.settings} />
   {:else}

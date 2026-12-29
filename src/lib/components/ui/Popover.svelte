@@ -58,6 +58,7 @@
   bind:this={panel}
   {id}
   popover="auto"
+  data-tauri-drag-region="false"
   class="fixed m-0 rounded-panel border border-line bg-raised p-1.5 text-ink shadow-2xl"
   {ontoggle}
 >

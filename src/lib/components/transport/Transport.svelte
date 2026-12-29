@@ -8,19 +8,22 @@
   import { studio } from "$lib/studio.svelte";
   import { formatBar } from "$lib/music";
   import { formatClock } from "$lib/time";
+  import type { Project, Settings } from "$lib/types";
   import TempoControls from "$lib/components/transport/TempoControls.svelte";
+  import TempoDisplay from "$lib/components/transport/TempoDisplay.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
 
-  const clock = $derived(formatClock(studio.cursor, studio.project?.sampleRate ?? 48_000));
+  let { project, settings }: { project: Project; settings: Settings } = $props();
+
+  const clock = $derived(formatClock(studio.cursor, project.sampleRate));
   const playing = $derived(studio.transport === "playing");
-  const disabled = $derived(!studio.project);
 </script>
 
-<div class="flex items-center gap-4 max-[1240px]:gap-3">
-  <div class="flex items-center gap-1.5">
+<div class="flex items-center gap-3">
+  <div class="flex items-center gap-1">
     <IconButton
       label={t.transport.toStart}
-      disabled={disabled || studio.isRecording}
+      disabled={studio.isRecording}
       onclick={() => studio.seek(0)}
     >
       <SkipBack size={18} />
@@ -34,10 +37,10 @@
     </IconButton>
     <button
       type="button"
-      class="grid size-10 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+      class="grid size-9 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
       title={playing ? t.transport.pauseHint : t.transport.playHint}
       aria-label={playing ? t.transport.pause : t.transport.play}
-      disabled={disabled || studio.isRecording}
+      disabled={studio.isRecording}
       onclick={studio.togglePlay}
     >
       {#if playing}
@@ -49,43 +52,46 @@
     <button
       type="button"
       class={[
-        "grid size-10 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
+        "grid size-9 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
         { recording: studio.isRecording },
       ]}
       title={studio.isRecording ? t.transport.finishHint : keyboard.on
           ? t.transport.recordKeysHint
           : t.transport.recordHint}
       aria-label={studio.isRecording ? t.transport.finish : t.transport.record}
-      {disabled}
       onclick={keyboard.record}
     >
       <span class="dot size-3.5 rounded-full bg-rec"></span>
     </button>
   </div>
 
-  <div class="flex items-baseline gap-2.5">
+  <!-- Everything that tells where the song is, in a single display. -->
+  <div class="flex h-10 items-stretch rounded-control border border-line bg-canvas">
     <span
-      class={["digits w-34 text-clock font-medium", { "text-rec": studio.isRecording }]}
+      class={[
+        "digits flex w-33 items-center justify-center text-[1.25rem] font-medium",
+        { "text-rec": studio.isRecording },
+      ]}
       role="timer"
       aria-label={t.transport.cursor}>{clock}</span
     >
     <!-- As wide as its longest text, so nothing moves around it. -->
-    <span class="w-24 truncate max-[1240px]:w-20">
+    <div class="cell w-20" title={t.transport.barAndBeat}>
       {#if studio.isRecording}
-        <span class="text-label font-semibold text-rec" role="status">
+        <span class="truncate text-label font-semibold text-rec" role="status">
           {studio.countdown ? t.transport.countdown(studio.countdown) : t.transport.recording}
         </span>
-      {:else if studio.project}
-        <span class="digits text-muted" title={t.transport.barAndBeat}>
-          {formatBar(Math.round(studio.cursor / studio.samplesPerTick), studio.project.tempo)}
+      {:else}
+        <span class="digits">
+          {formatBar(Math.round(studio.cursor / studio.samplesPerTick), project.tempo)}
         </span>
+        <span class="caption">{t.transport.bar}</span>
       {/if}
-    </span>
+    </div>
+    <TempoDisplay {project} />
   </div>
 
-  {#if studio.project && studio.settings}
-    <TempoControls project={studio.project} settings={studio.settings} />
-  {/if}
+  <TempoControls {project} {settings} />
 </div>
 
 <style>

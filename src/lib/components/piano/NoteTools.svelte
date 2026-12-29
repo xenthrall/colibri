@@ -60,15 +60,16 @@
   {/if}
 </div>
 
-<div class="ml-3 w-28 min-w-16">
+<div class="ml-3 w-48 min-w-36">
   <Slider
+    name={t.piano.velocity}
     label={selected ? t.piano.velocitySelected : t.piano.velocityNew}
     min={1}
     max={127}
     step={1}
     value={velocity}
     resetTo={100}
-    format={t.piano.velocity}
+    format={String}
     onslide={async (value) => editor.setVelocity(() => value)}
   />
 </div>
