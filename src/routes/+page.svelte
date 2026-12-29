@@ -4,6 +4,7 @@
   import { onFilesDropped } from "$lib/api";
   import ClipInspector from "$lib/components/timeline/ClipInspector.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
+  import SynthPanel from "$lib/components/synth/SynthPanel.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
   import Timeline from "$lib/components/timeline/Timeline.svelte";
   import Toasts from "$lib/components/shell/Toasts.svelte";
@@ -54,11 +55,16 @@
       {#if studio.settings}
         <Timeline project={studio.project} settings={studio.settings} />
       {/if}
-      {#if studio.selection && !(studio.drums && studio.selection.type === "pattern")}
+      {#if studio.selection && !(studio.editor && studio.selection.type === "pattern")}
         <ClipInspector selection={studio.selection} project={studio.project} />
       {/if}
-      {#if studio.drums}
-        <DrumMachine {...studio.drums} project={studio.project} />
+      {#if studio.editor}
+        {const { track, pattern, instrument } = $derived(studio.editor)}
+        {#if instrument.type === "drums"}
+          <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
+        {:else}
+          <SynthPanel {track} {pattern} synth={instrument} project={studio.project} />
+        {/if}
       {/if}
     {:else}
       <Welcome />

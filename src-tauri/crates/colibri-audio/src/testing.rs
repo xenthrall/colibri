@@ -6,8 +6,9 @@ use std::sync::Arc;
 use crate::engine::mix::SoundBank;
 use crate::files::source::{Source, Sources};
 use crate::model::instrument::{DrumKit, DrumSound, Instrument};
-use crate::model::pattern::Pattern;
+use crate::model::pattern::{Note, Pattern, PatternKind};
 use crate::model::project::{Clip, Fade, PatternClip, Project};
+use crate::model::synth::SynthPreset;
 
 pub const RATE: u32 = 48_000;
 
@@ -44,13 +45,48 @@ pub fn sources() -> Sources {
 /// each quarter note.
 pub fn drum_project() -> Project {
     let mut project = Project::new("Ritmo".into(), RATE);
-    let mut pattern = Pattern::new(1, "Prueba".into());
+    let mut pattern = Pattern::new(1, "Prueba".into(), PatternKind::Drums);
     for step in [0, 4, 8, 12] {
         pattern.set_step(DrumSound::Kick, step, 127);
     }
     let length = pattern.length(project.tempo);
     project.patterns.push(pattern);
     project.add_instrument_track("Batería".into(), Instrument::Drums(DrumKit::default()));
+    let clips = project.tracks[0].pattern_clips_mut().unwrap();
+    clips.push(PatternClip {
+        id: 1,
+        pattern: 1,
+        start: 0,
+        offset: 0,
+        length,
+    });
+    project
+}
+
+/// One synthesizer track with clip 1, two bars long, that plays pattern 1: two
+/// long chords, and a high note repeated before it ends.
+pub fn synth_project(preset: SynthPreset) -> Project {
+    let mut project = Project::new("Melodía".into(), RATE);
+    let mut pattern = Pattern::new(1, "Prueba".into(), PatternKind::Melody);
+    pattern.bars = 2;
+    let chords = [
+        (0, 3840, 57),
+        (0, 3840, 64),
+        (3840, 3840, 53),
+        (3840, 3840, 60),
+    ];
+    let repeated = [(480, 960, 81), (960, 480, 81)];
+    for (start, length, pitch) in chords.into_iter().chain(repeated) {
+        pattern.notes.push(Note {
+            start,
+            length,
+            pitch,
+            velocity: 100,
+        });
+    }
+    let length = pattern.length(project.tempo);
+    project.patterns.push(pattern);
+    project.add_instrument_track("Sintetizador".into(), Instrument::Synth(preset.synth()));
     let clips = project.tracks[0].pattern_clips_mut().unwrap();
     clips.push(PatternClip {
         id: 1,

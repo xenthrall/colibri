@@ -1,7 +1,7 @@
 <script lang="ts">
   import Copy from "@lucide/svelte/icons/copy";
-  import Drum from "@lucide/svelte/icons/drum";
   import Scissors from "@lucide/svelte/icons/scissors";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import IconButton from "$lib/components/ui/IconButton.svelte";
@@ -64,10 +64,10 @@
 
   {#if selection.type === "audio"}
     {@render audioFields(selection.clip, selection.track)}
-  {:else if !studio.drums}
+  {:else if !studio.editor}
     {const { track, pattern } = $derived(selection)}
-    <TextButton onclick={() => studio.openDrums(track.id, pattern.id)}>
-      <Drum size={16} /> Editar patrón
+    <TextButton onclick={() => studio.openEditor(track.id, pattern.id)}>
+      <SlidersHorizontal size={16} /> {pattern.kind === "drums" ? "Editar patrón" : "Abrir sintetizador"}
     </TextButton>
   {/if}
 

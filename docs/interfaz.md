@@ -23,10 +23,13 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `shell/` | Marco de la app: barra superior, barra de estado, bienvenida, avisos |
 | `transport/` | Reproducir, grabar, tempo, metrónomo, micrófono |
 | `timeline/` | Regla, bucle, pistas y clips |
+| `pattern/` | Barra común de los editores de patrones |
 | `drums/` | Caja de ritmos |
+| `synth/` | Ajustes del sintetizador |
 
 Un editor nuevo es una carpeta nueva y se abre en el panel inferior, sin tapar la
-línea de tiempo.
+línea de tiempo. `studio.editor` dice qué pista y qué patrón muestra, y
+`+page.svelte` elige el componente según el instrumento.
 
 ## Cambios continuos
 

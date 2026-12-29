@@ -13,6 +13,7 @@ mod drum_part;
 pub mod input;
 pub mod metronome;
 pub mod mix;
+mod note_part;
 pub mod player;
 pub mod resample;
 pub mod sequencer;

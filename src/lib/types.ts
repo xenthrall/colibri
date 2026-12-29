@@ -51,9 +51,13 @@ export interface Note {
   velocity: number;
 }
 
+/** Only the instruments of its kind can play a pattern. */
+export type PatternKind = "drums" | "melody";
+
 export interface Pattern {
   id: number;
   name: string;
+  kind: PatternKind;
   bars: number;
   /** From 0 (straight) to 100 (triplet). */
   swing: number;
@@ -69,7 +73,7 @@ export interface PatternClip {
 }
 
 export type DrumSound = "kick" | "snare" | "closedHat" | "openHat" | "clap";
-export type ExamplePattern = "pop" | "ballad" | "hipHop";
+export type ExamplePattern = "pop" | "ballad" | "hipHop" | "chords" | "arpeggio" | "bassLine";
 
 export interface Pad {
   sound: DrumSound;
@@ -78,7 +82,43 @@ export interface Pad {
   soloed: boolean;
 }
 
-export type Instrument = { type: "drums"; pads: Pad[] };
+export type Wave = "sine" | "triangle" | "saw" | "square";
+export type SynthPreset =
+  | "bass"
+  | "subBass"
+  | "electricPiano"
+  | "organ"
+  | "pad"
+  | "bell"
+  | "pluck"
+  | "lead";
+
+/** Times in seconds. `sustain` is a level, from 0 to 1. */
+export interface Envelope {
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+}
+
+/** What each value does is explained in `model/synth.rs`. */
+export interface Synth {
+  preset: SynthPreset;
+  first: Wave;
+  second: Wave;
+  blend: number;
+  interval: number;
+  detune: number;
+  modulation: number;
+  cutoff: number;
+  resonance: number;
+  sweep: number;
+  volume: Envelope;
+  tone: Envelope;
+}
+
+export type DrumKit = { type: "drums"; pads: Pad[] };
+export type Instrument = DrumKit | ({ type: "synth" } & Synth);
 
 export type TrackContent =
   | { type: "audio"; clips: Clip[] }
@@ -183,6 +223,7 @@ export type Edit =
   | { type: "setLoop"; loop: LoopRegion }
   | { type: "addTrack" }
   | { type: "addDrumTrack" }
+  | { type: "addSynthTrack" }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -203,7 +244,7 @@ export type Edit =
   | { type: "movePatternClip"; clip: number; track: number; start: number }
   | { type: "trimPatternStart"; clip: number; to: number }
   | { type: "trimPatternEnd"; clip: number; to: number }
-  | { type: "addPattern" }
+  | { type: "addPattern"; kind: PatternKind }
   | { type: "addExamplePattern"; example: ExamplePattern }
   | { type: "duplicatePattern"; pattern: number }
   | { type: "renamePattern"; pattern: number; name: string }
@@ -213,7 +254,9 @@ export type Edit =
   | { type: "setSteps"; pattern: number; steps: Step[] }
   | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }
-  | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean };
+  | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean }
+  | { type: "setSynth"; track: number; synth: Synth }
+  | { type: "setSynthPreset"; track: number; preset: SynthPreset };
 
 /** A cell of the drum machine. Velocity 0 turns it off. */
 export interface Step {

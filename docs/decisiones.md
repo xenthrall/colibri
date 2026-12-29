@@ -43,6 +43,11 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Cambiar el tempo no estira las grabaciones.** Mueve patrones, bucle y cursor.
 - **El metrónomo es una preferencia de la app**: no se guarda en el proyecto, no
   se deshace y nunca se exporta.
+- **El clip decide qué notas empiezan; cada nota conserva su duración.** Por eso
+  dividir un clip no cambia el sonido, y recortarlo no apaga una nota ya empezada.
+- **Una nota larga se oye aunque se empiece en medio de ella**; un golpe de batería,
+  no.
+- **Repetir una tecla suelta la anterior**, como en un piano.
 - **Los sonidos se generan con código.** No hay muestras que descargar ni
   licencias que cuidar.
 

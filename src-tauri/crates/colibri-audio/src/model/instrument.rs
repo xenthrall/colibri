@@ -3,12 +3,26 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::pattern::PatternKind;
+use crate::model::synth::Synth;
+
 /// A new kind of instrument is a new variant here, and a new arm wherever the
 /// compiler complains.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Instrument {
     Drums(DrumKit),
+    Synth(Synth),
+}
+
+impl Instrument {
+    /// The patterns it can play.
+    pub fn plays(&self) -> PatternKind {
+        match self {
+            Instrument::Drums(_) => PatternKind::Drums,
+            Instrument::Synth(_) => PatternKind::Melody,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

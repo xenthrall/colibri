@@ -1,4 +1,4 @@
-import type { DrumSound, ExamplePattern, Note } from "./types";
+import type { DrumSound, ExamplePattern } from "./types";
 
 /** From top to bottom, as they are usually drawn: cymbals above, kick below. */
 export const DRUM_SOUNDS: { sound: DrumSound; name: string; pitch: number }[] = [
@@ -9,13 +9,9 @@ export const DRUM_SOUNDS: { sound: DrumSound; name: string; pitch: number }[] = 
   { sound: "kick", name: "Bombo", pitch: 36 },
 ];
 
-export const EXAMPLE_PATTERNS: Record<ExamplePattern, string> = {
+/** Patterns to start from. */
+export const RHYTHMS: Partial<Record<ExamplePattern, string>> = {
   pop: "Pop",
   ballad: "Balada",
   hipHop: "Hip hop",
 };
-
-/** Row of a note in the drawing, or -1 if this kit cannot play it. */
-export function rowOf(note: Note): number {
-  return DRUM_SOUNDS.findIndex(({ pitch }) => pitch === note.pitch);
-}

@@ -1,0 +1,361 @@
+{
+  "version": 2,
+  "name": "Vals de la pluma",
+  "sampleRate": 48000,
+  "tempo": {
+    "centiBpm": 13200,
+    "beats": 3,
+    "beatUnit": 4
+  },
+  "loop": {
+    "enabled": false,
+    "start": 69120,
+    "end": 92160
+  },
+  "patterns": [
+    {
+      "id": 1,
+      "name": "Vals",
+      "bars": 2,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 120
+        },
+        {
+          "start": 960,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        },
+        {
+          "start": 960,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 2880,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 3840,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        },
+        {
+          "start": 3840,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 4800,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        },
+        {
+          "start": 4800,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 5280,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        },
+        {
+          "start": 5520,
+          "length": 240,
+          "pitch": 38,
+          "velocity": 50
+        }
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Batería",
+      "color": "gold",
+      "volumeDb": -10.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "drums",
+          "pads": [
+            {
+              "sound": "kick",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "snare",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "closedHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "openHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "clap",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            }
+          ]
+        },
+        "clips": [
+          {
+            "id": 1,
+            "pattern": 1,
+            "start": 23040,
+            "offset": 0,
+            "length": 69120
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "Acompañamiento",
+      "color": "sky",
+      "volumeDb": -9.0,
+      "pan": -0.25,
+      "muted": false,
+      "soloed": false,
+      "content": {
+        "type": "audio",
+        "clips": [
+          {
+            "id": 2,
+            "source": "acompanamiento-001.wav",
+            "timelineStart": 0,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 3,
+            "source": "acompanamiento-001.wav",
+            "timelineStart": 523636,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 4,
+            "source": "acompanamiento-001.wav",
+            "timelineStart": 1047273,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 5,
+            "source": "acompanamiento-001.wav",
+            "timelineStart": 1570909,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "Silbido",
+      "color": "tangerine",
+      "volumeDb": -12.0,
+      "pan": 0.2,
+      "muted": false,
+      "soloed": false,
+      "content": {
+        "type": "audio",
+        "clips": [
+          {
+            "id": 6,
+            "source": "melodia-001.wav",
+            "timelineStart": 523636,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 7,
+            "source": "melodia alta-001.wav",
+            "timelineStart": 1570909,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "name": "Piano eléctrico",
+      "color": "leaf",
+      "volumeDb": -13.0,
+      "pan": 0.3,
+      "muted": false,
+      "soloed": false,
+      "content": {
+        "type": "audio",
+        "clips": [
+          {
+            "id": 8,
+            "source": "contracanto-001.wav",
+            "timelineStart": 1047273,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 9,
+            "source": "final-001.wav",
+            "timelineStart": 2094545,
+            "sourceStart": 0,
+            "length": 123055,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "name": "Colchón",
+      "color": "teal",
+      "volumeDb": -13.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "content": {
+        "type": "audio",
+        "clips": [
+          {
+            "id": 10,
+            "source": "colchon-001.wav",
+            "timelineStart": 1047273,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          },
+          {
+            "id": 11,
+            "source": "colchon-001.wav",
+            "timelineStart": 1570909,
+            "sourceStart": 0,
+            "length": 581236,
+            "fadeIn": {
+              "length": 0,
+              "skipped": 0
+            },
+            "fadeOut": {
+              "length": 0,
+              "skipped": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

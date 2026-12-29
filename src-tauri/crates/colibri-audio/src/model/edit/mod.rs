@@ -12,8 +12,9 @@ use serde::Deserialize;
 
 use crate::files::source::Sources;
 use crate::model::instrument::DrumSound;
-use crate::model::pattern::{ExamplePattern, MAX_SWING, Pattern, PatternId};
+use crate::model::pattern::{ExamplePattern, MAX_SWING, Pattern, PatternId, PatternKind};
 use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
+use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
 use crate::{Error, Result};
 
@@ -48,6 +49,8 @@ pub enum Edit {
     AddTrack,
     /// A drum machine track, with a first pattern if there was none.
     AddDrumTrack,
+    /// A synthesizer track, with a first melody if there was none.
+    AddSynthTrack,
     DeleteTrack {
         track: TrackId,
     },
@@ -139,7 +142,9 @@ pub enum Edit {
         clip: ClipId,
     },
 
-    AddPattern,
+    AddPattern {
+        kind: PatternKind,
+    },
     AddExamplePattern {
         example: ExamplePattern,
     },
@@ -183,6 +188,16 @@ pub enum Edit {
         sound: DrumSound,
         soloed: bool,
     },
+
+    /// Every setting at once: the interface changes one and sends them all.
+    SetSynth {
+        track: TrackId,
+        synth: Synth,
+    },
+    SetSynthPreset {
+        track: TrackId,
+        preset: SynthPreset,
+    },
 }
 
 /// A cell of the drum machine. Velocity 0 turns it off.
@@ -201,6 +216,7 @@ impl Edit {
             Edit::SetVolume { track, .. } => Some(format!("volume {track}")),
             Edit::SetPan { track, .. } => Some(format!("pan {track}")),
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
+            Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
             Edit::SetSwing { pattern, .. } => Some(format!("swing {pattern}")),
             Edit::SetBpm { .. } => Some("bpm".into()),
             _ => None,
@@ -219,6 +235,8 @@ impl Edit {
                 | Edit::SetPadVolume { .. }
                 | Edit::SetPadMuted { .. }
                 | Edit::SetPadSoloed { .. }
+                | Edit::SetSynth { .. }
+                | Edit::SetSynthPreset { .. }
         )
     }
 
@@ -241,6 +259,7 @@ impl Edit {
                 project.add_track(None);
             }
             Edit::AddDrumTrack => patterns::add_drum_track(project),
+            Edit::AddSynthTrack => patterns::add_synth_track(project),
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
                 project.tracks.retain(|other| other.id != track);
@@ -288,13 +307,8 @@ impl Edit {
             Edit::DuplicateClip { clip } => clips::duplicate(project, clip)?,
             Edit::DeleteClip { clip } => clips::delete(project, clip)?,
 
-            Edit::AddPattern => {
-                patterns::add(project);
-            }
-            Edit::AddExamplePattern { example } => {
-                let id = project.next_pattern_id();
-                project.patterns.push(example.create(id));
-            }
+            Edit::AddPattern { kind } => patterns::add(project, kind),
+            Edit::AddExamplePattern { example } => patterns::add_example(project, example),
             Edit::DuplicatePattern { pattern } => patterns::duplicate(project, pattern)?,
             Edit::RenamePattern { pattern, ref name } => {
                 project.pattern_mut(pattern)?.name = clean_name(name)?;
@@ -324,6 +338,13 @@ impl Edit {
                 sound,
                 soloed,
             } => patterns::kit(project, track)?.pad_mut(sound).soloed = soloed,
+
+            Edit::SetSynth { track, synth } => {
+                *patterns::synth(project, track)? = synth.limited();
+            }
+            Edit::SetSynthPreset { track, preset } => {
+                *patterns::synth(project, track)? = preset.synth();
+            }
         }
         Ok(())
     }
@@ -343,12 +364,12 @@ fn clean_name(name: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::mix::Mix;
+    use crate::engine::mix::{Mix, Voices};
     use crate::testing;
 
     fn render(project: &Project) -> Vec<f32> {
         let mut out = vec![0.0; 2 * 1200];
-        Mix::new(project, &testing::bank()).render(0, &mut out);
+        Mix::new(project, &testing::bank()).render(0, &mut Voices::default(), &mut out);
         out
     }
 

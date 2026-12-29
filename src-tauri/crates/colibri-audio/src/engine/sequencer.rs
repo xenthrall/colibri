@@ -8,7 +8,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::engine::metronome::Metronome;
-use crate::engine::mix::Mix;
+use crate::engine::mix::{Mix, Voices};
 use crate::engine::span::Span;
 use crate::model::tempo::Clock;
 
@@ -30,8 +30,8 @@ pub struct Plan {
 }
 
 impl Plan {
-    fn render(&self, position: u64, span: Span, out: &mut [f32]) {
-        self.mix.render_span(position, span, out);
+    fn render(&self, position: u64, span: Span, voices: &mut Voices, out: &mut [f32]) {
+        self.mix.render_span(position, span, voices, out);
         if let Some(metronome) = &self.metronome {
             metronome.render(position, span, out);
         }
@@ -59,6 +59,7 @@ pub struct Sequencer {
     /// Frames since the last change, while its ramp lasts.
     entering: Option<u64>,
     leaving: Vec<Leaving>,
+    voices: Voices,
     produced: u64,
     jumps: Vec<Jump>,
     scratch: Vec<f32>,
@@ -75,6 +76,7 @@ struct Leaving {
     plan: Arc<Plan>,
     position: u64,
     span: Span,
+    voices: Voices,
     elapsed: u64,
     length: u64,
 }
@@ -97,6 +99,7 @@ impl Sequencer {
             count_in,
             entering: None,
             leaving: Vec::new(),
+            voices: Voices::default(),
             produced: 0,
             scratch: Vec::new(),
         }
@@ -112,6 +115,7 @@ impl Sequencer {
         self.leaving.push(Leaving {
             position: self.position,
             span: Span::since(self.since),
+            voices: self.voices.clone(),
             elapsed: 0,
             length: old.seconds(CHANGE_SECONDS),
             plan: Arc::clone(&old),
@@ -186,8 +190,9 @@ impl Sequencer {
 
     fn render_song(&mut self, block: &mut [f32]) {
         let frames = (block.len() / 2) as u64;
+        let span = Span::since(self.since);
         self.plan
-            .render(self.position, Span::since(self.since), block);
+            .render(self.position, span, &mut self.voices, block);
         self.position += frames;
 
         if let Some(entered) = self.entering {
@@ -199,7 +204,9 @@ impl Sequencer {
         self.scratch.resize(block.len(), 0.0);
         for leaving in &mut self.leaving {
             let scratch = &mut self.scratch;
-            leaving.plan.render(leaving.position, leaving.span, scratch);
+            leaving
+                .plan
+                .render(leaving.position, leaving.span, &mut leaving.voices, scratch);
             ramp(scratch, leaving.elapsed, leaving.length, |progress| {
                 1.0 - progress
             });
@@ -227,6 +234,7 @@ impl Sequencer {
                 since: self.since,
                 until: region.end,
             },
+            voices: self.voices.clone(),
             elapsed: 0,
             length: self.plan.seconds(LOOP_TAIL_SECONDS),
         });
@@ -263,6 +271,7 @@ mod tests {
     use crate::model::edit::Edit;
     use crate::model::instrument::DrumSound;
     use crate::model::project::Project;
+    use crate::model::synth::SynthPreset;
     use crate::model::tempo::{TICKS_PER_QUARTER, TICKS_PER_STEP, Tempo};
     use crate::testing;
 
@@ -278,8 +287,12 @@ mod tests {
         }
     }
 
-    /// Left channel, asked for in blocks of `size` frames.
     fn play(mut sequencer: Sequencer, frames: usize, size: usize) -> Vec<f32> {
+        play_more(&mut sequencer, frames, size)
+    }
+
+    /// Left channel, asked for in blocks of `size` frames.
+    fn play_more(sequencer: &mut Sequencer, frames: usize, size: usize) -> Vec<f32> {
         let mut out = vec![0.0; frames * 2];
         for block in out.chunks_mut(size * 2) {
             sequencer.render(block);
@@ -363,6 +376,58 @@ mod tests {
                 "blocks of {size}"
             );
         }
+    }
+
+    #[test]
+    fn a_synthesizer_does_not_depend_on_the_blocks_either() {
+        let project = testing::synth_project(SynthPreset::Pad);
+        let mut brighter = project.clone();
+        Edit::SetSynthPreset {
+            track: 1,
+            preset: SynthPreset::Bass,
+        }
+        .apply(&mut brighter, &testing::sources())
+        .unwrap();
+
+        // From the middle of a chord, with a loop that cuts another and a
+        // change of sound on the way.
+        let play = |size: usize| {
+            let mut sequencer = Sequencer::new(plan(&project, Some(1920..5760)), 70_000, None);
+            let mut out = play_more(&mut sequencer, 153_600, size);
+            sequencer.update(plan(&brighter, Some(1920..5760)));
+            out.extend(play_more(&mut sequencer, 153_600, size));
+            out
+        };
+        let whole = play(153_600);
+        assert!(whole.iter().any(|sample| sample.abs() > 0.05));
+        for size in [64, 512, 1024] {
+            assert!(play(size) == whole, "blocks of {size}");
+        }
+    }
+
+    #[test]
+    fn long_notes_enter_and_continue_without_clicks() {
+        let project = testing::synth_project(SynthPreset::Pad);
+        let mut steady = Sequencer::new(plan(&project, None), 0, None);
+        let steepest = |sound: &[f32]| {
+            let steps = sound.windows(2).map(|pair| (pair[1] - pair[0]).abs());
+            steps.fold(0.0_f32, f32::max)
+        };
+        let usual = steepest(&play_more(&mut steady, 250_000, 512));
+
+        // Playback begins where the chord already sounds: it is heard at once.
+        let mut late = Sequencer::new(plan(&project, None), 90_000, None);
+        let mut sound = play_more(&mut late, 9_600, 512);
+        assert!(sound[0] == 0.0 && sound[480..].iter().any(|sample| sample.abs() > 0.05));
+
+        // Edits that do not touch the notes are not noticed at all.
+        let mut volume = project.clone();
+        volume.tracks[0].volume_db = -0.5;
+        for _ in 0..20 {
+            late.update(plan(&volume, None));
+            sound.extend(play_more(&mut late, 700, 512));
+        }
+        assert!(steepest(&sound) < usual * 1.3);
     }
 
     #[test]

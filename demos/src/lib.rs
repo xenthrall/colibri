@@ -69,7 +69,7 @@ pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use colibri_audio::engine::mix::Mix;
+    use colibri_audio::engine::mix::{Mix, Voices};
     use colibri_audio::files::session::Session;
 
     #[test]
@@ -83,7 +83,7 @@ mod tests {
 
             let mix = Mix::new(session.project(), session.bank());
             let mut out = vec![0.0; mix.length() as usize * 2];
-            mix.render(0, &mut out);
+            mix.render(0, &mut Voices::default(), &mut out);
             let peak = out
                 .iter()
                 .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));

@@ -25,7 +25,8 @@ cuando una función real la necesita.
 - `src/`: interfaz.
   - `lib/api.ts`: único archivo que llama a Rust.
   - `lib/studio.svelte.ts`: estado de la interfaz.
-  - `lib/components/`: `ui`, `shell`, `transport`, `timeline` y `drums`.
+  - `lib/components/`: `ui`, `shell`, `transport`, `timeline`, `pattern`,
+    `drums` y `synth`.
 - `src-tauri/`: comandos delgados, sin lógica de audio.
 - `src-tauri/crates/colibri-audio/src/`: todo lo demás, sin depender de Tauri.
   - `model/`: qué es una canción, ediciones y deshacer.

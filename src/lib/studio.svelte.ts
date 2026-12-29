@@ -34,10 +34,10 @@ type Selection =
   | { type: "audio"; track: Track; clip: Clip }
   | { type: "pattern"; track: Track; clip: PatternClip; pattern: Pattern };
 
-interface Drums {
+interface Editor {
   track: Track;
   pattern: Pattern;
-  kit: Instrument;
+  instrument: Instrument;
   clips: PatternClip[];
 }
 
@@ -73,8 +73,8 @@ class Studio {
   selectedClipId = $state<number | null>(null);
   /** The pattern that is being heard alone. */
   patternStatus = $state.raw<PatternStatus | null>(null);
-  /** What the drum machine shows, or `null` if it is closed. */
-  private openDrumsIds = $state.raw<{ track: number; pattern: number } | null>(null);
+  /** What the pattern editor shows, or `null` if it is closed. */
+  private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
   toasts = $state<Toast[]>([]);
   /** Slow work in progress, such as importing. */
@@ -98,14 +98,15 @@ class Studio {
     return null;
   });
 
-  /** The drum machine closes by itself if its track or pattern disappear. */
-  drums = $derived.by((): Drums | null => {
-    const ids = this.openDrumsIds;
+  /** The editor of patterns closes by itself if its track disappears. */
+  editor = $derived.by((): Editor | null => {
+    const ids = this.openIds;
     const track = this.project?.tracks.find((track) => track.id === ids?.track);
-    const patterns = this.project?.patterns ?? [];
+    if (track?.content.type !== "instrument") return null;
+    const { instrument, clips } = track.content;
+    const patterns = this.patternsFor(instrument);
     const pattern = patterns.find((pattern) => pattern.id === ids?.pattern) ?? patterns[0];
-    if (track?.content.type !== "instrument" || !pattern) return null;
-    return { track, pattern, kit: track.content.instrument, clips: track.content.clips };
+    return pattern ? { track, pattern, instrument, clips } : null;
   });
 
   samplesPerTick = $derived(
@@ -114,15 +115,15 @@ class Studio {
 
   /** Place that sounds inside the open pattern, alone or in the song. */
   patternTick = $derived.by((): number | null => {
-    const { drums, project, patternStatus } = this;
-    if (!drums || !project) return null;
+    const { editor, project, patternStatus } = this;
+    if (!editor || !project) return null;
     if (patternStatus) {
       const { track, pattern, tick } = patternStatus;
-      return track === drums.track.id && pattern === drums.pattern.id ? tick : null;
+      return track === editor.track.id && pattern === editor.pattern.id ? tick : null;
     }
     if (!this.isSounding) return null;
     const tick = this.cursor / this.samplesPerTick;
-    return tickInPattern(drums.clips, drums.pattern, project.tempo, tick);
+    return tickInPattern(editor.clips, editor.pattern, project.tempo, tick);
   });
 
   /** Length of the project, in samples. */
@@ -196,7 +197,7 @@ class Studio {
     if (state.folder !== this.folder) {
       forgetPeaks();
       this.selectedClipId = null;
-      this.openDrumsIds = null;
+      this.openIds = null;
       this.cursor = 0;
     }
     this.state = state;
@@ -326,69 +327,73 @@ class Studio {
     if (loop) return this.edit({ type: "setLoop", loop: { ...loop, enabled: !loop.enabled } });
   };
 
-  // ----- Drum machine
+  // ----- Patterns and instruments
 
-  /** Without a pattern, shows the one the track already uses. */
-  openDrums(track: number, pattern?: number) {
-    const inTrack = this.project?.tracks.find(({ id }) => id === track)?.content;
-    const used = inTrack?.type === "instrument" ? inTrack.clips[0]?.pattern : undefined;
-    const shown = pattern ?? used ?? this.openDrumsIds?.pattern ?? this.project?.patterns[0]?.id;
-    this.openDrumsIds = { track, pattern: shown ?? 0 };
+  patternsFor(instrument: Instrument): Pattern[] {
+    const kind = instrument.type === "drums" ? "drums" : "melody";
+    return this.project?.patterns.filter((pattern) => pattern.kind === kind) ?? [];
   }
 
-  closeDrums = () => {
-    this.openDrumsIds = null;
+  /** Without a pattern, shows the one the track already uses. */
+  openEditor(track: number, pattern?: number) {
+    const content = this.project?.tracks.find(({ id }) => id === track)?.content;
+    const used = content?.type === "instrument" ? content.clips[0]?.pattern : undefined;
+    this.openIds = { track, pattern: pattern ?? used ?? this.openIds?.pattern ?? 0 };
+  }
+
+  closeEditor = () => {
+    this.openIds = null;
     if (this.patternStatus) return this.run(api.pause);
   };
 
-  addDrumTrack = async () => {
-    if (!(await this.edit({ type: "addDrumTrack" }))) return;
+  addInstrument = async (type: "addDrumTrack" | "addSynthTrack") => {
+    if (!(await this.edit({ type }))) return;
     const track = this.project?.tracks.at(-1);
-    if (track) this.openDrums(track.id);
+    if (track) this.openEditor(track.id);
   };
 
   /** Runs an edit that creates a pattern, and shows it. */
   createPattern = async (edit: Edit) => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
-    if (!(await this.edit(edit)) || !this.openDrumsIds) return;
+    if (!(await this.edit(edit)) || !this.openIds) return;
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
     if (!created) return;
-    const { track } = this.openDrumsIds;
+    const { track } = this.openIds;
     const sounding = this.patternStatus !== null;
-    this.openDrums(track, created.id);
+    this.openEditor(track, created.id);
     if (sounding) await this.run(() => api.playPattern(track, created.id));
   };
 
   /** Shows another pattern. If one was sounding alone, the new one follows. */
   showPattern = async (pattern: number) => {
-    if (!this.openDrumsIds) return;
-    const { track } = this.openDrumsIds;
-    this.openDrums(track, pattern);
+    if (!this.openIds) return;
+    const { track } = this.openIds;
+    this.openEditor(track, pattern);
     if (this.patternStatus) await this.run(() => api.playPattern(track, pattern));
   };
 
   togglePattern = () => {
-    const drums = this.drums;
-    if (!drums) return this.notify("Abre una caja de ritmos para escuchar su patrón.");
-    return this.run(() => api.playPattern(drums.track.id, drums.pattern.id));
+    const editor = this.editor;
+    if (!editor) return this.notify("Abre un instrumento para escuchar su patrón.");
+    return this.run(() => api.playPattern(editor.track.id, editor.pattern.id));
   };
 
   /** Puts the open pattern on the timeline: in the bar of the playhead, or
    *  after the last clip if that place is taken. */
   placePattern = (tick = this.cursor / this.samplesPerTick) => {
-    const { drums, project } = this;
-    if (!drums || !project) return;
+    const { editor, project } = this;
+    if (!editor || !project) return;
     const bar = ticksPerBar(project.tempo);
-    const length = patternLength(drums.pattern, project.tempo);
+    const length = patternLength(editor.pattern, project.tempo);
     let start = Math.floor(tick / bar + 1e-6) * bar;
-    const taken = drums.clips.some(
+    const taken = editor.clips.some(
       (clip) => clip.start < start + length && start < clip.start + clip.length,
     );
     if (taken) {
-      const end = Math.max(...drums.clips.map((clip) => clip.start + clip.length));
+      const end = Math.max(...editor.clips.map((clip) => clip.start + clip.length));
       start = Math.ceil(end / bar) * bar;
     }
-    const { track, pattern } = drums;
+    const { track, pattern } = editor;
     return this.edit({ type: "addPatternClip", track: track.id, pattern: pattern.id, start });
   };
 

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use hound::{SampleFormat, WavSpec, WavWriter};
 
-use crate::engine::mix::Mix;
+use crate::engine::mix::{Mix, Voices};
 use crate::files::wav::write_error;
 use crate::{Error, Result};
 
@@ -45,11 +45,12 @@ fn write_mix(mix: &Mix, sample_rate: u32, path: &Path) -> Result<f32> {
     let mut block = vec![0.0; BLOCK_FRAMES * 2];
     let mut loudest = 0.0_f32;
     let mut position = 0;
+    let mut voices = Voices::default();
 
     while position < mix.length() {
         let frames = (mix.length() - position).min(BLOCK_FRAMES as u64);
         let block = &mut block[..frames as usize * 2];
-        mix.render(position, block);
+        mix.render(position, &mut voices, block);
         for &mut sample in block {
             loudest = loudest.max(sample.abs());
             let value = (sample.clamp(-1.0, 1.0) * MAX_24_BITS).round() as i32;
@@ -75,7 +76,7 @@ mod tests {
         export_wav(&mix, testing::RATE, &path).unwrap();
 
         let mut expected = vec![0.0; 2 * 300];
-        mix.render(0, &mut expected);
+        mix.render(0, &mut Voices::default(), &mut expected);
         let written = wav::read(&path).unwrap();
         assert_eq!((written.channels, written.sample_rate), (2, testing::RATE));
         assert_eq!(written.samples.len(), expected.len());

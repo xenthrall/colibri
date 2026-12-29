@@ -4,6 +4,8 @@
 use std::sync::Arc;
 
 use crate::engine::drum_part::DrumPart;
+use crate::engine::note_part::NotePart;
+pub use crate::engine::note_part::Voices;
 use crate::engine::span::Span;
 use crate::files::source::{Source, Sources};
 use crate::instruments::drums::DrumSounds;
@@ -50,6 +52,7 @@ struct MixTrack {
 enum Part {
     Audio(Vec<(Clip, Arc<Source>)>),
     Drums(DrumPart),
+    Notes(NotePart),
 }
 
 impl Mix {
@@ -86,16 +89,18 @@ impl Mix {
                 kit,
                 Arc::clone(&bank.drums),
             )),
+            Instrument::Synth(synth) => Part::Notes(NotePart::repeating(project, pattern, *synth)),
         };
         let gains = gains(track);
         Ok(Self::with_tracks(project, vec![MixTrack { gains, part }]))
     }
 
     fn with_tracks(project: &Project, tracks: Vec<MixTrack>) -> Self {
-        // The last hit may ring after the end of its clip.
+        // The last note may ring after the end of its clip.
         let ringing = tracks.iter().map(|track| match &track.part {
             Part::Audio(_) => 0,
             Part::Drums(part) => part.end(),
+            Part::Notes(part) => part.end(),
         });
         Self {
             length: ringing.max().unwrap_or(0).max(project.length()),
@@ -110,18 +115,23 @@ impl Mix {
     }
 
     /// Fills `out` with interleaved stereo starting at a timeline position.
-    pub fn render(&self, position: u64, out: &mut [f32]) {
-        self.render_span(position, Span::WHOLE, out);
+    /// To ask for consecutive blocks, keep the same `voices`: the sound does not
+    /// change, but the notes that continue do not have to start over.
+    pub fn render(&self, position: u64, voices: &mut Voices, out: &mut [f32]) {
+        self.render_span(position, Span::WHOLE, voices, out);
     }
 
-    pub fn render_span(&self, position: u64, span: Span, out: &mut [f32]) {
+    pub fn render_span(&self, position: u64, span: Span, voices: &mut Voices, out: &mut [f32]) {
         out.fill(0.0);
+        voices.begin_block();
         for track in &self.tracks {
             match &track.part {
                 Part::Audio(clips) => self.render_audio(clips, position, span, track.gains, out),
                 Part::Drums(part) => part.render(position, span, track.gains, out),
+                Part::Notes(part) => part.render(position, span, track.gains, voices, out),
             }
         }
+        voices.end_block();
     }
 
     fn render_audio(
@@ -167,15 +177,17 @@ impl Part {
                     })
                     .collect(),
             ),
-            TrackContent::Instrument {
-                instrument: Instrument::Drums(kit),
-                clips,
-            } => Part::Drums(DrumPart::from_clips(
-                project,
-                clips,
-                kit,
-                Arc::clone(&bank.drums),
-            )),
+            TrackContent::Instrument { instrument, clips } => match instrument {
+                Instrument::Drums(kit) => Part::Drums(DrumPart::from_clips(
+                    project,
+                    clips,
+                    kit,
+                    Arc::clone(&bank.drums),
+                )),
+                Instrument::Synth(synth) => {
+                    Part::Notes(NotePart::from_clips(project, clips, *synth))
+                }
+            },
         }
     }
 }
@@ -206,7 +218,7 @@ mod tests {
 
     fn at(project: &Project, position: u64) -> (f32, f32) {
         let mut out = [0.0; 2];
-        Mix::new(project, &testing::bank()).render(position, &mut out);
+        Mix::new(project, &testing::bank()).render(position, &mut Voices::default(), &mut out);
         (out[0], out[1])
     }
 
@@ -274,11 +286,11 @@ mod tests {
     fn rendering_in_blocks_gives_the_same_result() {
         let mix = Mix::new(&testing::project(), &testing::bank());
         let mut whole = vec![0.0; 2 * 400];
-        mix.render(0, &mut whole);
+        mix.render(0, &mut Voices::default(), &mut whole);
 
         let mut blocks = vec![0.0; 2 * 400];
         for (index, block) in blocks.chunks_mut(2 * 37).enumerate() {
-            mix.render(index as u64 * 37, block);
+            mix.render(index as u64 * 37, &mut Voices::default(), block);
         }
         assert_eq!(blocks, whole);
     }

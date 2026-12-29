@@ -10,9 +10,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::instrument::Instrument;
-use crate::model::pattern::{Pattern, PatternId};
+use crate::model::pattern::{Pattern, PatternId, PatternKind};
 use crate::model::tempo::{Clock, LoopRegion, Tempo};
 use crate::{Error, Result};
+
+const NOT_AN_INSTRUMENT: Error =
+    Error::Invalid("Esa pista es de audio. Los patrones van en una pista de instrumento.");
 
 pub type ClipId = u64;
 pub type TrackId = u64;
@@ -86,8 +89,23 @@ impl Track {
     pub fn pattern_clips_mut(&mut self) -> Result<&mut Vec<PatternClip>> {
         match &mut self.content {
             TrackContent::Instrument { clips, .. } => Ok(clips),
-            TrackContent::Audio { .. } => Err(Error::Invalid(
-                "Esa pista es de audio. Los patrones van en una caja de ritmos.",
+            TrackContent::Audio { .. } => Err(NOT_AN_INSTRUMENT),
+        }
+    }
+
+    /// Refuses drums in a synthesizer, melodies in a drum machine, and both in
+    /// an audio track.
+    pub fn check_plays(&self, kind: PatternKind) -> Result<()> {
+        match (&self.content, kind) {
+            (TrackContent::Audio { .. }, _) => Err(NOT_AN_INSTRUMENT),
+            (TrackContent::Instrument { instrument, .. }, _) if instrument.plays() == kind => {
+                Ok(())
+            }
+            (_, PatternKind::Drums) => Err(Error::Invalid(
+                "Ese patrón es de batería. Ponlo en una caja de ritmos.",
+            )),
+            (_, PatternKind::Melody) => Err(Error::Invalid(
+                "Ese patrón es una melodía. Ponlo en un sintetizador.",
             )),
         }
     }

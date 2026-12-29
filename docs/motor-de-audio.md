@@ -23,9 +23,18 @@ recibe `(position, span, out)` y calcula esas muestras sin recordar nada del blo
 anterior. De ahí salen gratis los golpes exactos a la muestra, empezar en
 cualquier lugar y el mismo resultado con bloques de 64 o de 1024.
 
-Un instrumento o efecto con memoria (un filtro, una reverberación) no cumple esto
-por sí solo. Cuando llegue el primero, su estado va en el `Sequencer` y hay que
-decidir qué pasa al saltar y al repetir el bucle.
+Una nota del sintetizador sí tiene memoria: un filtro recuerda lo anterior. Su
+estado va aparte, en `Voices` (`engine/note_part.rs`), y es solo un atajo:
+
+- Si el bloque continúa donde quedó la nota, usa su voz.
+- Si no (salto, bucle, cambio de sonido), la nota empieza de cero y se adelanta en
+  silencio hasta su sitio. El resultado es idéntico, muestra a muestra.
+
+Quien pide bloques seguidos conserva sus `Voices`; el `Sequencer` copia las suyas a
+lo que está saliendo. Adelantar una nota de 10 s tarda menos de 30 ms.
+
+Un efecto con memoria de toda la pista (una reverberación) no tiene un inicio
+desde donde adelantarse. Al llegar el primero hay que decidir qué pasa al saltar.
 
 ## Reglas del callback
 
@@ -48,7 +57,7 @@ Todo corte lleva una rampa corta:
 | --- | --- |
 | Editar mientras suena: el plan viejo sale y el nuevo entra | `Sequencer::update` |
 | El bucle vuelve al inicio: la cola sale, el golpe nuevo entra entero | `return_to_loop_start` |
-| Empezar en medio de una grabación | `Span::since` en `mix.rs` |
+| Empezar en medio de una grabación o de una nota | `Span::since` en `mix.rs` y `note_part.rs` |
 | Un platillo corta a otro, o un golpe a sí mismo | `engine/drum_part.rs` |
 | Detener: rampa en el callback, y se espera a que se oiga | `player.rs` |
 
@@ -76,3 +85,15 @@ cuenta de entrada dura un compás y al grabar se ignora el bucle.
 frecuencia. `engine/drum_part.rs` decide cuándo suena, con qué volumen y qué lo
 corta. El swing atrasa la segunda semicorchea de cada corchea; en 100 % queda como
 tresillo.
+
+## Sintetizador
+
+`model/synth.rs` tiene los ajustes y los sonidos de fábrica; `instruments/synth.rs`,
+cómo suena una nota: dos osciladores, filtro y volumen. `engine/note_part.rs` decide
+cuándo empieza y se suelta cada una.
+
+- `Tone` es lo que no cambia durante la nota y `Voice`, lo que recuerda.
+- Envolventes y filtro se calculan cada 8 muestras contadas desde el inicio de la
+  nota, nunca desde el inicio del bloque.
+- Las esquinas de las ondas se redondean y la modulación se limita según la nota,
+  para que los agudos no traigan notas falsas.

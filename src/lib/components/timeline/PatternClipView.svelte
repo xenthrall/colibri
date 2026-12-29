@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
   import { dragPatternClip, patternEditFor, type DragMode } from "$lib/dragging";
-  import { DRUM_SOUNDS, rowOf } from "$lib/drums";
+  import { DRUM_SOUNDS } from "$lib/drums";
   import { formatBar, patternLength, TICKS_PER_STEP } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
   import { theme } from "$lib/theme.svelte";
@@ -37,7 +37,7 @@
   const drag = new ClipDrag<PatternClip>({
     select: () => {
       studio.selectedClipId = savedClip.id;
-      if (studio.drums) studio.openDrums(track.id, pattern.id);
+      if (studio.editor) studio.openEditor(track.id, pattern.id);
     },
     canDrag: () => !studio.isRecording,
     preview: (mode, pixels, free) => {
@@ -45,7 +45,9 @@
       return dragPatternClip(savedClip, mode, pixels / pixelsPerTick, cycle, grid);
     },
     limitRows: (rows) => {
-      const kinds = project.tracks.map((track) => track.content.type);
+      const kinds = project.tracks.map(({ content }) =>
+        content.type === "audio" ? "audio" : content.instrument.type,
+      );
       return limitRows(kinds, trackIndex, rows);
     },
     commit: (mode, clip, rows) =>
@@ -73,8 +75,16 @@
     void theme.current; // The color changes with it.
     context.fillStyle = getComputedStyle(canvas).color;
 
-    const rowHeight = height / DRUM_SOUNDS.length;
-    const noteWidth = Math.max(1.5, TICKS_PER_STEP * pixelsPerTick * 0.7);
+    const melody = pattern.kind === "melody";
+    // Drums have a row for each sound; melodies, from their highest note down.
+    // A short range is centered, so two notes do not look like an abyss.
+    const pitches = pattern.notes.map((note) => note.pitch);
+    const range = Math.max(...pitches) - Math.min(...pitches) + 1;
+    const rows = melody ? Math.max(12, range) : DRUM_SOUNDS.length;
+    const top = Math.max(...pitches) + Math.floor((rows - range) / 2);
+    const rowOf = (pitch: number) =>
+      melody ? top - pitch : DRUM_SOUNDS.findIndex((drum) => drum.pitch === pitch);
+    const rowHeight = height / rows;
     const firstTick = clip.offset + from / pixelsPerTick;
     const lastTick = clip.offset + to / pixelsPerTick;
     const x = (tick: number) => (tick - clip.offset) * pixelsPerTick - from;
@@ -85,10 +95,13 @@
       if (repeat * cycle > clip.offset) context.fillRect(x(repeat * cycle), 0, 1, height);
       for (const note of pattern.notes) {
         const tick = repeat * cycle + note.start;
-        const row = rowOf(note);
+        const row = rowOf(note.pitch);
         if (row < 0 || note.start >= cycle || tick < clip.offset) continue;
         context.globalAlpha = 0.3 + (0.7 * note.velocity) / 127;
-        const bar = Math.min(rowHeight - 1.5, 7);
+        const bar = Math.min(rowHeight - (melody ? 0 : 1.5), 7);
+        // A hit has no length; a note does, minus a gap to tell it from the next.
+        const length = melody ? note.length * pixelsPerTick - 1 : TICKS_PER_STEP * pixelsPerTick * 0.7;
+        const noteWidth = Math.max(1.5, length);
         context.fillRect(x(tick), row * rowHeight + (rowHeight - bar) / 2, noteWidth, bar);
       }
     }
@@ -117,13 +130,15 @@
   tabindex="0"
   aria-pressed={selected}
   aria-label="{pattern.name}, en {track.name}, compás {formatBar(clip.start, project.tempo)}"
-  title="Doble clic para editar el patrón"
+  title={pattern.kind === "drums"
+    ? "Doble clic para editar el patrón"
+    : "Doble clic para abrir el sintetizador"}
   onfocus={() => (studio.selectedClipId = savedClip.id)}
   ondblclick={(event) => {
     event.stopPropagation();
-    studio.openDrums(track.id, pattern.id);
+    studio.openEditor(track.id, pattern.id);
   }}
-  onkeydown={(event) => event.key === "Enter" && studio.openDrums(track.id, pattern.id)}
+  onkeydown={(event) => event.key === "Enter" && studio.openEditor(track.id, pattern.id)}
   onpointerdown={(event) => drag.start(event, "move")}
   onpointermove={(event) => drag.move(event)}
   onpointerup={(event) => drag.end(event)}

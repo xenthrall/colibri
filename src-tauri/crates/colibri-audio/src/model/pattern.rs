@@ -19,11 +19,21 @@ pub const MAX_VELOCITY: u8 = 127;
 pub struct Pattern {
     pub id: PatternId,
     pub name: String,
+    pub kind: PatternKind,
     /// 1, 2 or 4. The length in ticks depends on the time signature.
     pub bars: u32,
     /// Delay of every second sixteenth: 0 is straight and 100 is a triplet.
     pub swing: u8,
     pub notes: Vec<Note>,
+}
+
+/// In a drum pattern the pitch chooses a sound; in a melody it is a note. That
+/// is why one never plays in the instrument of the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PatternKind {
+    Drums,
+    Melody,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,10 +48,11 @@ pub struct Note {
 }
 
 impl Pattern {
-    pub fn new(id: PatternId, name: String) -> Self {
+    pub fn new(id: PatternId, name: String, kind: PatternKind) -> Self {
         Self {
             id,
             name,
+            kind,
             bars: 1,
             swing: 0,
             notes: Vec::new(),
@@ -93,17 +104,96 @@ impl Pattern {
     }
 }
 
-/// Rhythms to start from.
+/// Rhythms and melodies to start from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExamplePattern {
     Pop,
     Ballad,
     HipHop,
+    Chords,
+    Arpeggio,
+    BassLine,
 }
 
 impl ExamplePattern {
     pub fn create(self, id: PatternId) -> Pattern {
+        match self {
+            ExamplePattern::Pop | ExamplePattern::Ballad | ExamplePattern::HipHop => {
+                self.create_rhythm(id)
+            }
+            ExamplePattern::Chords | ExamplePattern::Arpeggio | ExamplePattern::BassLine => {
+                self.create_melody(id)
+            }
+        }
+    }
+
+    /// The three share the same four chords, so they can sound together.
+    fn create_melody(self, id: PatternId) -> Pattern {
+        // La menor, fa, do and sol, from the lowest note to the highest.
+        const CHORDS: [[u8; 4]; 4] = [
+            [57, 60, 64, 69],
+            [53, 60, 65, 69],
+            [55, 60, 64, 67],
+            [55, 59, 62, 67],
+        ];
+        const ROOTS: [u8; 4] = [45, 41, 48, 43];
+        const BAR: u64 = 16;
+
+        // Position and length in steps.
+        let mut notes = Vec::new();
+        let mut add = |step: u64, steps: u64, pitch, velocity| {
+            notes.push(Note {
+                start: step * TICKS_PER_STEP,
+                length: steps * TICKS_PER_STEP,
+                pitch,
+                velocity,
+            });
+        };
+        let name = match self {
+            ExamplePattern::Arpeggio => {
+                for (bar, chord) in (0..).zip(CHORDS) {
+                    for (step, index) in (0..8).zip([0, 1, 2, 3, 2, 1, 2, 3]) {
+                        let velocity = if step % 4 == 0 { 105 } else { 82 };
+                        add(bar * BAR + step * 2, 2, chord[index] + 12, velocity);
+                    }
+                }
+                "Arpegio"
+            }
+            ExamplePattern::BassLine => {
+                for (bar, root) in (0..).zip(ROOTS) {
+                    let line = [
+                        (0, 3, 0),
+                        (3, 3, 0),
+                        (6, 2, 12),
+                        (8, 3, 0),
+                        (12, 2, 7),
+                        (14, 2, 12),
+                    ];
+                    for (step, steps, interval) in line {
+                        let velocity = if step == 0 { 112 } else { 92 };
+                        add(bar * BAR + step, steps, root + interval, velocity);
+                    }
+                }
+                "Línea de bajo"
+            }
+            _ => {
+                for (bar, chord) in (0..).zip(CHORDS) {
+                    for pitch in chord {
+                        add(bar * BAR, BAR, pitch, 88);
+                    }
+                }
+                "Acordes"
+            }
+        };
+        Pattern {
+            bars: 4,
+            notes,
+            ..Pattern::new(id, name.into(), PatternKind::Melody)
+        }
+    }
+
+    fn create_rhythm(self, id: PatternId) -> Pattern {
         use DrumSound::{Clap, ClosedHat, Kick, OpenHat, Snare};
 
         // One character per sixteenth: `X` strong, `x` normal, `o` soft.
@@ -128,7 +218,7 @@ impl ExamplePattern {
                     (ClosedHat, "x.o.o.o.x.o.o.o."),
                 ],
             ),
-            ExamplePattern::HipHop => (
+            _ => (
                 "Hip hop",
                 55,
                 &[
@@ -142,7 +232,7 @@ impl ExamplePattern {
 
         let mut pattern = Pattern {
             swing,
-            ..Pattern::new(id, name.into())
+            ..Pattern::new(id, name.into(), PatternKind::Drums)
         };
         for (sound, row) in rows {
             for (step, mark) in (0..).zip(row.chars()) {
@@ -165,7 +255,7 @@ mod tests {
 
     #[test]
     fn a_step_is_replaced_and_removed() {
-        let mut pattern = Pattern::new(1, "Prueba".into());
+        let mut pattern = Pattern::new(1, "Prueba".into(), PatternKind::Drums);
         pattern.set_step(DrumSound::Snare, 4, 90);
         pattern.set_step(DrumSound::Snare, 4, 200);
         pattern.set_step(DrumSound::Kick, 0, 100);
@@ -183,7 +273,7 @@ mod tests {
 
     #[test]
     fn swing_only_delays_the_second_sixteenth() {
-        let mut pattern = Pattern::new(1, "Prueba".into());
+        let mut pattern = Pattern::new(1, "Prueba".into(), PatternKind::Drums);
         pattern.swing = 100;
         let swung: Vec<_> = (0..5).map(|step| pattern.swung(step * 240)).collect();
         assert_eq!(swung, [0, 320, 480, 800, 960]);
@@ -203,6 +293,21 @@ mod tests {
             let end = pattern.length(Tempo::default());
             assert!(pattern.notes.len() > 8);
             assert!(pattern.notes.iter().all(|note| note.start < end));
+        }
+    }
+
+    #[test]
+    fn example_melodies_fit_in_their_bars() {
+        for example in [
+            ExamplePattern::Chords,
+            ExamplePattern::Arpeggio,
+            ExamplePattern::BassLine,
+        ] {
+            let pattern = example.create(1);
+            let end = pattern.length(Tempo::default());
+            assert_eq!(pattern.kind, PatternKind::Melody);
+            assert!(pattern.notes.is_sorted_by_key(|note| note.start));
+            assert!(pattern.notes.iter().all(|n| n.start + n.length <= end));
         }
     }
 }

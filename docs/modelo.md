@@ -1,6 +1,7 @@
 # Modelo y archivos
 
-El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs` y `tempo.rs`.
+El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs`, `synth.rs` y
+`tempo.rs`.
 Los tipos de `src/lib/types.ts` son su reflejo: se cambian juntos.
 
 ## Dos unidades de tiempo
@@ -26,8 +27,11 @@ Un clip de patrón guarda `offset`: en qué punto del patrón empieza. Si dura m
 que el patrón, este se repite.
 
 Los patrones pertenecen al proyecto, no a la pista: editar uno cambia todos sus
-clips. Las notas tienen inicio, duración, altura e intensidad aunque la batería
-solo use tres de esas cosas; así sirven para otros instrumentos.
+clips. Las notas tienen inicio, duración, altura e intensidad.
+
+`Pattern.kind` dice si es de batería o una melodía, porque la altura significa cosas
+distintas: en una elige el sonido y en otra es la nota. `Track::check_plays` impide
+poner uno en el instrumento del otro.
 
 ## Ediciones
 

@@ -422,6 +422,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
 mod tests {
     use super::*;
     use crate::files::wav::Audio;
+    use crate::model::pattern::{Pattern, PatternKind};
     use crate::testing::RATE;
 
     fn write_tone(path: &Path, frames: usize, sample_rate: u32) {
@@ -622,8 +623,29 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 2"));
+        assert!(read().contains("\"version\": 3"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
+    }
+
+    #[test]
+    fn a_project_from_before_the_synthesizer_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v2.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let project = Session::open(root.path()).unwrap().project().clone();
+        let drums = |pattern: &Pattern| pattern.kind == PatternKind::Drums;
+        assert!(!project.patterns.is_empty() && project.patterns.iter().all(drums));
+
+        // Apart from that, nothing is different.
+        let saved = serde_json::to_string(&project).unwrap();
+        let mut saved: Value = serde_json::from_str(&saved).unwrap();
+        for pattern in saved["patterns"].as_array_mut().unwrap() {
+            pattern.as_object_mut().unwrap().remove("kind");
+        }
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        assert!(saved == old);
     }
 
     #[test]

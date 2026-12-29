@@ -2,3 +2,4 @@
 //! and the moment of each note is decided by [`crate::engine`].
 
 pub mod drums;
+pub mod synth;

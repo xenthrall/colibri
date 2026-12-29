@@ -6,7 +6,7 @@ use colibri_audio::files::session::{Session, import_file};
 use colibri_audio::files::wav;
 use colibri_audio::model::edit::{Edit, Step};
 use colibri_audio::model::instrument::DrumSound;
-use colibri_audio::model::pattern::PatternId;
+use colibri_audio::model::pattern::{PatternId, PatternKind};
 use colibri_audio::model::project::TrackId;
 use colibri_audio::model::tempo::{Clock, LoopRegion, TICKS_PER_STEP};
 use colibri_audio::{Error, Result};
@@ -126,7 +126,9 @@ impl Song {
         // The first drum track already brings an empty pattern.
         let patterns = &self.session.project().patterns;
         if !matches!(patterns.as_slice(), [only] if only.notes.is_empty()) {
-            self.edit(Edit::AddPattern)?;
+            self.edit(Edit::AddPattern {
+                kind: PatternKind::Drums,
+            })?;
         }
         let pattern = last(&self.session.project().patterns, |pattern| pattern.id)?;
         let mut steps = Vec::new();

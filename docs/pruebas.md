@@ -36,6 +36,8 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Ticks a muestras, sin deriva | `model/tempo.rs` |
 | Golpes exactos, bucle, tamaño de bloque, chasquidos, metrónomo | `engine/sequencer.rs` |
 | Repetición, corte de platillos, mezcla de sonidos | `engine/drum_part.rs` |
+| Notas en cualquier posición, clips divididos, voces | `engine/note_part.rs` |
+| Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
 | Guardar, recuperar, abrir versiones anteriores | `files/session.rs` |
 | Alineación de tomas | `studio/recording.rs` |
@@ -53,6 +55,6 @@ una medida del cable virtual, no de una tarjeta real.
 
 ## Lo que requiere a una persona
 
-- Cómo suena: baterías, metrónomo, chasquidos.
+- Cómo suena: baterías, sintetizador, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.

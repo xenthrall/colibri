@@ -34,15 +34,21 @@ en `types.ts`. No se deshace ni va en el proyecto.
 
 Los proyectos anteriores lo reciben con los ajustes por defecto.
 
+## Un sonido del sintetizador
+
+Variante en `SynthPreset` con sus ajustes (`model/synth.rs`), tipo en `types.ts` y
+nombre en `src/lib/synth.ts`.
+
 ## Un instrumento
 
 1. Ajustes: variante en `Instrument` (`model/instrument.rs`).
 2. Sonido: archivo en `instruments/`. Lo que ocupe memoria (muestras, tablas) se
    comparte desde `SoundBank`.
 3. Notas a sonido: variante en `Part` (`engine/mix.rs`), con un archivo como
-   `drum_part.rs`. Debe poder calcular cualquier posición y respetar `Span`.
+   `drum_part.rs` o `note_part.rs`. Debe poder calcular cualquier posición y
+   respetar `Span`.
 4. Edición para crear la pista, y su editor en una carpeta de componentes.
-5. Las pruebas de `drum_part.rs` y `sequencer.rs` sirven de modelo.
+5. Las pruebas de `note_part.rs` y `sequencer.rs` sirven de modelo.
 
 Los patrones ya guardan altura, duración e intensidad: un piano roll puede editar
 los mismos `Pattern`.

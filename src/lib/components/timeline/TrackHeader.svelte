@@ -4,6 +4,7 @@
   import Drum from "@lucide/svelte/icons/drum";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import FileMusic from "@lucide/svelte/icons/file-music";
+  import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
   import { formatDb, formatPan } from "$lib/time";
@@ -24,7 +25,10 @@
 
   const armed = $derived(studio.armedTrack === track.id);
   const colors = Object.entries(TRACK_COLORS) as [TrackColor, string][];
-  const showingDrums = $derived(studio.drums?.track.id === track.id);
+  const isSynth = $derived(
+    track.content.type === "instrument" && track.content.instrument.type === "synth",
+  );
+  const showingEditor = $derived(studio.editor?.track.id === track.id);
   const toggle =
     "grid size-7 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
 
@@ -77,11 +81,11 @@
       </ToggleButton>
     {:else}
       <ToggleButton
-        label={showingDrums ? "Cerrar la caja de ritmos" : "Abrir la caja de ritmos"}
-        pressed={showingDrums}
-        onclick={() => (showingDrums ? studio.closeDrums() : studio.openDrums(track.id))}
+        label={`${showingEditor ? "Cerrar" : "Abrir"} ${isSynth ? "el sintetizador" : "la caja de ritmos"}`}
+        pressed={showingEditor}
+        onclick={() => (showingEditor ? studio.closeEditor() : studio.openEditor(track.id))}
       >
-        <Drum size={15} />
+        {#if isSynth}<KeyboardMusic size={15} />{:else}<Drum size={15} />{/if}
       </ToggleButton>
     {/if}
 

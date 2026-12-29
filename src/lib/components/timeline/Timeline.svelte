@@ -1,6 +1,7 @@
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Drum from "@lucide/svelte/icons/drum";
+  import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
   import Layers from "@lucide/svelte/icons/layers";
   import FileMusic from "@lucide/svelte/icons/file-music";
   import Plus from "@lucide/svelte/icons/plus";
@@ -76,11 +77,11 @@
 
   const addTrack = () => studio.edit({ type: "addTrack" });
 
-  // The drum machine takes part of the screen; its track must stay in sight.
-  const openDrumTrack = $derived(studio.drums?.track.id);
+  // The editor of patterns takes part of the screen; its track must stay in sight.
+  const openTrack = $derived(studio.editor?.track.id);
   $effect(() => {
-    if (openDrumTrack === undefined) return;
-    const lane = scroller.querySelector(`[data-track="${openDrumTrack}"]`);
+    if (openTrack === undefined) return;
+    const lane = scroller.querySelector(`[data-track="${openTrack}"]`);
     requestAnimationFrame(() => {
       if (!lane) return;
       const bottom = scroller.getBoundingClientRect().top + scroller.clientHeight;
@@ -88,11 +89,11 @@
     });
   });
 
-  /** Double click on an empty place of a drum track. */
+  /** Double click on an empty place of an instrument track. */
   function placePattern(event: MouseEvent & { currentTarget: HTMLElement }, track: number) {
     if (studio.isRecording) return;
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    if (studio.drums?.track.id !== track) studio.openDrums(track);
+    if (studio.editor?.track.id !== track) studio.openEditor(track);
     void studio.placePattern(x / pixelsPerTick);
   }
 
@@ -148,8 +149,15 @@
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addDrumTrack();
+                void studio.addInstrument("addDrumTrack");
               }}><Drum size={16} /> Caja de ritmos</MenuItem
+            >
+            <MenuItem
+              disabled={studio.isRecording}
+              onclick={() => {
+                close();
+                void studio.addInstrument("addSynthTrack");
+              }}><KeyboardMusic size={16} /> Sintetizador</MenuItem
             >
           {/snippet}
         </Popover>
@@ -174,11 +182,16 @@
     <div class="body sticky left-0 flex" style:width={`${viewportWidth}px`}>
       <EmptyState
         title="Tu primera capa empieza aquí"
-        text="Graba con el micrófono, crea un ritmo o importa un audio. Después podrás sumar otra capa mientras escuchas la primera."
+        text="Graba con el micrófono, crea un ritmo o una melodía, o importa un audio. Después podrás sumar otra capa mientras escuchas la primera."
       >
         {#snippet icon()}<Layers size={36} strokeWidth={1.5} />{/snippet}
         <TextButton primary onclick={addTrack}><Plus size={17} /> Agregar pista</TextButton>
-        <TextButton onclick={studio.addDrumTrack}><Drum size={17} /> Caja de ritmos</TextButton>
+        <TextButton onclick={() => studio.addInstrument("addDrumTrack")}>
+          <Drum size={17} /> Caja de ritmos
+        </TextButton>
+        <TextButton onclick={() => studio.addInstrument("addSynthTrack")}>
+          <KeyboardMusic size={17} /> Sintetizador
+        </TextButton>
         <TextButton onclick={() => studio.importAudio()}>
           <FileMusic size={17} /> Importar audio
         </TextButton>
@@ -197,7 +210,7 @@
           <div class="sticky left-0 z-10 w-(--track-header-width) shrink-0 border-r border-line">
             <TrackHeader {track} {index} count={project.tracks.length} />
           </div>
-          <!-- The same can be done from the drum machine's own button. -->
+          <!-- The same can be done from the editor's own button. -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class={[

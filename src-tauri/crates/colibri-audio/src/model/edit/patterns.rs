@@ -1,9 +1,11 @@
-//! Patterns, their clips and the drum machine. Everything in ticks.
+//! Patterns, their clips and the instruments that play them. Everything in
+//! ticks.
 
 use super::Step;
 use crate::model::instrument::{DrumKit, Instrument};
-use crate::model::pattern::{Pattern, PatternId};
+use crate::model::pattern::{ExamplePattern, Pattern, PatternId, PatternKind};
 use crate::model::project::{ClipId, PatternClip, Project, TrackId};
+use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::TICKS_PER_STEP;
 use crate::{Error, Result};
 
@@ -13,15 +15,35 @@ const MIN_LENGTH: u64 = TICKS_PER_STEP;
 pub fn add_drum_track(project: &mut Project) {
     let instrument = Instrument::Drums(DrumKit::default());
     project.add_instrument_track("Batería".into(), instrument);
-    if project.patterns.is_empty() {
-        add(project);
+    if !has(project, PatternKind::Drums) {
+        add(project, PatternKind::Drums);
     }
 }
 
-pub fn add(project: &mut Project) {
+pub fn add_synth_track(project: &mut Project) {
+    let instrument = Instrument::Synth(SynthPreset::ElectricPiano.synth());
+    project.add_instrument_track("Sintetizador".into(), instrument);
+    if !has(project, PatternKind::Melody) {
+        add_example(project, ExamplePattern::Chords);
+    }
+}
+
+fn has(project: &Project, kind: PatternKind) -> bool {
+    project.patterns.iter().any(|pattern| pattern.kind == kind)
+}
+
+pub fn add(project: &mut Project, kind: PatternKind) {
     let id = project.next_pattern_id();
-    let pattern = Pattern::new(id, format!("Patrón {id}"));
-    project.patterns.push(pattern);
+    let name = match kind {
+        PatternKind::Drums => format!("Patrón {id}"),
+        PatternKind::Melody => format!("Melodía {id}"),
+    };
+    project.patterns.push(Pattern::new(id, name, kind));
+}
+
+pub fn add_example(project: &mut Project, example: ExamplePattern) {
+    let id = project.next_pattern_id();
+    project.patterns.push(example.create(id));
 }
 
 pub fn duplicate(project: &mut Project, id: PatternId) -> Result<()> {
@@ -52,6 +74,9 @@ pub fn delete(project: &mut Project, id: PatternId) -> Result<()> {
 pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result<()> {
     let tempo = project.tempo;
     let pattern = project.pattern_mut(id)?;
+    if pattern.kind != PatternKind::Drums {
+        return Err(Error::Invalid("Los pasos son de los patrones de batería."));
+    }
     let count = pattern.length(tempo) / TICKS_PER_STEP;
     for step in steps {
         if u64::from(step.step) >= count {
@@ -63,8 +88,17 @@ pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result
 }
 
 pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
-    let Instrument::Drums(kit) = project.track_mut(track)?.instrument_mut()?;
-    Ok(kit)
+    match project.track_mut(track)?.instrument_mut()? {
+        Instrument::Drums(kit) => Ok(kit),
+        Instrument::Synth(_) => Err(Error::Invalid("Esa pista no es una caja de ritmos.")),
+    }
+}
+
+pub fn synth(project: &mut Project, track: TrackId) -> Result<&mut Synth> {
+    match project.track_mut(track)?.instrument_mut()? {
+        Instrument::Synth(synth) => Ok(synth),
+        Instrument::Drums(_) => Err(Error::Invalid("Esa pista no es un sintetizador.")),
+    }
 }
 
 pub fn find(project: &mut Project, id: ClipId) -> Result<&mut PatternClip> {
@@ -85,6 +119,9 @@ pub fn list_with(project: &mut Project, id: ClipId) -> Result<&mut Vec<PatternCl
 }
 
 pub fn place(project: &mut Project, track: TrackId, pattern: PatternId, start: u64) -> Result<()> {
+    project
+        .track(track)?
+        .check_plays(project.pattern(pattern)?.kind)?;
     let clip = PatternClip {
         id: project.next_clip_id(),
         pattern,
@@ -100,7 +137,9 @@ pub fn relocate(project: &mut Project, id: ClipId, track: TrackId, start: u64) -
     let mut moved = find(project, id)?.clone();
     moved.start = start;
     // The destination is checked before taking the clip out of its track.
-    project.track_mut(track)?.pattern_clips_mut()?;
+    project
+        .track(track)?
+        .check_plays(project.pattern(moved.pattern)?.kind)?;
     list_with(project, id)?.retain(|clip| clip.id != id);
     project.track_mut(track)?.pattern_clips_mut()?.push(moved);
     Ok(())
@@ -135,6 +174,7 @@ mod tests {
     use crate::files::source::Sources;
     use crate::model::edit::Edit;
     use crate::model::project::Project;
+    use crate::model::synth::SynthPreset;
     use crate::{Error, testing};
 
     const BAR: u64 = 3840;
@@ -196,6 +236,47 @@ mod tests {
             Err(Error::Invalid(_))
         ));
         assert_eq!(project.pattern_clips().count(), 1);
+    }
+
+    #[test]
+    fn drums_and_melodies_never_share_an_instrument() {
+        let mut project = edited(&[Edit::AddSynthTrack]);
+        let melody = project.patterns[1].id;
+        let before = project.clone();
+        for edit in [
+            Edit::MovePatternClip {
+                clip: 1,
+                track: 2,
+                start: 0,
+            },
+            Edit::AddPatternClip {
+                track: 1,
+                pattern: melody,
+                start: 0,
+            },
+            Edit::SetSynthPreset {
+                track: 1,
+                preset: SynthPreset::Bell,
+            },
+        ] {
+            assert!(edit.apply(&mut project, &Sources::new()).is_err());
+        }
+        assert_eq!(project, before);
+    }
+
+    #[test]
+    fn synth_settings_arrive_as_json_and_are_limited() {
+        let mut project = edited(&[Edit::AddSynthTrack]);
+        let mut synth = serde_json::to_value(SynthPreset::Pad.synth()).unwrap();
+        synth["cutoff"] = 1e9.into();
+        synth["volume"]["attack"] = 0.into();
+        let edit = serde_json::json!({ "type": "setSynth", "track": 2, "synth": synth });
+        let edit: Edit = serde_json::from_value(edit).unwrap();
+        edit.apply(&mut project, &Sources::new()).unwrap();
+
+        let synth = super::synth(&mut project, 2).unwrap();
+        assert_eq!((synth.cutoff, synth.volume.attack), (16_000.0, 0.002));
+        assert_eq!(synth.preset, SynthPreset::Pad);
     }
 
     #[test]
