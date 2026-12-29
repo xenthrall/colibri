@@ -32,7 +32,7 @@
     </IconButton>
     <button
       type="button"
-      class="grid size-12 place-items-center rounded-full bg-violet text-cream transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+      class="grid size-12 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
       title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"}
       aria-label={playing ? "Pausar" : "Reproducir"}
       disabled={disabled || studio.isRecording}

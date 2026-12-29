@@ -68,8 +68,9 @@ Código:
 
 - Textos para el usuario en español; código y comentarios en inglés.
 - Errores con `Result` y mensajes claros. Sin `unwrap()` fuera de las pruebas.
-- Los colores salen de `tokens.css`. Violeta es acción, magenta es selección y
-  rojo es grabar o saturación, nada más (la ilustración es la excepción).
+- Los colores salen de `tokens.css`, con un valor para cada tema. Violeta es
+  acción, magenta es selección y rojo es grabar o saturación, nada más (la
+  ilustración es la excepción).
 - Un cambio que contradiga `docs/` lo actualiza en el mismo commit.
 - No hacer commit ni push sin aprobación.
 
@@ -79,7 +80,7 @@ afinación, nube, cuentas.
 ## Identidad
 
 - Un colibrí de plumas de colores sobre una noche violeta, dentro de un anillo
-  que va del azul violeta al magenta.
+  que va del azul violeta al magenta. El tema claro es el mismo violeta, de día.
 - `src/lib/assets/colibri-illustration.svg`: bienvenida y README.
 - `src/lib/assets/colibri-mark.svg`: versión simple para tamaños pequeños
   (`static/favicon.svg` es una copia).

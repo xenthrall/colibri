@@ -46,6 +46,14 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Los sonidos se generan con código.** No hay muestras que descargar ni
   licencias que cuidar.
 
+## Aspecto
+
+- **El tema es una preferencia de la app**, y empieza en oscuro. También puede
+  seguir al sistema.
+- **Las pistas tienen otro tono en el tema claro**, más oscuro, porque los del
+  tema oscuro no se distinguen sobre un fondo claro. Por eso el nombre del clip
+  se mezcla ahí con el color del texto.
+
 ## Rendimiento
 
 - **`colibri-audio` se compila con optimización también en desarrollo**, porque

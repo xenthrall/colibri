@@ -56,7 +56,7 @@
   bind:this={panel}
   {id}
   popover="auto"
-  class="fixed m-0 rounded-panel border border-line bg-raised p-1.5 text-cream shadow-2xl shadow-black/60"
+  class="fixed m-0 rounded-panel border border-line bg-raised p-1.5 text-ink shadow-2xl"
   {ontoggle}
 >
   {@render children(() => panel.hidePopover())}

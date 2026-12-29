@@ -9,9 +9,8 @@
   body {
     height: 100%;
     overflow: hidden;
-    background: var(--color-night);
-    color: var(--color-cream);
-    color-scheme: dark;
+    background: var(--color-canvas);
+    color: var(--color-ink);
     font-size: 16px;
     user-select: none;
     cursor: default;
@@ -76,7 +75,7 @@ select {
 
   .icon-button:hover {
     background: var(--color-hover);
-    color: var(--color-cream);
+    color: var(--color-ink);
   }
 
   .icon-button[aria-pressed="true"] {
@@ -100,7 +99,7 @@ select {
     overflow: clip;
     border-radius: var(--radius-clip);
     color: var(--track);
-    background: color-mix(in oklab, var(--track) 17%, var(--color-night));
+    background: color-mix(in oklab, var(--track) 17%, var(--color-canvas));
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--track) 38%, transparent);
     transition: background-color var(--duration-quick);
     cursor: grab;
@@ -108,7 +107,7 @@ select {
   }
 
   .clip:hover {
-    background: color-mix(in oklab, var(--track) 24%, var(--color-night));
+    background: color-mix(in oklab, var(--track) 24%, var(--color-canvas));
   }
 
   .clip:focus-visible {
@@ -123,7 +122,7 @@ select {
   .clip.selected {
     opacity: 1;
     z-index: 1;
-    background: color-mix(in oklab, var(--color-magenta) 20%, var(--color-night));
+    background: color-mix(in oklab, var(--color-magenta) 20%, var(--color-canvas));
     box-shadow: inset 0 0 0 2px var(--color-magenta);
   }
 
@@ -141,13 +140,14 @@ select {
     padding: 0.25rem 0.5rem 0;
     font-size: var(--text-label);
     font-weight: 600;
+    color: color-mix(in oklab, var(--track), var(--color-ink) var(--clip-name-ink));
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
   }
 
   .clip.selected .clip-name {
-    color: var(--color-cream);
+    color: var(--color-ink);
   }
 
   /* At most a third of the clip, so short clips can still be moved. */

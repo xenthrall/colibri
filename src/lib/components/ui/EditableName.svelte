@@ -23,7 +23,7 @@
 
 <input
   type="text"
-  class="w-full min-w-0 truncate rounded-[4px] bg-transparent px-1 hover:bg-hover focus:bg-night {className}"
+  class="w-full min-w-0 truncate rounded-[4px] bg-transparent px-1 hover:bg-hover focus:bg-canvas {className}"
   {value}
   title="{value} (haz clic para cambiar el nombre)"
   aria-label={label}

@@ -93,7 +93,7 @@
             <button
               type="button"
               class="grid size-7 place-items-center rounded-full border-2 {color === track.color
-                ? 'border-cream'
+                ? 'border-ink'
                 : 'border-transparent hover:border-control'}"
               title={name}
               aria-label={name}

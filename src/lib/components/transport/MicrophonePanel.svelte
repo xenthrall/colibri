@@ -22,7 +22,7 @@
 
 <Popover
   label="Micrófono y opciones de grabación"
-  triggerClass="flex max-w-full items-center gap-2 rounded-control px-2 py-1 text-muted transition-colors hover:bg-hover hover:text-cream"
+  triggerClass="flex max-w-full items-center gap-2 rounded-control px-2 py-1 text-muted transition-colors hover:bg-hover hover:text-ink"
   onopen={refresh}
 >
   {#snippet trigger()}

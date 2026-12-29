@@ -64,7 +64,7 @@
   <div class="flex items-center">
     <button
       type="button"
-      class="mr-1 h-8 rounded-control bg-raised px-2.5 text-label font-semibold hover:bg-hover active:bg-violet disabled:pointer-events-none disabled:opacity-45"
+      class="mr-1 h-8 rounded-control bg-raised px-2.5 text-label font-semibold hover:bg-hover active:bg-violet active:text-on-violet disabled:pointer-events-none disabled:opacity-45"
       title="Marca el tempo: haz clic varias veces siguiendo el ritmo (T)"
       disabled={studio.isRecording}
       onclick={(event) => studio.tapTempo(event.timeStamp)}>Marcar</button

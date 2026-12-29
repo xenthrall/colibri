@@ -4,6 +4,7 @@
   import { DRUM_SOUNDS, rowOf } from "$lib/drums";
   import { formatBar, patternLength, TICKS_PER_STEP } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
+  import { theme } from "$lib/theme.svelte";
   import type { Pattern, PatternClip, Project, Track } from "$lib/types";
 
   interface Props {
@@ -69,7 +70,8 @@
     canvas.width = Math.ceil((to - from) * density);
     canvas.height = Math.ceil(height * density);
     context.scale(density, density);
-    context.fillStyle = context.strokeStyle = getComputedStyle(canvas).color;
+    void theme.current; // The color changes with it.
+    context.fillStyle = getComputedStyle(canvas).color;
 
     const rowHeight = height / DRUM_SOUNDS.length;
     const noteWidth = Math.max(1.5, TICKS_PER_STEP * pixelsPerTick * 0.7);

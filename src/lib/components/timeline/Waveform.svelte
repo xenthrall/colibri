@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { theme } from "$lib/theme.svelte";
   import type { Fade } from "$lib/types";
 
   interface Props {
@@ -29,6 +30,7 @@
     // Changing the size also clears the canvas.
     canvas.width = Math.ceil(width * density);
     canvas.height = Math.ceil(height * density);
+    void theme.current; // The color changes with it.
     context.fillStyle = getComputedStyle(canvas).color;
 
     const middle = canvas.height / 2;

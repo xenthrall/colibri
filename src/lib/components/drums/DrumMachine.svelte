@@ -63,7 +63,7 @@
   <div class="flex items-center gap-1.5">
     <button
       type="button"
-      class="mr-1 flex h-9 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
+      class="mr-1 flex h-9 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold text-on-violet hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
       title="Repetir solo este patrón (Mayús + Espacio)"
       aria-pressed={alone}
       disabled={blocked}
@@ -139,8 +139,8 @@
         <button
           type="button"
           class="digits h-7 min-w-8 rounded-[6px] px-2 {bars === pattern.bars
-            ? 'bg-violet'
-            : 'text-muted hover:text-cream'}"
+            ? 'bg-violet text-on-violet'
+            : 'text-muted hover:text-ink'}"
           title={bars === 1 ? "1 compás" : `${bars} compases`}
           aria-pressed={bars === pattern.bars}
           disabled={blocked}

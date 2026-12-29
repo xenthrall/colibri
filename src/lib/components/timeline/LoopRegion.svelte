@@ -144,7 +144,7 @@
     inset-block: 0;
     width: min(8px, 33%);
     border-radius: 4px;
-    background: var(--color-cream);
+    background: var(--color-on-violet);
     opacity: 0.55;
     cursor: ew-resize;
   }

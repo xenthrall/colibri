@@ -11,6 +11,12 @@
   import Welcome from "$lib/components/shell/Welcome.svelte";
   import { handleShortcut } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
+  import { theme } from "$lib/theme.svelte";
+
+  // Before anything is drawn, because the canvases read their color from it.
+  $effect.pre(() => {
+    document.documentElement.dataset.theme = theme.current;
+  });
 
   let hoveringFiles = $state(false);
 
@@ -59,7 +65,7 @@
     {/if}
     {#if hoveringFiles}
       <p
-        class="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-panel border-2 border-dashed border-violet-bright bg-night/75 font-display text-title font-semibold"
+        class="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-panel border-2 border-dashed border-violet-bright bg-canvas/75 font-display text-title font-semibold"
       >
         Suelta para importar
       </p>

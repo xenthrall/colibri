@@ -42,7 +42,7 @@
   </div>
 {:else}
   <p class="truncate px-2 text-label text-faint" title="Arma una pista para usar el micrófono">
-    Apagado.<span class="max-[1240px]:hidden"> Arma una pista para usarlo.</span>
+    Apagado.{" "}<span class="max-[1240px]:hidden">Arma una pista para usarlo.</span>
   </p>
 {/if}
 

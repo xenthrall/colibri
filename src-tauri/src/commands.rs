@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
+use crate::window;
 use colibri_audio::engine::devices::{self, InputDevice};
 use colibri_audio::files::session::{self, Session};
 use colibri_audio::model::edit::Edit;
@@ -323,6 +324,16 @@ pub fn input_devices() -> Result<Vec<InputDevice>> {
 }
 
 #[tauri::command(async)]
-pub fn change_settings(app: State<'_, App>, settings: Settings) -> Result<StudioState> {
-    app.change(|studio| studio.change_settings(settings))
+pub fn change_settings(
+    handle: AppHandle,
+    app: State<'_, App>,
+    settings: Settings,
+) -> Result<StudioState> {
+    let theme = settings.theme;
+    let theme_changed = app.studio().settings().theme != theme;
+    let state = app.change(|studio| studio.change_settings(settings))?;
+    if theme_changed {
+        window::set_theme(&handle, theme).map_err(|error| error.to_string())?;
+    }
+    Ok(state)
 }

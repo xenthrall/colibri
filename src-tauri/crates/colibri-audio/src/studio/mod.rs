@@ -471,6 +471,10 @@ impl Studio {
 
     // ----- Preferences
 
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
     pub fn change_settings(&mut self, settings: Settings) -> Result<()> {
         let input_changed = settings.input_device != self.settings.input_device
             || settings.monitoring != self.settings.monitoring;

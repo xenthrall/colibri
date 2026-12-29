@@ -7,8 +7,11 @@
   /* Only our own palette exists; Tailwind's default colors are removed. */
   --color-*: initial;
 
-  /* Surfaces: a violet night, from the back to the front. */
-  --color-night: #0b0216;
+  /* The dark theme: a violet night. The light one is at the end of this file
+     and changes only the values, so components never ask which one is on. */
+
+  /* Surfaces, from the back to the front. */
+  --color-canvas: #0b0216;
   --color-panel: #130722;
   --color-raised: #1f1035;
   --color-hover: #2c1949;
@@ -16,17 +19,18 @@
   --color-control: #7a639c;
 
   /* Text: the warm cream of the logo. */
-  --color-cream: #fde8d8;
+  --color-ink: #fde8d8;
   --color-muted: #bdacd0;
   --color-faint: #9683ad;
 
   /* Accents with a single meaning each. */
   --color-violet: #8a2be2; /* Main actions. */
+  --color-on-violet: #fde8d8; /* What is written on them. */
   --color-violet-bright: #b98aff; /* Focus and active controls. */
-  --color-violet-dim: #3d1674;
   --color-magenta: #ff45b5; /* Selection. */
   --color-rec: #ff3b3b; /* Only for recording and clipping. */
   --color-rec-dim: #3b0d1a;
+  --color-silenced: #ffb52e; /* A lit mute button. */
 
   /* The hummingbird's feathers. None is close to red, magenta or violet. */
   --color-track-gold: #ffb52e;
@@ -61,10 +65,49 @@
 }
 
 :root {
+  /* What the browser draws: checkboxes, scrollbars, open lists. */
+  color-scheme: dark;
+
   --topbar-height: 5.5rem;
   --statusbar-height: 2.5rem;
   --ruler-height: 2.75rem;
   --track-height: 6.75rem;
   --track-header-width: 15.5rem;
   --duration-quick: 140ms;
+  /* How much of the text color goes into the name of a clip. */
+  --clip-name-ink: 0%;
+}
+
+/* The light theme: the same violet, seen by day. Text keeps a contrast of at
+   least 4.5 with what is behind it; controls and tracks, of at least 3. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-canvas: #fbf8fd;
+  --color-panel: #f2ebf8;
+  --color-raised: #e5daf0;
+  --color-hover: #d8c9e8;
+  --color-line: #d9cbe6;
+  --color-control: #8a72a8;
+
+  --color-ink: #210a38;
+  --color-muted: #523d6b;
+  --color-faint: #66517f;
+
+  --color-violet: #7c22d3;
+  --color-on-violet: #fff4ec;
+  --color-violet-bright: #6d17c6;
+  --color-magenta: #cc1184;
+  --color-rec: #b81522;
+  --color-rec-dim: #fbdde0;
+  --color-silenced: #7d5000;
+
+  --color-track-gold: #b27200;
+  --color-track-sky: #1c74dc;
+  --color-track-leaf: #248f45;
+  --color-track-teal: #0a8a8c;
+  --color-track-tangerine: #d4560c;
+  --color-track-lime: #748700;
+
+  --clip-name-ink: 50%;
 }

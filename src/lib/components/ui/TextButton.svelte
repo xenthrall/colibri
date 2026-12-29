@@ -20,8 +20,8 @@
   class={[
     "flex h-9 items-center gap-2 rounded-control px-3.5 font-semibold whitespace-nowrap disabled:pointer-events-none disabled:opacity-40 transition-colors duration-(--duration-quick)",
     primary
-      ? "bg-violet text-cream hover:bg-violet/80"
-      : "bg-raised text-cream hover:bg-hover",
+      ? "bg-violet text-on-violet hover:bg-violet/80"
+      : "bg-raised text-ink hover:bg-hover",
   ]}
 >
   {@render children()}

@@ -18,6 +18,8 @@ Todo lo que está debajo de los comandos vive en
 `demos/` es un crate aparte: compone canciones con las mismas ediciones que usa la
 interfaz, y los comandos lo llaman para abrirlas.
 
+`src-tauri/src/window.rs` abre la ventana y le pone el tema claro u oscuro.
+
 ## Qué va en cada carpeta
 
 | Carpeta | Contiene | No contiene |

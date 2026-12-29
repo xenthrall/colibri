@@ -106,7 +106,10 @@ export interface Project {
 
 export type SnapStep = "bar" | "quarter" | "eighth" | "sixteenth";
 
+export type Theme = "system" | "light" | "dark";
+
 export interface Settings {
+  theme: Theme;
   inputDevice: string | null;
   latencyMs: number;
   countIn: boolean;

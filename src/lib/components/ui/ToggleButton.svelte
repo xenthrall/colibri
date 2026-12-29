@@ -14,7 +14,7 @@
 
   let { label, pressed, tone = "violet", disabled = false, onclick, children }: Props = $props();
 
-  const lit = $derived(tone === "gold" ? "text-track-gold" : "text-violet-bright");
+  const lit = $derived(tone === "gold" ? "text-silenced" : "text-violet-bright");
 </script>
 
 <button

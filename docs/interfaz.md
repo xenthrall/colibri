@@ -42,6 +42,15 @@ cursor e iluminar el paso. Eso solo dibuja: nunca decide cuándo suena algo.
 
 - Los colores salen de `styles/tokens.css`. Violeta es acción, magenta es
   selección y rojo es grabar o saturación.
+- Hay tema claro y oscuro. `tokens.css` da a cada color un valor por tema, y los
+  componentes usan el nombre (`canvas`, `ink`, `on-violet`) sin preguntar cuál
+  está puesto. Un color nuevo necesita los dos valores.
+- En ambos temas el texto tiene un contraste de al menos 4,5 con su fondo; los
+  controles y las ondas, de al menos 3.
+- `lib/theme.svelte.ts` dice qué tema se ve. Un canvas no se entera solo del
+  cambio: su `$effect` debe leer `theme.current` para volver a dibujarse.
+- `src-tauri/src/window.rs` abre la ventana ya con el tema elegido y repite el
+  color `canvas` de cada uno. Si cambia en `tokens.css`, cambia también ahí.
 - Lo que comparten todos los clips está en `app.css` (`.clip`, `.clip-name`,
   `.clip-edge`).
 - Solo iconos de Lucide.

@@ -185,7 +185,7 @@
     height: 14px;
     border: 2px solid var(--color-magenta);
     border-radius: 50%;
-    background: var(--color-cream);
+    background: var(--color-ink);
     cursor: ew-resize;
     touch-action: none;
   }

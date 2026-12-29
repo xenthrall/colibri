@@ -231,7 +231,7 @@
     background: color-mix(
       in oklab,
       var(--track) calc(22% + 78% * var(--level)),
-      var(--color-night)
+      var(--color-canvas)
     );
   }
 
@@ -244,7 +244,7 @@
   }
 
   .cell.playing.on {
-    background: color-mix(in oklab, var(--track) 45%, var(--color-cream));
+    background: color-mix(in oklab, var(--track) 45%, var(--color-ink));
     box-shadow: 0 0 10px color-mix(in oklab, var(--track) 70%, transparent);
   }
 </style>

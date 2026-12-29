@@ -46,7 +46,7 @@
       {#each recent as folder (folder)}
         <button
           type="button"
-          class="max-w-48 truncate rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-cream"
+          class="max-w-48 truncate rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-ink"
           title={folder}
           onclick={() => studio.openProject(folder)}>{folderName(folder)}</button
         >

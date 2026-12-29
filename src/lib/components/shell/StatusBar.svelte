@@ -7,6 +7,7 @@
   import { SHORTCUTS } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
   import type { SnapStep } from "$lib/types";
+  import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
 
@@ -72,6 +73,8 @@
       {/each}
     </dl>
   </Popover>
+
+  <ThemeMenu />
 
   <p class="min-w-0 flex-1 truncate px-2 text-muted" role="status">{studio.busy}</p>
 

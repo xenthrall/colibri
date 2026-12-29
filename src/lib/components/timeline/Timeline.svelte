@@ -279,7 +279,7 @@
   .playhead-cap {
     position: absolute;
     pointer-events: none;
-    background: var(--color-cream);
+    background: var(--color-ink);
   }
 
   .playhead {

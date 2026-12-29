@@ -58,7 +58,7 @@
     width: 6px;
     height: 16px;
     border-radius: 3px;
-    background: var(--color-cream);
+    background: var(--color-ink);
   }
 
   input:hover::-webkit-slider-thumb {

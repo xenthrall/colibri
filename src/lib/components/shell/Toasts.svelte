@@ -11,7 +11,7 @@
 >
   {#each studio.toasts as toast (toast.id)}
     <div
-      class="toast pointer-events-auto flex max-w-xl items-center gap-3 rounded-panel border border-line bg-raised py-1.5 pr-1.5 pl-4 shadow-xl shadow-black/50"
+      class="toast pointer-events-auto flex max-w-xl items-center gap-3 rounded-panel border border-line bg-raised py-1.5 pr-1.5 pl-4 shadow-xl"
       role={toast.kind === "error" ? "alert" : "status"}
     >
       {#if toast.kind === "error"}

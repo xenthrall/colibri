@@ -24,6 +24,7 @@ pub struct Settings {
     pub snap: bool,
     pub snap_to: SnapStep,
     pub timeline_unit: TimelineUnit,
+    pub theme: Theme,
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
@@ -45,6 +46,15 @@ pub enum TimelineUnit {
     Seconds,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    /// Whatever the computer uses, even if it changes later.
+    System,
+    Light,
+    Dark,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -57,6 +67,7 @@ impl Default for Settings {
             snap: true,
             snap_to: SnapStep::Quarter,
             timeline_unit: TimelineUnit::Bars,
+            theme: Theme::Dark,
             recent: Vec::new(),
         }
     }

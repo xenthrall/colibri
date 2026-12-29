@@ -1,4 +1,5 @@
 mod commands;
+mod window;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -16,7 +17,9 @@ pub fn run() -> tauri::Result<()> {
             let folder = app.path().app_config_dir()?;
             std::fs::create_dir_all(&folder)?;
             let studio = Studio::new(folder.join("settings.json"));
+            let theme = studio.settings().theme;
             app.manage(App(Mutex::new(studio)));
+            window::open(app.handle(), theme)?;
             autosave_forever(app.handle().clone());
             Ok(())
         })
