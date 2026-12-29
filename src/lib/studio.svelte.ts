@@ -3,6 +3,7 @@ import { patternLength, samplesPerTick, TapTempo, ticksPerBar, tickInPattern } f
 import { forgetPeaks, LivePeaks } from "./peaks";
 import type {
   Clip,
+  Demo,
   Edit,
   Instrument,
   LiveTake,
@@ -50,6 +51,8 @@ class Studio {
 
   project = $derived<Project | null>(this.state?.project ?? null);
   settings = $derived<Settings | null>(this.state?.settings ?? null);
+  /** They never change, so they are asked for only once. */
+  demos = $state.raw<Demo[]>([]);
   dirty = $derived(this.state?.dirty ?? false);
   canUndo = $derived(this.state?.canUndo ?? false);
   canRedo = $derived(this.state?.canRedo ?? false);
@@ -143,6 +146,7 @@ class Studio {
 
   async start() {
     await this.run(api.getState);
+    this.demos = await api.demos().catch(() => []);
     this.loading = false;
     void this.poll();
   }
@@ -246,6 +250,8 @@ class Studio {
   newProject = () => this.run(api.newProject);
   openProject = (folder: string | null = null) =>
     this.runSlowly("Abriendo proyecto…", () => api.openProject(folder));
+  openDemo = (name: string) =>
+    this.runSlowly("Preparando la demo…", () => api.openDemo(name));
   save = () => (this.project ? this.run(api.save) : Promise.resolve(false));
 
   importAudio = (paths: string[] | null = null, track: number | null = null, at = this.cursor) =>

@@ -27,6 +27,8 @@ pub fn run() -> tauri::Result<()> {
             commands::live_peaks,
             commands::new_project,
             commands::open_project,
+            commands::demos,
+            commands::open_demo,
             commands::save,
             commands::import_audio,
             commands::export_mix,

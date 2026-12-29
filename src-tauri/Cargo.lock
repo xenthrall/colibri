@@ -372,6 +372,7 @@ name = "colibri"
 version = "0.1.0"
 dependencies = [
  "colibri-audio",
+ "colibri-demos",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -388,6 +389,15 @@ dependencies = [
  "serde",
  "serde_json",
  "symphonia",
+ "tempfile",
+]
+
+[[package]]
+name = "colibri-demos"
+version = "0.1.0"
+dependencies = [
+ "colibri-audio",
+ "serde",
  "tempfile",
 ]
 

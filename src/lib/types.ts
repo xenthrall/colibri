@@ -119,6 +119,12 @@ export interface Settings {
   recent: string[];
 }
 
+/** A song that comes with the application. */
+export interface Demo {
+  name: string;
+  description: string;
+}
+
 export interface StudioState {
   project: Project | null;
   folder: string | null;

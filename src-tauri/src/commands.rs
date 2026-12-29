@@ -15,6 +15,7 @@ use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Settings;
 use colibri_audio::studio::{State as StudioState, Status, Studio};
 use colibri_audio::{files::decode, files::export};
+use colibri_demos::{DEMOS, Demo};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -38,6 +39,13 @@ impl App {
         let mut studio = self.studio();
         action(&mut studio).map_err(text)?;
         Ok(studio.state())
+    }
+
+    fn open(&self, folder: &Path) -> Result<StudioState> {
+        // Closing first leaves the autosave ready if it is the same project.
+        self.studio().close_project().map_err(text)?;
+        let session = Session::open(folder).map_err(text)?;
+        self.change(|studio| studio.use_session(session))
     }
 }
 
@@ -124,10 +132,23 @@ pub fn open_project(
             }
         }
     };
-    // Closing first leaves the autosave ready if it is the same project.
-    app.studio().close_project().map_err(text)?;
-    let session = Session::open(&folder).map_err(text)?;
-    app.change(|studio| studio.use_session(session)).map(Some)
+    app.open(&folder).map(Some)
+}
+
+#[tauri::command]
+pub fn demos() -> [Demo; DEMOS.len()] {
+    DEMOS
+}
+
+/// The first time it also composes the song, which takes a moment.
+#[tauri::command(async)]
+pub fn open_demo(handle: AppHandle, app: State<'_, App>, name: String) -> Result<StudioState> {
+    let data = handle
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    let folder = colibri_demos::prepare(&name, &data.join("demos")).map_err(text)?;
+    app.open(&folder)
 }
 
 #[tauri::command(async)]

@@ -20,6 +20,8 @@ cuando una función real la necesita.
 - `docs/`: arquitectura, motor, modelo, interfaz y guías. **Lee
   [`docs/README.md`](docs/README.md) antes de una función nueva**; dice qué
   documento corresponde a cada tarea.
+- `demos/`: canciones de ejemplo que la app crea con código (ver
+  `demos/README.md`).
 - `src/`: interfaz.
   - `lib/api.ts`: único archivo que llama a Rust.
   - `lib/studio.svelte.ts`: estado de la interfaz.

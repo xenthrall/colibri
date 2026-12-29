@@ -58,7 +58,7 @@
 
   <div class="flex min-w-0 items-center justify-end gap-3">
     {#if studio.settings}
-      <div class="flex max-w-44 min-w-0 flex-col items-end gap-2">
+      <div class="flex min-w-0 max-[1240px]:max-w-44 flex-col items-end gap-2">
         <MicrophonePanel settings={studio.settings} />
         <InputMeter
           open={studio.armedTrack !== null}

@@ -1,0 +1,15 @@
+[package]
+name = "colibri-demos"
+description = "Canciones de ejemplo de Colibrí, hechas con código"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+workspace = "../src-tauri"
+
+[dependencies]
+colibri-audio = { path = "../src-tauri/crates/colibri-audio" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

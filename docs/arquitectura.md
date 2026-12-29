@@ -15,6 +15,9 @@ Studio                     lo que la app puede hacer
 Todo lo que está debajo de los comandos vive en
 `src-tauri/crates/colibri-audio/src/` y no conoce Tauri.
 
+`demos/` es un crate aparte: compone canciones con las mismas ediciones que usa la
+interfaz, y los comandos lo llaman para abrirlas.
+
 ## Qué va en cada carpeta
 
 | Carpeta | Contiene | No contiene |

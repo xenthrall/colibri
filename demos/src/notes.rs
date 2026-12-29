@@ -1,0 +1,61 @@
+//! Reads melodies written as text.
+//!
+//! `"A3:4 -:2 C4+E4:8"` is an A for four sixteenths, a rest of two, and a C and
+//! an E together for eight. `|` only helps to see the bars.
+
+pub struct Note {
+    /// Sixteenths from the beginning of the phrase.
+    pub start: u32,
+    pub length: u32,
+    pub frequency: f32,
+}
+
+/// The notes and the total length, in sixteenths. Panics with a clear message
+/// if the text is wrong: only who composes a demo sees it.
+pub fn parse(text: &str) -> (Vec<Note>, u32) {
+    let mut notes = Vec::new();
+    let mut start = 0;
+    for token in text.split_whitespace().filter(|token| *token != "|") {
+        let parts = token.split_once(':');
+        let Some((names, Ok(length))) = parts.map(|(names, length)| (names, length.parse::<u32>()))
+        else {
+            panic!("«{token}» debe ser nota:duración, como A3:4");
+        };
+        for name in names.split('+').filter(|name| *name != "-") {
+            notes.push(Note {
+                start,
+                length,
+                frequency: frequency(name),
+            });
+        }
+        start += length;
+    }
+    (notes, start)
+}
+
+fn frequency(name: &str) -> f32 {
+    let (letter, rest) = name.split_at(1);
+    let semitone = match letter {
+        "C" => 0,
+        "D" => 2,
+        "E" => 4,
+        "F" => 5,
+        "G" => 7,
+        "A" => 9,
+        "B" => 11,
+        _ => panic!("«{name}» no es una nota"),
+    };
+    let (accidental, octave) = match rest.strip_prefix('#') {
+        Some(octave) => (1, octave),
+        None => match rest.strip_prefix('b') {
+            Some(octave) => (-1, octave),
+            None => (0, rest),
+        },
+    };
+    let Ok(octave) = octave.parse::<i32>() else {
+        panic!("«{name}» necesita su octava, como A3");
+    };
+    // A4 is 440 Hz.
+    let from_a4 = (octave - 4) * 12 + semitone + accidental - 9;
+    440.0 * 2.0_f32.powf(from_a4 as f32 / 12.0)
+}

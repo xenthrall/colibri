@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/colibri-audio"]
+members = ["crates/colibri-audio", "../demos"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,11 +25,15 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 colibri-audio = { path = "crates/colibri-audio" }
+colibri-demos = { path = "../demos" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2.9.0"
 
 # Audio code is unusably slow without optimizations, even while developing.
 [profile.dev.package.colibri-audio]
+opt-level = 2
+
+[profile.dev.package.colibri-demos]
 opt-level = 2
 
 [profile.release]

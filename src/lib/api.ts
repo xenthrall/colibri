@@ -1,7 +1,7 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import type { Edit, InputDevice, Settings, Status, StudioState } from "./types";
+import type { Demo, Edit, InputDevice, Settings, Status, StudioState } from "./types";
 
 type Changed = Promise<StudioState>;
 /** `null` when the user closed the dialog without choosing. */
@@ -13,6 +13,8 @@ export const getStatus = (): Promise<Status> => invoke("status");
 export const newProject = (): Chosen<StudioState> => invoke("new_project");
 export const openProject = (folder: string | null): Chosen<StudioState> =>
   invoke("open_project", { folder });
+export const demos = (): Promise<Demo[]> => invoke("demos");
+export const openDemo = (name: string): Changed => invoke("open_demo", { name });
 export const save = (): Changed => invoke("save");
 export const importAudio = (
   paths: string[] | null,

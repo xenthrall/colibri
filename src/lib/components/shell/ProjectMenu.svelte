@@ -4,6 +4,7 @@
   import FileMusic from "@lucide/svelte/icons/file-music";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
+  import Music from "@lucide/svelte/icons/music";
   import Save from "@lucide/svelte/icons/save";
   import { studio } from "$lib/studio.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
@@ -35,6 +36,18 @@
     >
       <Save size={16} /> Guardar
     </MenuItem>
+    <hr class="my-1.5 border-line" />
+    <p class="px-2.5 py-1 text-label text-faint">Demos para experimentar</p>
+    {#each studio.demos as { name, description } (name)}
+      <MenuItem
+        disabled={blocked}
+        title={description}
+        onclick={choose(close, () => studio.openDemo(name))}
+      >
+        <Music size={16} />
+        {name}
+      </MenuItem>
+    {/each}
     <hr class="my-1.5 border-line" />
     <MenuItem disabled={blocked || !studio.project} onclick={choose(close, () => studio.importAudio())}>
       <FileMusic size={16} /> Importar audio…
