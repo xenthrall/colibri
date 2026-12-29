@@ -1,6 +1,6 @@
 <script lang="ts">
-  import SynthControl from "$lib/components/synth/SynthControl.svelte";
-  import { formatPercent, formatTime } from "$lib/synth";
+  import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
+  import { formatPercent, formatTime } from "$lib/units";
   import type { Envelope } from "$lib/types";
 
   interface Props {
@@ -13,7 +13,7 @@
   let { subject, envelope, onchange }: Props = $props();
 </script>
 
-<SynthControl
+<NamedSlider
   name="Ataque"
   hint="Lo que tarda {subject} en llegar a su punto más alto"
   value={envelope.attack}
@@ -24,7 +24,7 @@
   format={formatTime}
   onslide={(attack) => onchange({ ...envelope, attack })}
 />
-<SynthControl
+<NamedSlider
   name="Caída"
   hint="Lo que tarda {subject} en bajar hasta el nivel sostenido"
   value={envelope.decay}
@@ -35,7 +35,7 @@
   format={formatTime}
   onslide={(decay) => onchange({ ...envelope, decay })}
 />
-<SynthControl
+<NamedSlider
   name="Sostenido"
   hint="Nivel en que se queda {subject} mientras dura la nota"
   value={envelope.sustain}
@@ -45,7 +45,7 @@
   format={formatPercent}
   onslide={(sustain) => onchange({ ...envelope, sustain })}
 />
-<SynthControl
+<NamedSlider
   name="Salida"
   hint="Lo que tarda {subject} en apagarse al soltar la nota"
   value={envelope.release}

@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::effects::{Mixer, TrackEffects};
 use crate::model::instrument::Instrument;
 use crate::model::key::Key;
 use crate::model::pattern::{Pattern, PatternId, PatternKind};
@@ -36,6 +37,7 @@ pub struct Project {
     /// Shared by every clip that uses them.
     pub patterns: Vec<Pattern>,
     pub tracks: Vec<Track>,
+    pub mixer: Mixer,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,6 +51,7 @@ pub struct Track {
     pub pan: f32,
     pub muted: bool,
     pub soloed: bool,
+    pub effects: TrackEffects,
     pub content: TrackContent,
 }
 
@@ -251,6 +254,7 @@ impl Project {
             key: None,
             patterns: Vec::new(),
             tracks: Vec::new(),
+            mixer: Mixer::default(),
         }
     }
 
@@ -359,6 +363,7 @@ impl Project {
             pan: 0.0,
             muted: false,
             soloed: false,
+            effects: TrackEffects::default(),
             content,
         });
         id

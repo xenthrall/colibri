@@ -39,6 +39,8 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Notas en cualquier posición, clips divididos, voces | `engine/note_part.rs` |
 | Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
+| Eco y reverb sobre ediciones y bucles, final de la canción | `engine/sequencer.rs` |
+| Cada efecto: lo que dice, y su dibujo | `effects/` |
 | Guardar, recuperar, abrir versiones anteriores | `files/session.rs` |
 | Alineación de tomas | `studio/recording.rs` |
 
@@ -55,6 +57,6 @@ una medida del cable virtual, no de una tarjeta real.
 
 ## Lo que requiere a una persona
 
-- Cómo suena: baterías, sintetizador, metrónomo, chasquidos.
+- Cómo suena: baterías, sintetizador, efectos, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.

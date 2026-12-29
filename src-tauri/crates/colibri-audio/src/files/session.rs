@@ -422,6 +422,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
 mod tests {
     use super::*;
     use crate::files::wav::Audio;
+    use crate::model::effects::{Mixer, TrackEffects};
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::testing::RATE;
 
@@ -623,7 +624,7 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 3"));
+        assert!(read().contains("\"version\": 4"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -651,6 +652,36 @@ mod tests {
                 .unwrap()
                 .is_null()
         );
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        remove_effects(&mut saved);
+        assert!(saved == old);
+    }
+
+    /// Checks that they do nothing, and leaves the project as it was before
+    /// they existed.
+    fn remove_effects(saved: &mut Value) {
+        let default = |value: &str| serde_json::from_str::<Value>(value).unwrap();
+        let mixer = saved.as_object_mut().unwrap().remove("mixer").unwrap();
+        let nothing = serde_json::to_string(&Mixer::default()).unwrap();
+        assert_eq!(mixer, default(&nothing));
+        for track in saved["tracks"].as_array_mut().unwrap() {
+            let effects = track.as_object_mut().unwrap().remove("effects").unwrap();
+            let nothing = serde_json::to_string(&TrackEffects::default()).unwrap();
+            assert_eq!(effects, default(&nothing));
+        }
+    }
+
+    #[test]
+    fn a_project_from_before_the_effects_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v3.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let project = Session::open(root.path()).unwrap().project().clone();
+        let saved = serde_json::to_string(&project).unwrap();
+        let mut saved: Value = serde_json::from_str(&saved).unwrap();
+        remove_effects(&mut saved);
         let mut old: Value = serde_json::from_str(old).unwrap();
         old.as_object_mut().unwrap().remove("version");
         assert!(saved == old);

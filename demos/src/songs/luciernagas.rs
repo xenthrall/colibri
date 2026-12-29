@@ -5,6 +5,7 @@ use std::path::Path;
 
 use colibri_audio::Result;
 use colibri_audio::model::edit::Edit;
+use colibri_audio::model::effects::{Echo, EchoTime, EffectsPreset, Reverb, Space};
 use colibri_audio::model::instrument::DrumSound::{Clap, ClosedHat, Kick, OpenHat};
 use colibri_audio::model::key::{Key, Scale};
 use colibri_audio::model::synth::SynthPreset;
@@ -20,7 +21,7 @@ pub fn compose(folder: &Path) -> Result<Song> {
         }),
     })?;
 
-    let drums = song.drum_track(-7.0)?;
+    let drums = song.drum_track(-10.0)?;
     let soft = song.pattern(
         "Pasos",
         1,
@@ -53,7 +54,7 @@ pub fn compose(folder: &Path) -> Result<Song> {
     )?;
     song.repeat(pad, chords, 1, 32)?;
 
-    let pluck = song.synth_track("Cuerda", SynthPreset::Pluck, -7.0, -0.3)?;
+    let pluck = song.synth_track("Cuerda", SynthPreset::Pluck, -6.0, -0.3)?;
     let sparks = song.melody(
         "Destellos",
         "D4:2 A4:2 F5:2 A4:2 E5:2 A4:2 D5:2 A4:2 | D4:2 A4:2 F5:2 A4:2 G5:2 F5:2 E5:2 A4:2 |
@@ -73,7 +74,7 @@ pub fn compose(folder: &Path) -> Result<Song> {
     )?;
     song.repeat(bass, steps, 9, 16)?;
 
-    let lead = song.synth_track("Solista", SynthPreset::Lead, -13.0, 0.15)?;
+    let lead = song.synth_track("Solista", SynthPreset::Lead, -11.0, 0.15)?;
     let song_line = song.melody(
         "Canto",
         "-:4 A4:4 D5:6 E5:2 | F5:8 E5:4 D5:4 | D5:12 C5:2 Bb4:2 | A4:12 -:4 |
@@ -81,7 +82,7 @@ pub fn compose(folder: &Path) -> Result<Song> {
     )?;
     song.repeat(lead, song_line, 17, 8)?;
 
-    let bell = song.synth_track("Campanas", SynthPreset::Bell, -12.0, 0.35)?;
+    let bell = song.synth_track("Campanas", SynthPreset::Bell, -10.0, 0.35)?;
     let lights = song.melody(
         "Luciérnagas",
         "-:8 A5:8 | -:12 E6:4 | -:8 F5:8 | -:12 D6:4 |
@@ -89,6 +90,30 @@ pub fn compose(folder: &Path) -> Result<Song> {
     )?;
     song.repeat(bell, lights, 1, 8)?;
     song.repeat(bell, lights, 17, 16)?;
+
+    // Everything in the same hall: the closest sounds, the driest.
+    song.edit(Edit::SetReverb {
+        reverb: Reverb {
+            seconds: 2.8,
+            ..Space::Hall.reverb(-2.0)
+        },
+    })?;
+    song.edit(Edit::SetEcho {
+        echo: Echo {
+            time: EchoTime::DottedEighth,
+            feedback: 0.42,
+            tone: 3_200.0,
+            volume_db: -3.0,
+        },
+    })?;
+    song.effects(drums, EffectsPreset::Drums, 0.0, 0.22)?;
+    song.effects(pad, EffectsPreset::Pad, 0.0, 0.55)?;
+    song.effects(pluck, EffectsPreset::Clean, 0.55, 0.4)?;
+    song.effects(bass, EffectsPreset::Bass, 0.0, 0.0)?;
+    song.effects(lead, EffectsPreset::Clean, 0.5, 0.5)?;
+    song.effects(bell, EffectsPreset::Clean, 0.45, 0.7)?;
+
+    song.edit(Edit::SetMasterVolume { db: 2.0 })?;
 
     song.mark_loop(17, 8)?;
     Ok(song)

@@ -11,6 +11,7 @@ mod tracks;
 use serde::Deserialize;
 
 use crate::files::source::Sources;
+use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
 use crate::model::instrument::DrumSound;
 use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
@@ -211,6 +212,38 @@ pub enum Edit {
         track: TrackId,
         preset: SynthPreset,
     },
+
+    SetEqualizer {
+        track: TrackId,
+        equalizer: Equalizer,
+    },
+    SetCompressor {
+        track: TrackId,
+        compressor: Compressor,
+    },
+    SetEffectsPreset {
+        track: TrackId,
+        preset: EffectsPreset,
+    },
+    /// How much of a track goes to a shared effect, from 0 to 1.
+    SetSend {
+        track: TrackId,
+        send: Send,
+        amount: f32,
+    },
+    SetMasterVolume {
+        db: f32,
+    },
+    SetEcho {
+        echo: Echo,
+    },
+    SetReverb {
+        reverb: Reverb,
+    },
+    /// Another place, with its usual duration and brightness.
+    SetSpace {
+        space: Space,
+    },
 }
 
 /// A cell of the drum machine. Velocity 0 turns it off.
@@ -230,6 +263,12 @@ impl Edit {
             Edit::SetPan { track, .. } => Some(format!("pan {track}")),
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
+            Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
+            Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
+            Edit::SetSend { track, send, .. } => Some(format!("send {track} {send:?}")),
+            Edit::SetMasterVolume { .. } => Some("master".into()),
+            Edit::SetEcho { .. } => Some("echo".into()),
+            Edit::SetReverb { .. } => Some("reverb".into()),
             Edit::SetNotes {
                 pattern,
                 continuous: true,
@@ -255,6 +294,14 @@ impl Edit {
                 | Edit::SetPadSoloed { .. }
                 | Edit::SetSynth { .. }
                 | Edit::SetSynthPreset { .. }
+                | Edit::SetEqualizer { .. }
+                | Edit::SetCompressor { .. }
+                | Edit::SetEffectsPreset { .. }
+                | Edit::SetSend { .. }
+                | Edit::SetMasterVolume { .. }
+                | Edit::SetEcho { .. }
+                | Edit::SetReverb { .. }
+                | Edit::SetSpace { .. }
         )
     }
 
@@ -370,6 +417,33 @@ impl Edit {
             Edit::SetSynthPreset { track, preset } => {
                 *patterns::synth(project, track)? = preset.synth();
             }
+
+            Edit::SetEqualizer { track, equalizer } => {
+                project.track_mut(track)?.effects.equalizer = equalizer.limited();
+            }
+            Edit::SetCompressor { track, compressor } => {
+                project.track_mut(track)?.effects.compressor = compressor.limited();
+            }
+            Edit::SetEffectsPreset { track, preset } => {
+                project.track_mut(track)?.effects.start_from(preset);
+            }
+            Edit::SetSend {
+                track,
+                send,
+                amount,
+            } => {
+                let effects = &mut project.track_mut(track)?.effects;
+                *match send {
+                    Send::Echo => &mut effects.echo,
+                    Send::Reverb => &mut effects.reverb,
+                } = amount.clamp(0.0, 1.0);
+            }
+            Edit::SetMasterVolume { db } => project.mixer.volume_db = volume(db),
+            Edit::SetEcho { echo } => project.mixer.echo = echo.limited(),
+            Edit::SetReverb { reverb } => project.mixer.reverb = reverb.limited(),
+            Edit::SetSpace { space } => {
+                project.mixer.reverb = space.reverb(project.mixer.reverb.volume_db);
+            }
         }
         Ok(())
     }
@@ -389,12 +463,18 @@ fn clean_name(name: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::mix::{Mix, Voices};
+    use crate::engine::mix::Mix;
+    use crate::engine::note_part::Voices;
     use crate::testing;
 
     fn render(project: &Project) -> Vec<f32> {
         let mut out = vec![0.0; 2 * 1200];
-        Mix::new(project, &testing::bank()).render(0, &mut Voices::default(), &mut out);
+        testing::render(
+            &Mix::new(project, &testing::bank()),
+            0,
+            &mut Voices::default(),
+            &mut out,
+        );
         out
     }
 
@@ -568,6 +648,30 @@ mod tests {
         assert_eq!(ids, [3, 1, 2]);
         assert_eq!(project.tracks[1].volume_db, MAX_VOLUME_DB);
         assert_eq!(project.tracks[1].pan, -1.0);
+    }
+
+    #[test]
+    fn the_mixer_is_edited_from_the_interface_and_stays_within_limits() {
+        let mut project = Project::new("x".into(), 48_000);
+        let mut edit = |json: &str| {
+            let edit: Edit = serde_json::from_str(json).unwrap();
+            edit.apply(&mut project, &Sources::default())
+        };
+        edit(r#"{"type":"addSynthTrack"}"#).unwrap();
+        edit(r#"{"type":"setSend","track":1,"send":"echo","amount":7}"#).unwrap();
+        edit(r#"{"type":"setEffectsPreset","track":1,"preset":"voice"}"#).unwrap();
+        edit(r#"{"type":"setMasterVolume","db":40}"#).unwrap();
+        edit(r#"{"type":"setEcho","echo":{"time":"half","feedback":3,"tone":2000,"volumeDb":0}}"#)
+            .unwrap();
+        edit(r#"{"type":"setSpace","space":"cathedral"}"#).unwrap();
+        assert!(edit(r#"{"type":"setSend","track":9,"send":"reverb","amount":0.5}"#).is_err());
+
+        let effects = project.tracks[0].effects;
+        assert_eq!(effects.echo, 1.0, "a starting point keeps the sends");
+        assert!(effects.equalizer.enabled && effects.compressor.enabled);
+        assert_eq!(project.mixer.volume_db, 6.0);
+        assert_eq!(project.mixer.echo.feedback, 0.85);
+        assert_eq!(project.mixer.reverb.seconds, 5.5);
     }
 
     #[test]

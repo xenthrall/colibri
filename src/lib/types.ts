@@ -120,6 +120,71 @@ export interface Synth {
 export type DrumKit = { type: "drums"; pads: Pad[] };
 export type Instrument = DrumKit | ({ type: "synth" } & Synth);
 
+/** What each value does is explained in `model/effects.rs`. */
+export interface TrackEffects {
+  equalizer: Equalizer;
+  compressor: Compressor;
+  /** How much goes to the shared effects, from 0 to 1. */
+  echo: number;
+  reverb: number;
+}
+
+/** In Hz and decibels. */
+export interface Band {
+  frequency: number;
+  gainDb: number;
+}
+
+export interface Equalizer {
+  enabled: boolean;
+  lowCut: number;
+  low: Band;
+  mid: Band;
+  high: Band;
+}
+
+/** Times in seconds. */
+export interface Compressor {
+  enabled: boolean;
+  amount: number;
+  ratio: number;
+  attack: number;
+  release: number;
+}
+
+export type EffectsPreset = "clean" | "voice" | "bass" | "drums" | "pad";
+
+export type EchoTime =
+  | "sixteenth"
+  | "eighthTriplet"
+  | "eighth"
+  | "dottedEighth"
+  | "quarterTriplet"
+  | "quarter"
+  | "half";
+
+export interface Echo {
+  time: EchoTime;
+  feedback: number;
+  tone: number;
+  volumeDb: number;
+}
+
+export type Space = "room" | "hall" | "cathedral";
+
+export interface Reverb {
+  space: Space;
+  seconds: number;
+  tone: number;
+  volumeDb: number;
+}
+
+export interface Mixer {
+  volumeDb: number;
+  echo: Echo;
+  reverb: Reverb;
+}
+
 export type TrackContent =
   | { type: "audio"; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
@@ -132,6 +197,7 @@ export interface Track {
   pan: number;
   muted: boolean;
   soloed: boolean;
+  effects: TrackEffects;
   content: TrackContent;
 }
 
@@ -158,6 +224,7 @@ export interface Project {
   loop: LoopRegion;
   patterns: Pattern[];
   tracks: Track[];
+  mixer: Mixer;
 }
 
 export type SnapStep = "bar" | "quarter" | "eighth" | "sixteenth";
@@ -231,7 +298,23 @@ export interface Status {
   level: number;
   clipped: boolean;
   take: LiveTake | null;
+  levels: Levels;
   revision: number;
+}
+
+/** The loudest sample of each side, where 1 is the maximum, and the decibels
+ *  removed by the compressor or the limiter. */
+export interface Level {
+  left: number;
+  right: number;
+  reduction: number;
+}
+
+export interface Levels {
+  tracks: Record<number, Level>;
+  echo: Level;
+  reverb: Level;
+  master: Level;
 }
 
 export interface InputDevice {
@@ -282,7 +365,15 @@ export type Edit =
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }
   | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean }
   | { type: "setSynth"; track: number; synth: Synth }
-  | { type: "setSynthPreset"; track: number; preset: SynthPreset };
+  | { type: "setSynthPreset"; track: number; preset: SynthPreset }
+  | { type: "setEqualizer"; track: number; equalizer: Equalizer }
+  | { type: "setCompressor"; track: number; compressor: Compressor }
+  | { type: "setEffectsPreset"; track: number; preset: EffectsPreset }
+  | { type: "setSend"; track: number; send: "echo" | "reverb"; amount: number }
+  | { type: "setMasterVolume"; db: number }
+  | { type: "setEcho"; echo: Echo }
+  | { type: "setReverb"; reverb: Reverb }
+  | { type: "setSpace"; space: Space };
 
 /** A cell of the drum machine. Velocity 0 turns it off. */
 export interface Step {

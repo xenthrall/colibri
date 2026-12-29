@@ -159,14 +159,7 @@ impl NotePart {
     }
 
     /// Adds the part to interleaved stereo.
-    pub fn render(
-        &self,
-        position: u64,
-        span: Span,
-        (left, right): (f32, f32),
-        voices: &mut Voices,
-        out: &mut [f32],
-    ) {
+    pub fn render(&self, position: u64, span: Span, voices: &mut Voices, out: &mut [f32]) {
         let end = position + (out.len() / 2) as u64;
         let entry = self.clock.sample_rate as f32 * ENTRY_SECONDS;
         let mut scratch = std::mem::take(&mut voices.scratch);
@@ -201,8 +194,8 @@ impl NotePart {
                     } else {
                         1.0
                     };
-                    frame[0] += sample * gain * left;
-                    frame[1] += sample * gain * right;
+                    frame[0] += sample * gain;
+                    frame[1] += sample * gain;
                 }
             }
         }
@@ -290,7 +283,7 @@ mod tests {
         let mut voices = Voices::default();
         let mut out = vec![0.0; FRAMES * 2];
         for (index, block) in out.chunks_mut(size * 2).enumerate() {
-            mix.render((index * size) as u64, &mut voices, block);
+            testing::render(&mix, (index * size) as u64, &mut voices, block);
         }
         out
     }
@@ -305,7 +298,7 @@ mod tests {
         // Without voices, as when the playhead jumps.
         for position in [0, 7_001, 127_900, 200_000, 300_000] {
             let mut out = vec![0.0; 2 * 300];
-            mix.render(position as u64, &mut Voices::default(), &mut out);
+            testing::render(&mix, position as u64, &mut Voices::default(), &mut out);
             assert!(out == whole[position * 2..][..600], "at {position}");
         }
     }
@@ -351,8 +344,8 @@ mod tests {
 
         for position in [0, 255_990, 256_000 * 30 + 77] {
             let (mut a, mut b) = (vec![0.0; 2_000], vec![0.0; 2_000]);
-            forever.render(position, &mut Voices::default(), &mut a);
-            long.render(position, &mut Voices::default(), &mut b);
+            testing::render(&forever, position, &mut Voices::default(), &mut a);
+            testing::render(&long, position, &mut Voices::default(), &mut b);
             assert!(a.iter().any(|sample| *sample != 0.0));
             assert!(a == b, "at {position}");
         }
@@ -364,9 +357,9 @@ mod tests {
         let mix = Mix::new(&project, &testing::bank());
         let mut voices = Voices::default();
         let mut out = vec![0.0; 512];
-        mix.render(200_000, &mut voices, &mut out);
+        testing::render(&mix, 200_000, &mut voices, &mut out);
         assert_eq!(voices.list.len(), 2);
-        mix.render(mix.length(), &mut voices, &mut out);
+        testing::render(&mix, mix.length(), &mut voices, &mut out);
         assert!(voices.list.is_empty());
         assert!(out.iter().all(|sample| *sample == 0.0));
     }

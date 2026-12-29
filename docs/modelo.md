@@ -1,7 +1,7 @@
 # Modelo y archivos
 
-El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs`, `synth.rs` y
-`tempo.rs`.
+El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs`, `synth.rs`,
+`effects.rs` y `tempo.rs`.
 Los tipos de `src/lib/types.ts` son su reflejo: se cambian juntos.
 
 ## Dos unidades de tiempo
@@ -38,6 +38,13 @@ eso para reconocerlas, porque no tienen número propio. Las que quedan fuera al
 acortar el patrón se conservan.
 
 `Project.key` es la tonalidad. Solo guía al editor: nunca cambia lo que suena.
+
+## Mezcla
+
+`Track.effects` tiene lo propio de una pista: ecualizador, compresor y cuánto manda
+al eco y a la reverb. `Project.mixer` tiene lo de toda la canción: el eco, la reverb
+y el volumen general. `limited()` encierra cada valor en su rango, al editar y al
+abrir un archivo.
 
 ## Ediciones
 

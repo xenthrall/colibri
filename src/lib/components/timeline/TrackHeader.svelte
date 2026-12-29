@@ -5,9 +5,10 @@
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import FileMusic from "@lucide/svelte/icons/file-music";
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
+  import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
-  import { formatDb, formatPan } from "$lib/time";
+  import { formatPan, formatVolume, MAX_VOLUME_DB, MIN_VOLUME_DB } from "$lib/units";
   import { TRACK_COLORS, type Track, type TrackColor, type TrackSize } from "$lib/types";
   import EditableName from "$lib/components/ui/EditableName.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
@@ -29,7 +30,7 @@
   const isSynth = $derived(
     track.content.type === "instrument" && track.content.instrument.type === "synth",
   );
-  const showingEditor = $derived(studio.editor?.track.id === track.id);
+  const showingEditor = $derived(!studio.mixerOpen && studio.editor?.track.id === track.id);
   const toggle =
     "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
 
@@ -116,6 +117,9 @@
           {/each}
         </div>
         <hr class="my-1.5 border-line" />
+        <MenuItem onclick={choose(close, () => studio.openMixer(track.id))}>
+          <SlidersVertical size={16} /> Efectos de la pista
+        </MenuItem>
         {#if track.content.type === "audio"}
           <MenuItem onclick={choose(close, () => studio.importAudio(null, track.id))}>
             <FileMusic size={16} /> Importar audio aquí…
@@ -150,11 +154,11 @@
       <Slider
         label="Volumen de {track.name}"
         quiet={size === "normal"}
-        min={-60}
-        max={6}
+        min={MIN_VOLUME_DB}
+        max={MAX_VOLUME_DB}
         step={0.5}
         value={track.volumeDb}
-        format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
+        format={formatVolume}
         onslide={(db) => studio.editContinuously({ type: "setVolume", track: track.id, db })}
       />
       <Slider

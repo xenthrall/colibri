@@ -9,7 +9,8 @@ Studio                     lo que la app puede hacer
    ├── files               disco: proyecto, audio, importar, exportar
    ├── model               qué es una canción y cómo se edita
    ├── engine              convierte el modelo en sonido y graba
-   └── instruments         cómo suena cada instrumento
+   ├── instruments         cómo suena cada instrumento
+   └── effects             qué le pasa a un sonido ya hecho
 ```
 
 Todo lo que está debajo de los comandos vive en
@@ -26,7 +27,8 @@ interfaz, y los comandos lo llaman para abrirlas.
 | --- | --- | --- |
 | `model/` | Proyecto, pistas, clips, patrones, tempo, ediciones, deshacer | Disco, tarjeta de sonido, reloj real |
 | `instruments/` | Síntesis de cada instrumento | Cuándo suena cada nota |
-| `engine/` | Mezcla, secuenciador, metrónomo, reproducción, micrófono | Reglas de edición |
+| `effects/` | Ecualizador, compresor, eco, reverb, limitador | En qué orden se aplican |
+| `engine/` | Mezcla, consola, secuenciador, metrónomo, reproducción, micrófono | Reglas de edición |
 | `files/` | Sesión, migraciones, WAV, decodificar, picos, exportar | Nada de tiempo real |
 | `studio/` | Une todo: transporte, grabación, estado para la interfaz | Cálculo de audio |
 

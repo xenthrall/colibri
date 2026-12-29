@@ -5,6 +5,7 @@
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import Rows3 from "@lucide/svelte/icons/rows-3";
+  import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import { NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
@@ -107,6 +108,20 @@
     <span class="digits px-2 text-faint max-[1240px]:hidden" title="Frecuencia de muestreo del proyecto">
       {studio.project.sampleRate.toLocaleString("es-CO")} Hz
     </span>
+  {/if}
+  {#if studio.project}
+    <button
+      type="button"
+      class={[
+        "mr-1 flex h-5.5 shrink-0 items-center gap-1.5 rounded-[5px] px-2 transition-colors duration-(--duration-quick) hover:bg-hover",
+        studio.mixerOpen ? "bg-raised text-violet-bright" : "text-muted",
+      ]}
+      title="Mostrar u ocultar el mezclador (X)"
+      aria-pressed={studio.mixerOpen}
+      onclick={studio.toggleMixer}
+    >
+      <SlidersVertical size={15} /> Mezclador
+    </button>
   {/if}
   <Popover label="Altura de las pistas">
     {#snippet trigger()}<Rows3 size={16} />{/snippet}

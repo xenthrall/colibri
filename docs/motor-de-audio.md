@@ -2,26 +2,36 @@
 
 ```text
 Project ──> Mix ──> Plan ──> Sequencer ──> Player ──> parlantes
-             └────> exportar
+                                 └───────> exportar
 ```
 
-- **`Mix`** (`engine/mix.rs`): copia congelada de lo que debe sonar. Volumen,
-  paneo, silencio y fundidos se aplican aquí y en ningún otro lado, por eso lo que
-  se exporta es lo que se oye.
+- **`Mix`** (`engine/mix.rs`): copia congelada de lo que debe sonar: qué toca cada
+  pista y sus ajustes de mezcla.
+- **`Desk`** (`engine/desk.rs`): la consola. Pasa cada pista por sus efectos, su
+  volumen y su paneo, y reparte al eco y a la reverb.
 - **`Plan`** (`engine/sequencer.rs`): la mezcla más lo que solo existe al
-  reproducir: metrónomo y bucle. El metrónomo no puede exportarse porque no está
-  en `Mix`.
-- **`Sequencer`**: decide qué parte de la canción va en cada bloque.
+  reproducir: metrónomo y bucle.
+- **`Sequencer`**: decide qué parte de la canción va en cada bloque y aplica el
+  limitador. Es el último paso, para escuchar y para exportar: el archivo es
+  idéntico a oír la canción desde el inicio.
 - **`Player`** (`engine/player.rs`): lleva los bloques a la tarjeta de sonido.
 
 Hasta `Sequencer` todo es cálculo puro y se prueba sin tarjeta de sonido.
 
-## La regla principal
+## Las dos mitades
 
-**El sonido depende solo de la posición, no del tamaño del bloque.** Cada parte
-recibe `(position, span, out)` y calcula esas muestras sin recordar nada del bloque
-anterior. De ahí salen gratis los golpes exactos a la muestra, empezar en
-cualquier lugar y el mismo resultado con bloques de 64 o de 1024.
+**El resultado nunca depende del tamaño del bloque.** Eso vale para todo. Pero hay
+dos clases de sonido:
+
+| | Fuentes | Consola |
+| --- | --- | --- |
+| Qué es | Clips, golpes, notas | Efectos, volumen, eco, reverb, limitador |
+| De qué depende | Solo de la posición en la canción | De lo que ya pasó por ella |
+| Al repetir el bucle | Saltan al inicio | Siguen, sin enterarse |
+| Al empezar en otro lugar | Se calculan ahí mismo | Empiezan limpias |
+
+Las fuentes reciben `(position, span, out)` y calculan esas muestras sin recordar
+nada. De ahí salen gratis los golpes exactos y empezar en cualquier lugar.
 
 Una nota del sintetizador sí tiene memoria: un filtro recuerda lo anterior. Su
 estado va aparte, en `Voices` (`engine/note_part.rs`), y es solo un atajo:
@@ -30,11 +40,34 @@ estado va aparte, en `Voices` (`engine/note_part.rs`), y es solo un atajo:
 - Si no (salto, bucle, cambio de sonido), la nota empieza de cero y se adelanta en
   silencio hasta su sitio. El resultado es idéntico, muestra a muestra.
 
-Quien pide bloques seguidos conserva sus `Voices`; el `Sequencer` copia las suyas a
-lo que está saliendo. Adelantar una nota de 10 s tarda menos de 30 ms.
+Adelantar una nota de 10 s tarda menos de 30 ms.
 
-Un efecto con memoria de toda la pista (una reverberación) no tiene un inicio
-desde donde adelantarse. Al llegar el primero hay que decidir qué pasa al saltar.
+Un `Head` es un punto de lectura de las fuentes. Normalmente hay uno; cuando el
+bucle vuelve, el que termina se apaga con el suyo mientras el nuevo ya suena. Los
+dos se suman **antes** de los efectos.
+
+## Efectos
+
+Cada uno, en `effects/`, tiene dos partes: lo que se calcula una vez desde los
+ajustes y su `Memory`, lo que recuerda. El orden es fijo: ecualizador, compresor,
+volumen y paneo, y de ahí a la mezcla, al eco y a la reverb.
+
+- **Ecualizador**: filtros de segundo orden. `curve` calcula el dibujo de la
+  interfaz con los mismos filtros que suenan.
+- **Compresor**: `amount` baja el umbral y devuelve parte del volumen perdido. Los
+  dos lados se mueven juntos.
+- **Eco**: el tiempo está en ticks y sigue al tempo.
+- **Reverb**: ocho retardos que se alimentan entre sí. El lugar decide su tamaño.
+- **Limitador**: oye 3 ms antes y baja el volumen con una rampa. Lo que no llega al
+  máximo sale intacto, bit a bit.
+
+El limitador atrasaría todo esos 3 ms. Por eso el `Sequencer` lee por adelantado al
+crearse, y la primera muestra que sale ya es la primera de la canción: grabar sigue
+alineado. Las posiciones de los saltos se cuentan al leer, no al salir. El
+metrónomo no pasa por el limitador, pero espera lo mismo.
+
+La canción termina cuando se apagan el eco y la reverb: `Desk::tail` calcula cuánto
+tardan y `Mix::length` lo incluye.
 
 ## Reglas del callback
 
@@ -49,13 +82,18 @@ Cada edición manda un `Plan` completo por una cola sin bloqueos. El hilo de mez
 usa el más reciente. Se oye en unos 0,12 s, que es lo que hay en la cola de
 audio. Si cambió el tempo, la posición se conserva en ticks.
 
+El `Sequencer` guarda cada plan con todo lo que recuerda (`Performance`). El nuevo
+empieza con una copia de la memoria del anterior, así el eco no se corta, y durante
+5 ms suenan los dos mientras uno da paso al otro. Vale para cualquier ajuste: un
+efecto nuevo no necesita suavizar sus controles.
+
 ## Sin chasquidos
 
 Todo corte lleva una rampa corta:
 
 | Momento | Dónde |
 | --- | --- |
-| Editar mientras suena: el plan viejo sale y el nuevo entra | `Sequencer::update` |
+| Editar mientras suena: el plan viejo da paso al nuevo | `Sequencer::update` |
 | El bucle vuelve al inicio: la cola sale, el golpe nuevo entra entero | `return_to_loop_start` |
 | Empezar en medio de una grabación o de una nota | `Span::since` en `mix.rs` y `note_part.rs` |
 | Un platillo corta a otro, o un golpe a sí mismo | `engine/drum_part.rs` |
@@ -65,11 +103,12 @@ Todo corte lleva una rampa corta:
 y `until` donde nada nuevo comienza. Es lo que evita perder o duplicar un golpe en
 el borde del bucle.
 
-## Posición del cursor
+## Cursor y medidores
 
 La tarjeta suena más tarde de lo que se calcula. `Player::position` cuenta lo que
 ya se oyó y usa la lista de saltos (`Jump`) para saber a qué punto de la canción
-corresponde. El mutex de esa lista está entre el hilo de mezcla y la interfaz; el
+corresponde. Los niveles de cada bloque esperan igual (`take_levels`), así los
+medidores muestran lo que se oye. El mutex de esas listas está entre el hilo de mezcla y la interfaz; el
 callback no lo toca.
 
 ## Grabar

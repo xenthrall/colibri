@@ -1,7 +1,7 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import type { Demo, Edit, InputDevice, Settings, Status, StudioState } from "./types";
+import type { Demo, Edit, Equalizer, InputDevice, Settings, Status, StudioState } from "./types";
 
 type Changed = Promise<StudioState>;
 /** `null` when the user closed the dialog without choosing. */
@@ -51,6 +51,11 @@ export async function sourcePeaks(source: string, samplesPerPeak: number): Promi
 export async function livePeaks(): Promise<Int16Array> {
   return new Int16Array(await invoke<ArrayBuffer>("live_peaks"));
 }
+
+/** Decibels at `points` frequencies, from 20 Hz to 20 kHz, equally spaced for
+ *  the ear. */
+export const equalizerCurve = (equalizer: Equalizer, points: number): Promise<number[]> =>
+  invoke("equalizer_curve", { equalizer, points });
 
 /** Calls `ondrop` when files are dropped on the window, in CSS pixels. */
 export function onFilesDropped(

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::engine::desk::Levels;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
 use crate::settings::Settings;
@@ -41,6 +42,8 @@ pub struct Status {
     pub level: f32,
     pub clipped: bool,
     pub take: Option<LiveTake>,
+    /// What is being heard, for the meters of the mixer.
+    pub levels: Levels,
     pub revision: u64,
 }
 

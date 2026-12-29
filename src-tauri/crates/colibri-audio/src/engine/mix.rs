@@ -1,11 +1,13 @@
-//! Adds every track into a stereo signal. This is the only place where volume,
-//! pan, mute, solo and fades become sound, both to listen and to export.
+//! What every track plays, on its exact sample, on its way to the desk. This is
+//! the only place where clips, fades, mute and solo become sound, both to
+//! listen and to export.
 
 use std::sync::Arc;
 
+use crate::engine::desk::{Channel, Desk, Memory};
 use crate::engine::drum_part::DrumPart;
+use crate::engine::head::Head;
 use crate::engine::note_part::NotePart;
-pub use crate::engine::note_part::Voices;
 use crate::engine::span::Span;
 use crate::files::source::{Source, Sources};
 use crate::instruments::drums::DrumSounds;
@@ -38,13 +40,13 @@ impl SoundBank {
 /// so editing never blocks the sound.
 pub struct Mix {
     tracks: Vec<MixTrack>,
+    desk: Desk,
     length: u64,
     entry_frames: f32,
 }
 
 struct MixTrack {
-    /// Volume of each side.
-    gains: (f32, f32),
+    channel: Channel,
     part: Part,
 }
 
@@ -62,12 +64,8 @@ impl Mix {
             .tracks
             .iter()
             .filter(|track| !track.muted && (track.soloed || !any_solo))
-            .map(|track| MixTrack {
-                gains: gains(track),
-                part: Part::new(project, track, bank),
-            })
-            .collect();
-        Self::with_tracks(project.sample_rate, project.length(), tracks)
+            .map(|track| (track, Part::new(project, track, bank)));
+        Self::with_tracks(project, project.length(), tracks)
     }
 
     /// Only one pattern, repeated forever with the sound of a track.
@@ -91,12 +89,10 @@ impl Mix {
             )),
             Instrument::Synth(synth) => Part::Notes(NotePart::repeating(project, pattern, *synth)),
         };
-        let gains = gains(track);
-        let tracks = vec![MixTrack { gains, part }];
         Ok(Self::with_tracks(
-            project.sample_rate,
+            project,
             project.length(),
-            tracks,
+            [(track, part)],
         ))
     }
 
@@ -111,23 +107,39 @@ impl Mix {
             return Err(Error::Invalid("Esa pista no es un sintetizador."));
         };
         let part = Part::Notes(NotePart::single(project, note, *synth));
-        let gains = gains(track);
-        let tracks = vec![MixTrack { gains, part }];
-        Ok(Self::with_tracks(project.sample_rate, 0, tracks))
+        Ok(Self::with_tracks(project, 0, [(track, part)]))
     }
 
     /// Lasts `length`, or more if something is still ringing.
-    fn with_tracks(sample_rate: u32, length: u64, tracks: Vec<MixTrack>) -> Self {
+    fn with_tracks<'a>(
+        project: &Project,
+        length: u64,
+        tracks: impl IntoIterator<Item = (&'a Track, Part)>,
+    ) -> Self {
+        let tracks: Vec<_> = tracks
+            .into_iter()
+            .map(|(track, part)| MixTrack {
+                channel: Channel::new(track, project.sample_rate),
+                part,
+            })
+            .collect();
+        let desk = Desk::new(project.mixer, project.clock());
         // The last note may ring after the end of its clip.
         let ringing = tracks.iter().map(|track| match &track.part {
             Part::Audio(_) => 0,
             Part::Drums(part) => part.end(),
             Part::Notes(part) => part.end(),
         });
+        let silent = ringing.max().unwrap_or(0).max(length);
+        let tail = match silent {
+            0 => 0,
+            _ => desk.tail(tracks.iter().map(|track| &track.channel)),
+        };
         Self {
-            length: ringing.max().unwrap_or(0).max(length),
+            length: silent + tail,
             tracks,
-            entry_frames: sample_rate as f32 * ENTRY_SECONDS,
+            desk,
+            entry_frames: project.sample_rate as f32 * ENTRY_SECONDS,
         }
     }
 
@@ -136,24 +148,34 @@ impl Mix {
         self.length
     }
 
-    /// Fills `out` with interleaved stereo starting at a timeline position.
-    /// To ask for consecutive blocks, keep the same `voices`: the sound does not
-    /// change, but the notes that continue do not have to start over.
-    pub fn render(&self, position: u64, voices: &mut Voices, out: &mut [f32]) {
-        self.render_span(position, Span::WHOLE, voices, out);
-    }
-
-    pub fn render_span(&self, position: u64, span: Span, voices: &mut Voices, out: &mut [f32]) {
-        out.fill(0.0);
-        voices.begin_block();
-        for track in &self.tracks {
-            match &track.part {
-                Part::Audio(clips) => self.render_audio(clips, position, span, track.gains, out),
-                Part::Drums(part) => part.render(position, span, track.gains, out),
-                Part::Notes(part) => part.render(position, span, track.gains, voices, out),
-            }
+    /// Fills `out` with interleaved stereo: what every head finds in its place.
+    /// The effects continue from what they remember.
+    pub fn render(&self, heads: &mut [Head], memory: &mut Memory, out: &mut [f32]) {
+        let mut block = vec![0.0; out.len()];
+        let mut scratch = Vec::new();
+        self.desk.begin(memory, out);
+        for head in &mut *heads {
+            head.voices.begin_block();
         }
-        voices.end_block();
+        for track in &self.tracks {
+            block.fill(0.0);
+            for head in &mut *heads {
+                head.add(
+                    &mut block,
+                    &mut scratch,
+                    |position, span, voices, out| match &track.part {
+                        Part::Audio(clips) => self.render_audio(clips, position, span, out),
+                        Part::Drums(part) => part.render(position, span, out),
+                        Part::Notes(part) => part.render(position, span, voices, out),
+                    },
+                );
+            }
+            self.desk.add(&track.channel, memory, &mut block, out);
+        }
+        for head in heads {
+            head.voices.end_block();
+        }
+        self.desk.finish(memory, out);
     }
 
     fn render_audio(
@@ -161,7 +183,6 @@ impl Mix {
         clips: &[(Clip, Arc<Source>)],
         position: u64,
         span: Span,
-        (left_gain, right_gain): (f32, f32),
         out: &mut [f32],
     ) {
         let end = position + (out.len() / 2) as u64;
@@ -181,8 +202,8 @@ impl Mix {
                     fade *= (entered / self.entry_frames).min(1.0);
                 }
                 let index = (at - position) as usize * 2;
-                out[index] += left * fade * left_gain;
-                out[index + 1] += right * fade * right_gain;
+                out[index] += left * fade;
+                out[index + 1] += right * fade;
             }
         }
     }
@@ -214,15 +235,6 @@ impl Part {
     }
 }
 
-/// Pan lowers the opposite side; in the center nothing changes.
-fn gains(track: &Track) -> (f32, f32) {
-    let volume = db_to_gain(track.volume_db);
-    (
-        volume * (1.0 - track.pan.max(0.0)),
-        volume * (1.0 + track.pan.min(0.0)),
-    )
-}
-
 /// The lowest volume of the fader is complete silence.
 pub fn db_to_gain(db: f32) -> f32 {
     if db <= crate::model::edit::MIN_VOLUME_DB {
@@ -235,13 +247,19 @@ pub fn db_to_gain(db: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::note_part::Voices;
     use crate::model::project::Fade;
     use crate::model::synth::SynthPreset;
     use crate::testing;
 
     fn at(project: &Project, position: u64) -> (f32, f32) {
         let mut out = [0.0; 2];
-        Mix::new(project, &testing::bank()).render(position, &mut Voices::default(), &mut out);
+        testing::render(
+            &Mix::new(project, &testing::bank()),
+            position,
+            &mut Voices::default(),
+            &mut out,
+        );
         (out[0], out[1])
     }
 
@@ -309,11 +327,11 @@ mod tests {
     fn rendering_in_blocks_gives_the_same_result() {
         let mix = Mix::new(&testing::project(), &testing::bank());
         let mut whole = vec![0.0; 2 * 400];
-        mix.render(0, &mut Voices::default(), &mut whole);
+        testing::render(&mix, 0, &mut Voices::default(), &mut whole);
 
         let mut blocks = vec![0.0; 2 * 400];
         for (index, block) in blocks.chunks_mut(2 * 37).enumerate() {
-            mix.render(index as u64 * 37, &mut Voices::default(), block);
+            testing::render(&mix, index as u64 * 37, &mut Voices::default(), block);
         }
         assert_eq!(blocks, whole);
     }
@@ -333,7 +351,7 @@ mod tests {
         assert!(mix.length() > project.clock().samples(480));
 
         let mut out = vec![0.0; mix.length() as usize * 2];
-        mix.render(0, &mut Voices::default(), &mut out);
+        testing::render(&mix, 0, &mut Voices::default(), &mut out);
         assert!(out.iter().any(|sample| sample.abs() > 0.01));
         assert!(out[out.len() - 64..].iter().all(|s| s.abs() < 1e-3));
 

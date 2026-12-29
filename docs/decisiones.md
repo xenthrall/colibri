@@ -57,7 +57,30 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Los sonidos se generan con código.** No hay muestras que descargar ni
   licencias que cuidar.
 
+## Mezcla
+
+- **El orden de los efectos es fijo**: ecualizador, compresor, volumen, eco y
+  reverb. Es más fácil de aprender; armar cadenas llegará con los plugins.
+- **Un eco y una reverb para toda la canción.** Las pistas parecen estar en el mismo
+  lugar y el equipo trabaja menos.
+- **Empezar en otro punto comienza sin eco ni reverb**; repetir el bucle conserva los
+  de la vuelta anterior.
+- **El limitador no se puede apagar.** Sin él, lo que pasa del máximo se corta; y si
+  nada llega ahí, no cambia ni una muestra. Avisar de la saturación al exportar ya
+  no hizo falta: se avisa si el limitador trabaja demasiado.
+- **El compresor tiene un solo control a la vista**, la cantidad. Lo demás está en
+  «Ajustes finos».
+- **Los puntos de partida no tocan el eco ni la reverb**: eso depende de la canción,
+  no del instrumento.
+- **La cantidad que se envía va al cuadrado**, porque el oído casi no nota
+  diferencias cerca del máximo.
+
 ## Aspecto
+
+- **Los controles ocupan lo mínimo**: una barra superior de una fila, un solo panel
+  inferior y las acciones del clip en su menú.
+- **La altura del panel y de las pistas es una preferencia de la app**, no del
+  proyecto.
 
 - **El tema es una preferencia de la app**, y empieza en oscuro. También puede
   seguir al sistema.

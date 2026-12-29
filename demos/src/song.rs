@@ -5,6 +5,7 @@ use std::path::Path;
 use colibri_audio::files::session::{Session, import_file};
 use colibri_audio::files::wav;
 use colibri_audio::model::edit::{Edit, Step};
+use colibri_audio::model::effects::{EffectsPreset, Send};
 use colibri_audio::model::instrument::DrumSound;
 use colibri_audio::model::pattern::{self, PatternId, PatternKind};
 use colibri_audio::model::project::TrackId;
@@ -73,6 +74,26 @@ impl Song {
         self.edit(Edit::SetVolume { track, db })?;
         self.edit(Edit::SetPan { track, pan })?;
         Ok(track)
+    }
+
+    /// Where the equalizer and the compressor start from, and how much goes to
+    /// the shared echo and reverb, from 0 to 1.
+    pub fn effects(
+        &mut self,
+        track: TrackId,
+        preset: EffectsPreset,
+        echo: f32,
+        reverb: f32,
+    ) -> Result<()> {
+        self.edit(Edit::SetEffectsPreset { track, preset })?;
+        for (send, amount) in [(Send::Echo, echo), (Send::Reverb, reverb)] {
+            self.edit(Edit::SetSend {
+                track,
+                send,
+                amount,
+            })?;
+        }
+        Ok(())
     }
 
     /// Plays a melody and places it at the start of each bar, counted from 1.

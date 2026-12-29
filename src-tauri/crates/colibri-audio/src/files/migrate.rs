@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 3;
+pub const FORMAT_VERSION: u64 = 4;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -28,6 +28,9 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     }
     if version < 3 {
         add_pattern_kinds(&mut file);
+    }
+    if version < 4 {
+        add_effects(&mut file);
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)
@@ -52,5 +55,36 @@ fn add_pattern_kinds(file: &mut Value) {
     let patterns = file.get_mut("patterns").and_then(Value::as_array_mut);
     for pattern in patterns.into_iter().flatten() {
         pattern["kind"] = json!("drums");
+    }
+}
+
+/// Version 4: the mixing desk. Everything begins turned off, so the song
+/// sounds as it did.
+fn add_effects(file: &mut Value) {
+    file["mixer"] = json!({
+        "volumeDb": 0.0,
+        "echo": { "time": "dottedEighth", "feedback": 0.35, "tone": 4000.0, "volumeDb": 0.0 },
+        "reverb": { "space": "hall", "seconds": 2.0, "tone": 6000.0, "volumeDb": 0.0 },
+    });
+    let tracks = file.get_mut("tracks").and_then(Value::as_array_mut);
+    for track in tracks.into_iter().flatten() {
+        track["effects"] = json!({
+            "equalizer": {
+                "enabled": false,
+                "lowCut": 20.0,
+                "low": { "frequency": 120.0, "gainDb": 0.0 },
+                "mid": { "frequency": 1000.0, "gainDb": 0.0 },
+                "high": { "frequency": 8000.0, "gainDb": 0.0 },
+            },
+            "compressor": {
+                "enabled": false,
+                "amount": 0.4,
+                "ratio": 3.0,
+                "attack": 0.01,
+                "release": 0.15,
+            },
+            "echo": 0.0,
+            "reverb": 0.0,
+        });
     }
 }

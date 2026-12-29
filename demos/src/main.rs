@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use colibri_audio::Result;
-use colibri_audio::engine::mix::Mix;
+use colibri_audio::engine::sequencer::Plan;
 use colibri_audio::files::export::export_wav;
 use colibri_audio::files::session::Session;
 use colibri_demos::DEMOS;
@@ -19,11 +19,13 @@ fn main() -> Result<()> {
         }
         let folder = colibri_demos::prepare(demo.name, &output)?;
         let session = Session::open(&folder)?;
-        let mix = Mix::new(session.project(), session.bank());
-        let sample_rate = session.project().sample_rate;
-        let peak = export_wav(&mix, sample_rate, &folder.with_extension("wav"))?;
-        let seconds = mix.length() / u64::from(sample_rate);
-        println!("{}: {seconds} s, pico {peak:.2}", demo.name);
+        let song = Plan::song(session.project(), session.bank());
+        let seconds = song.mix.length() / u64::from(song.clock.sample_rate);
+        let reduction = export_wav(song, &folder.with_extension("wav"))?;
+        println!(
+            "{}: {seconds} s, el limitador bajó {reduction:.1} dB",
+            demo.name
+        );
     }
     Ok(())
 }

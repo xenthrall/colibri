@@ -8,6 +8,7 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ["M", "Metrónomo"],
   ["T", "Marcar el tempo (varias veces)"],
   ["E", "Mostrar u ocultar el editor"],
+  ["X", "Mostrar u ocultar el mezclador"],
   ["Inicio", "Ir al inicio"],
   ["S", "Dividir en el cursor"],
   ["Clic derecho", "Opciones del clip"],
@@ -73,6 +74,8 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
       return () => studio.tapTempo(event.timeStamp);
     case "e":
       return studio.toggleEditor;
+    case "x":
+      return studio.toggleMixer;
     case "r":
       return studio.record;
     case "s":

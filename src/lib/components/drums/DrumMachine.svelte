@@ -6,7 +6,7 @@
   import { DRUM_SOUNDS, RHYTHMS } from "$lib/drums";
   import { TICKS_PER_STEP, ticksPerBar } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
-  import { formatDb } from "$lib/time";
+  import { formatDb } from "$lib/units";
   import type { DrumKit, DrumSound, Pad, Pattern, Project, Track } from "$lib/types";
 
   interface Props {

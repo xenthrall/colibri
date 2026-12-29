@@ -16,6 +16,7 @@ use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{Device, FromSample, OutputCallbackInfo, SizedSample, Stream, StreamConfig};
 use rtrb::{Consumer, Producer, PushError, RingBuffer};
 
+use crate::engine::desk::Levels;
 use crate::engine::devices::{self, device_error, now_ns, with_sample_type};
 use crate::engine::metronome::Metronome;
 use crate::engine::resample::StreamResampler;
@@ -68,9 +69,18 @@ struct Shared {
     first_heard_ns: AtomicU64,
     /// The callback finished the ramp to silence.
     silent: AtomicBool,
-    /// Recent jumps of the playhead. The callback never touches this lock: it
-    /// is between the render thread and the interface.
-    jumps: Mutex<VecDeque<Jump>>,
+    /// The callback never touches this lock: it is between the render thread and
+    /// the interface.
+    coming: Mutex<Coming>,
+}
+
+/// What the render thread already knows about frames that will be heard later.
+#[derive(Default)]
+struct Coming {
+    /// Jumps of the playhead.
+    jumps: VecDeque<Jump>,
+    /// How loud each block is, with the frame where it begins.
+    levels: VecDeque<(u64, Levels)>,
 }
 
 impl Player {
@@ -123,7 +133,7 @@ impl Player {
     /// What is being heard, in timeline samples.
     pub fn position(&self) -> u64 {
         let heard = self.heard_frames();
-        let mut jumps = lock(&self.shared.jumps);
+        let jumps = &mut lock(&self.shared.coming).jumps;
         while jumps.get(1).is_some_and(|next| next.frame <= heard) {
             jumps.pop_front();
         }
@@ -131,6 +141,19 @@ impl Player {
             Some(jump) => jump.position + heard.saturating_sub(jump.frame),
             None => self.start.position,
         }
+    }
+
+    /// The loudest of what was heard since the last call.
+    pub fn take_levels(&self) -> Levels {
+        let heard = self.heard_frames();
+        let levels = &mut lock(&self.shared.coming).levels;
+        let mut loudest = Levels::default();
+        while levels.front().is_some_and(|(frame, _)| *frame <= heard) {
+            if let Some((_, block)) = levels.pop_front() {
+                loudest.join(&block);
+            }
+        }
+        loudest
     }
 
     /// Frames already heard, count-in included, at the project's rate.
@@ -168,8 +191,8 @@ impl Drop for Player {
     }
 }
 
-fn lock(jumps: &Mutex<VecDeque<Jump>>) -> std::sync::MutexGuard<'_, VecDeque<Jump>> {
-    jumps
+fn lock(coming: &Mutex<Coming>) -> std::sync::MutexGuard<'_, Coming> {
+    coming
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -328,6 +351,13 @@ pub(crate) fn write_frame<T: SizedSample + FromSample<f32>>(
     }
 }
 
+/// When nobody asks for a while, only the most recent things matter.
+fn forget_oldest<T>(queue: &mut VecDeque<T>) {
+    const MAX: usize = 256;
+    let excess = queue.len().saturating_sub(MAX);
+    queue.drain(..excess);
+}
+
 /// Takes the song to the ring buffer at the rate of the device.
 struct Renderer {
     producer: Producer<f32>,
@@ -336,6 +366,8 @@ struct Renderer {
     sample_rate: u32,
     device_rate: u32,
     block: Vec<f32>,
+    /// Frames asked to the sequencer.
+    rendered: u64,
 }
 
 impl Renderer {
@@ -357,6 +389,7 @@ impl Renderer {
             sample_rate,
             device_rate,
             block: Vec::new(),
+            rendered: 0,
         })
     }
 
@@ -373,7 +406,8 @@ impl Renderer {
 
             self.block.resize(frames * 2, 0.0);
             self.sequencer.render(&mut self.block);
-            self.publish_jumps(shared);
+            self.publish(shared);
+            self.rendered += frames as u64;
 
             let ready = match &mut self.resampler {
                 Some(resampler) => resampler.process(&self.block)?,
@@ -383,16 +417,14 @@ impl Renderer {
         }
     }
 
-    fn publish_jumps(&mut self, shared: &Shared) {
-        const MAX_JUMPS: usize = 256;
-        let new = self.sequencer.take_jumps();
-        if !new.is_empty() {
-            let mut jumps = lock(&shared.jumps);
-            jumps.extend(new);
-            // Nobody asked for the position in a while.
-            let excess = jumps.len().saturating_sub(MAX_JUMPS);
-            jumps.drain(..excess);
-        }
+    fn publish(&mut self, shared: &Shared) {
+        let jumps = self.sequencer.take_jumps();
+        let levels = self.sequencer.take_levels();
+        let mut coming = lock(&shared.coming);
+        coming.jumps.extend(jumps);
+        coming.levels.push_back((self.rendered, levels));
+        forget_oldest(&mut coming.jumps);
+        forget_oldest(&mut coming.levels);
     }
 
     /// True once everything, including what waits in the buffer, was heard.

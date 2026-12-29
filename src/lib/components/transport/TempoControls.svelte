@@ -7,7 +7,7 @@
   import Slider from "$lib/components/ui/Slider.svelte";
   import { formatBpm } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
-  import { formatDb } from "$lib/time";
+  import { formatDb } from "$lib/units";
   import type { Project, Settings } from "$lib/types";
 
   let { project, settings }: { project: Project; settings: Settings } = $props();

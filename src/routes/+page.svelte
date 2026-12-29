@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { onFilesDropped } from "$lib/api";
   import BottomPanel from "$lib/components/shell/BottomPanel.svelte";
+  import Mixer from "$lib/components/mixer/Mixer.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
   import SynthPanel from "$lib/components/synth/SynthPanel.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
@@ -55,7 +56,11 @@
       {#if studio.settings}
         <Timeline project={studio.project} settings={studio.settings} />
       {/if}
-      {#if studio.editor && studio.settings}
+      {#if studio.mixerOpen && studio.settings}
+        <BottomPanel label="Mezclador" height={studio.settings.panelHeight}>
+          <Mixer project={studio.project} />
+        </BottomPanel>
+      {:else if studio.editor && studio.settings}
         {const { track, pattern, instrument } = $derived(studio.editor)}
         <BottomPanel label="Instrumento de {track.name}" height={studio.settings.panelHeight}>
           <div class="contents" style:--track={`var(--color-track-${track.color})`}>

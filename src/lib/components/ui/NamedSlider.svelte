@@ -2,7 +2,7 @@
      equal proportions, as the ear hears times and frequencies. -->
 <script lang="ts">
   import Slider from "$lib/components/ui/Slider.svelte";
-  import { proportional } from "$lib/synth";
+  import { proportional } from "$lib/units";
 
   interface Props {
     name: string;

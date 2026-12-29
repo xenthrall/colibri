@@ -5,7 +5,7 @@ normal: se abre, se escucha, se edita y se exporta desde la app.
 
 | Canción | Qué muestra |
 | --- | --- |
-| Luciérnagas | Electrónica tranquila, 100 BPM. Toda con el sintetizador: sus notas se editan en el piano roll |
+| Luciérnagas | Electrónica tranquila, 100 BPM. Toda con el sintetizador: sus notas se editan en el piano roll. Mezclada con ecualizador, compresor, eco y reverb |
 | Noche violeta | Hip hop lento, 82 BPM. Swing, patrones de dos compases y remates |
 | Vuelo | Pop, 118 BPM. Capas que entran una por una |
 | Vals de la pluma | 3/4, 132 BPM. Patrones de 12 pasos por compás |

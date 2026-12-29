@@ -11,6 +11,7 @@ use crate::window;
 use colibri_audio::engine::devices::{self, InputDevice};
 use colibri_audio::files::session::{self, Session};
 use colibri_audio::model::edit::Edit;
+use colibri_audio::model::effects::Equalizer;
 use colibri_audio::model::pattern::PatternId;
 use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Settings;
@@ -90,6 +91,17 @@ pub fn source_peaks(
 #[tauri::command(async)]
 pub fn live_peaks(app: State<'_, App>) -> Response {
     Response::new(app.studio().take_live_peaks())
+}
+
+#[tauri::command(async)]
+pub fn equalizer_curve(
+    app: State<'_, App>,
+    equalizer: Equalizer,
+    points: usize,
+) -> Result<Vec<f32>> {
+    app.studio()
+        .equalizer_curve(equalizer, points)
+        .map_err(text)
 }
 
 // ----- Projects. They return `None` when the user closes the dialog.
@@ -206,16 +218,16 @@ pub fn import_audio(
 /// Returns a message about the exported file.
 #[tauri::command(async)]
 pub fn export_mix(handle: AppHandle, app: State<'_, App>) -> Result<Option<String>> {
-    let (mix, sample_rate, name) = {
+    let (song, name) = {
         let mut studio = app.studio();
-        let mix = studio.mix().map_err(text)?;
+        let song = studio.song().map_err(text)?;
         let name = studio.state().project.map_or_else(
             || "mezcla".into(),
             |project| project.name.replace(['/', '\\'], "-"),
         );
-        (mix, studio.sample_rate(), name)
+        (song, name)
     };
-    if mix.length() == 0 {
+    if song.mix.length() == 0 {
         return Err(
             "Todavía no hay nada que exportar. Graba, importa un audio o crea un ritmo.".into(),
         );
@@ -236,13 +248,13 @@ pub fn export_mix(handle: AppHandle, app: State<'_, App>) -> Result<Option<Strin
         path.set_extension("wav");
     }
 
-    let loudest = export::export_wav(&mix, sample_rate, &path).map_err(text)?;
+    /// Beyond this, the limiter can be noticed.
+    const TOO_MUCH_DB: f32 = 4.0;
+    let reduction = export::export_wav(song, &path).map_err(text)?;
     let name = file_name(&path);
-    Ok(Some(if loudest > 1.0 {
-        let excess = 20.0 * loudest.log10();
+    Ok(Some(if reduction > TOO_MUCH_DB {
         format!(
-            "Se exportó «{name}», pero la mezcla satura. Baja el volumen de las pistas unos {excess:.0} dB y exporta otra vez.",
-            excess = excess.ceil()
+            "Se exportó «{name}». Estaba tan fuerte que el limitador bajó hasta {reduction:.0} dB. Si suena aplastada, baja el volumen general y exporta otra vez."
         )
     } else {
         format!("Se exportó «{name}».")

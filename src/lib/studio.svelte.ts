@@ -6,6 +6,8 @@ import type {
   Demo,
   Edit,
   Instrument,
+  Level,
+  Levels,
   LiveTake,
   Pattern,
   PatternClip,
@@ -34,11 +36,37 @@ type Selection =
   | { type: "audio"; track: Track; clip: Clip }
   | { type: "pattern"; track: Track; clip: PatternClip; pattern: Pattern };
 
+/** What the mixer shows in detail: a track, by its number, or a shared part. */
+export type Channel = number | "echo" | "reverb" | "master";
+
 interface Editor {
   track: Track;
   pattern: Pattern;
   instrument: Instrument;
   clips: PatternClip[];
+}
+
+const SILENCE: Level = { left: 0, right: 0, reduction: 0 };
+const NO_LEVELS: Levels = { tracks: {}, echo: SILENCE, reverb: SILENCE, master: SILENCE };
+
+/** Meters rise at once and fall smoothly, so short sounds can be seen. */
+function fall(before: Level = SILENCE, now: Level = SILENCE): Level {
+  const next = (old: number, value: number) => (value > old * 0.9 ? value : old * 0.9);
+  return {
+    left: next(before.left, now.left),
+    right: next(before.right, now.right),
+    reduction: next(before.reduction, now.reduction),
+  };
+}
+
+function fallAll(before: Levels, now: Levels): Levels {
+  const tracks = Object.keys({ ...before.tracks, ...now.tracks }).map(Number);
+  return {
+    tracks: Object.fromEntries(tracks.map((id) => [id, fall(before.tracks[id], now.tracks[id])])),
+    echo: fall(before.echo, now.echo),
+    reverb: fall(before.reverb, now.reverb),
+    master: fall(before.master, now.master),
+  };
 }
 
 /**
@@ -63,6 +91,7 @@ class Studio {
   countdown = $state<number | null>(null);
   level = $state(0);
   clipped = $state(false);
+  levels = $state.raw<Levels>(NO_LEVELS);
   take = $state.raw<LiveTake | null>(null);
   livePeaks = $state.raw<Int16Array>(new Int16Array());
 
@@ -75,6 +104,18 @@ class Studio {
   patternStatus = $state.raw<PatternStatus | null>(null);
   /** What the pattern editor shows, or `null` if it is closed. */
   private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
+
+  /** The mixer takes the place of the editor, which waits behind it. */
+  mixerOpen = $state(false);
+  private wantedChannel = $state.raw<Channel | null>(null);
+
+  /** The first track, until another one is chosen or if that one is gone. */
+  channel = $derived.by((): Channel => {
+    const wanted = this.wantedChannel;
+    if (typeof wanted === "string") return wanted;
+    const tracks = this.project?.tracks ?? [];
+    return (tracks.find((track) => track.id === wanted) ?? tracks[0])?.id ?? "master";
+  });
 
   toasts = $state<Toast[]>([]);
   /** Slow work in progress, such as importing. */
@@ -182,6 +223,7 @@ class Studio {
     if (this.level < 0.0005) this.level = 0;
     if (status.clipped) this.clippedAt = performance.now();
     this.clipped = performance.now() - this.clippedAt < CLIP_WARNING_MS;
+    this.levels = this.isSounding ? fallAll(this.levels, status.levels) : NO_LEVELS;
     if (seeking === 0 && this.seeking === 0) this.cursor = status.position;
 
     if (peaks) {
@@ -202,6 +244,7 @@ class Studio {
       this.selectedClipId = null;
       this.openIds = null;
       this.lastIds = null;
+      this.wantedChannel = null;
       this.cursor = 0;
     }
     this.state = state;
@@ -339,6 +382,7 @@ class Studio {
 
   /** Without a pattern, shows the one the track already uses. */
   openEditor(track: number, pattern?: number) {
+    this.mixerOpen = false;
     const content = this.project?.tracks.find(({ id }) => id === track)?.content;
     const used = content?.type === "instrument" ? content.clips[0]?.pattern : undefined;
     this.openIds = { track, pattern: pattern ?? used ?? this.openIds?.pattern ?? 0 };
@@ -349,7 +393,9 @@ class Studio {
 
   /** Hides the lower panel, or shows the selected pattern or the last one. */
   toggleEditor = () => {
-    if (this.editor) return this.closeEditor();
+    const covered = this.mixerOpen;
+    this.mixerOpen = false;
+    if (this.editor) return covered ? undefined : this.closeEditor();
     if (this.selection?.type === "pattern") {
       const { track, pattern } = this.selection;
       return this.openEditor(track.id, pattern.id);
@@ -366,6 +412,14 @@ class Studio {
     this.openIds = null;
     if (this.patternStatus) return this.run(api.pause);
   };
+
+  toggleMixer = () => (this.mixerOpen = !this.mixerOpen);
+
+  /** Shows a channel of the mixer in detail. */
+  openMixer(channel: Channel) {
+    this.wantedChannel = channel;
+    this.mixerOpen = true;
+  }
 
   addInstrument = async (type: "addDrumTrack" | "addSynthTrack") => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));

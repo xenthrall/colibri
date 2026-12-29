@@ -2,10 +2,12 @@
 //!
 //! - [`model`]: what a song is and how it changes.
 //! - [`instruments`]: how each instrument sounds.
+//! - [`effects`]: what changes a sound that already exists.
 //! - [`engine`]: turns the model into sound and records the microphone.
 //! - [`files`]: everything on disk.
 //! - [`studio`]: joins all of the above for the application.
 
+pub mod effects;
 pub mod engine;
 pub mod error;
 pub mod files;

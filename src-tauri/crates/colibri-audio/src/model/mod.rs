@@ -2,6 +2,7 @@
 //! touches the disk, the sound card or the clock.
 
 pub mod edit;
+pub mod effects;
 pub mod history;
 pub mod instrument;
 pub mod key;

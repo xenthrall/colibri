@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use recording::ActiveTake;
 pub use state::{LiveTake, PatternStatus, State, Status, Transport};
 
+use crate::effects::equalizer;
+use crate::engine::desk::Levels;
 use crate::engine::input::Input;
 use crate::engine::metronome::Metronome;
 use crate::engine::mix::{Mix, db_to_gain};
@@ -18,6 +20,7 @@ use crate::engine::sequencer::Plan;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::model::edit::Edit;
+use crate::model::effects::Equalizer;
 use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY, Note, PatternId};
 use crate::model::project::TrackId;
 use crate::settings::Settings;
@@ -126,6 +129,10 @@ impl Studio {
             level,
             clipped,
             take,
+            levels: self
+                .player
+                .as_ref()
+                .map_or_else(Levels::default, Player::take_levels),
             revision: self.revision,
         }
     }
@@ -165,6 +172,13 @@ impl Studio {
             .get(source)
             .ok_or_else(|| Error::UnknownSource(source.into()))?;
         Ok(peaks::to_bytes(source.peaks().level(samples_per_peak)?))
+    }
+
+    /// The drawing of an equalizer: decibels at `points` frequencies.
+    pub fn equalizer_curve(&self, equalizer: Equalizer, points: usize) -> Result<Vec<f32>> {
+        const MAX_POINTS: usize = 1_000;
+        let rate = self.session()?.project().sample_rate;
+        Ok(equalizer::curve(equalizer, rate, points.min(MAX_POINTS)))
     }
 
     // ----- Projects
@@ -214,9 +228,9 @@ impl Studio {
     }
 
     /// Everything needed to export, so it can be done without blocking.
-    pub fn mix(&self) -> Result<Mix> {
+    pub fn song(&self) -> Result<Plan> {
         let session = self.session()?;
-        Ok(Mix::new(session.project(), session.bank()))
+        Ok(Plan::song(session.project(), session.bank()))
     }
 
     pub fn add_import(
@@ -307,20 +321,18 @@ impl Studio {
     }
 
     fn song_plan(&self, recording: bool) -> Result<Plan> {
-        let project = self.session()?.project();
-        let clock = project.clock();
-        let region = project.loop_region;
+        let region = self.session()?.project().loop_region;
         let metronome = self.settings.metronome.then(|| self.metronome());
-        let mix = self.mix()?;
+        let song = self.song()?;
+        let clock = song.clock;
         Ok(Plan {
             // With an empty song, the metronome can be used to practice.
-            endless: recording || mix.length() == 0,
-            mix,
-            clock,
+            endless: recording || song.mix.length() == 0,
             metronome: metronome.transpose()?,
             // A take is a single pass.
             loop_region: (region.enabled && !recording)
                 .then(|| clock.samples(region.start)..clock.samples(region.end)),
+            ..song
         })
     }
 
@@ -334,6 +346,12 @@ impl Studio {
             loop_region: None,
             endless: true,
         })
+    }
+
+    /// Without the echo and the reverb that remain at the end.
+    fn song_length(&self) -> u64 {
+        let session = self.session.as_ref();
+        session.map_or(0, |session| session.project().length())
     }
 
     fn metronome(&self) -> Result<Metronome> {
@@ -360,7 +378,7 @@ impl Studio {
         }
         match &plan.loop_region {
             Some(region) if self.position >= region.end => self.position = region.start,
-            None if !plan.endless && self.position >= plan.mix.length() => self.position = 0,
+            None if !plan.endless && self.position >= self.song_length() => self.position = 0,
             _ => {}
         }
         self.return_to = self.position;
@@ -460,7 +478,7 @@ impl Studio {
         self.return_to = position;
         if self.previewing.is_none() && self.player.take().is_some() {
             let plan = self.song_plan(false)?;
-            if plan.endless || position < plan.mix.length() {
+            if plan.endless || position < self.song_length() {
                 self.start_player(plan, position)?;
             }
         }

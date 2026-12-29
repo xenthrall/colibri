@@ -3,7 +3,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::engine::mix::SoundBank;
+use crate::engine::desk::Memory;
+use crate::engine::head::Head;
+use crate::engine::mix::{Mix, SoundBank};
+use crate::engine::note_part::Voices;
+use crate::engine::span::Span;
 use crate::files::source::{Source, Sources};
 use crate::model::instrument::{DrumKit, DrumSound, Instrument};
 use crate::model::pattern::{Note, Pattern, PatternKind};
@@ -103,4 +107,16 @@ pub fn bank() -> SoundBank {
         audio: sources(),
         ..SoundBank::new(RATE)
     }
+}
+
+/// Any place of a mix, with effects that remember nothing.
+pub fn render(mix: &Mix, position: u64, voices: &mut Voices, out: &mut [f32]) {
+    let mut heads = [Head {
+        span: Span::WHOLE,
+        voices: std::mem::take(voices),
+        ..Head::new(position)
+    }];
+    mix.render(&mut heads, &mut Memory::default(), out);
+    let [head] = heads;
+    *voices = head.voices;
 }

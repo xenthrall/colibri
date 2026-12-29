@@ -97,7 +97,7 @@ impl DrumPart {
     }
 
     /// Adds the part to interleaved stereo.
-    pub fn render(&self, position: u64, span: Span, (left, right): (f32, f32), out: &mut [f32]) {
+    pub fn render(&self, position: u64, span: Span, out: &mut [f32]) {
         let end = position + (out.len() / 2) as u64;
         for repeat in self.repeats(position, end) {
             let shift = repeat * self.cycle.unwrap_or(0);
@@ -129,8 +129,8 @@ impl DrumPart {
                     }
                     let sample = samples[(at - start) as usize] * hit.gain * fade;
                     let index = (at - position) as usize * 2;
-                    out[index] += sample * left;
-                    out[index + 1] += sample * right;
+                    out[index] += sample;
+                    out[index + 1] += sample;
                 }
             }
         }
@@ -206,14 +206,20 @@ fn find_cuts(hits: &mut [Hit], cycle: Option<u64>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::mix::{Mix, SoundBank, Voices};
+    use crate::engine::mix::{Mix, SoundBank};
+    use crate::engine::note_part::Voices;
     use crate::model::edit::Edit;
     use crate::model::instrument::{Instrument, Pad};
     use crate::testing;
 
     fn render(project: &Project, frames: usize) -> Vec<f32> {
         let mut out = vec![0.0; frames * 2];
-        Mix::new(project, &testing::bank()).render(0, &mut Voices::default(), &mut out);
+        testing::render(
+            &Mix::new(project, &testing::bank()),
+            0,
+            &mut Voices::default(),
+            &mut out,
+        );
         out
     }
 
@@ -311,8 +317,8 @@ mod tests {
 
         for position in [0, 127_900, 30 * 128_000 - 777] {
             let (mut a, mut b) = (vec![0.0; 9_000], vec![0.0; 9_000]);
-            forever.render(position, &mut Voices::default(), &mut a);
-            long.render(position, &mut Voices::default(), &mut b);
+            testing::render(&forever, position, &mut Voices::default(), &mut a);
+            testing::render(&long, position, &mut Voices::default(), &mut b);
             assert!(a == b, "at {position}");
         }
     }

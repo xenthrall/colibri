@@ -52,15 +52,16 @@ nombre en `src/lib/synth.ts`.
 
 Si toca melodías, el piano roll le sirve tal como está.
 
-## Efectos
+## Un efecto
 
-Todavía no hay. Cuando llegue el primero:
-
-- Sus ajustes van en `Track` como lista ordenada, y se cambian con ediciones.
-- Se aplican por pista en `Mix`, así se oyen y se exportan igual. Hoy cada pista
-  suma directo a la salida: hará falta un búfer por pista.
-- Los que tienen memoria rompen la regla principal del motor. Lee
-  [Motor de audio](motor-de-audio.md) antes de empezar.
+1. Ajustes en `model/effects.rs`, con valor por defecto que no cambie el sonido y
+   `limited()`. Cambia el formato: hace falta una migración.
+2. Sonido: archivo en `effects/`, con lo calculado por un lado y su `Memory` por
+   otro. `Memory` debe poder copiarse: así se cambia de ajustes sin chasquidos.
+3. Su lugar en `engine/desk.rs`. Si deja una cola, súmala en `Desk::tail`.
+4. Ediciones, y sus controles en `components/mixer/`.
+5. Pruebas: que hace lo que dice (`effects/mod.rs` tiene tonos, ruido y
+   `assert_any_block`) y que moverlo no produce chasquidos (`sequencer.rs`).
 
 ## Lista final
 

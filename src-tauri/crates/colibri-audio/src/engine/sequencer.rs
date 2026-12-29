@@ -1,15 +1,20 @@
 //! Decides which part of the song goes in each block: count-in, loop, and
-//! changes made while it sounds.
+//! changes made while it sounds. It is also the last step of the sound: what
+//! comes out of here is what is heard and what is exported.
 //!
 //! It is a pure calculation. The caller asks for blocks of any size and always
 //! gets the same samples.
 
 use std::ops::Range;
-use std::sync::Arc;
 
+use crate::effects::delay::Delay;
+use crate::effects::limiter::Limiter;
+use crate::engine::desk::{Level, Levels, Memory};
+use crate::engine::head::{Fade, Head};
 use crate::engine::metronome::Metronome;
-use crate::engine::mix::{Mix, Voices};
+use crate::engine::mix::{Mix, SoundBank};
 use crate::engine::span::Span;
+use crate::model::project::Project;
 use crate::model::tempo::Clock;
 
 /// How long the old sound takes to leave when something changes.
@@ -30,10 +35,14 @@ pub struct Plan {
 }
 
 impl Plan {
-    fn render(&self, position: u64, span: Span, voices: &mut Voices, out: &mut [f32]) {
-        self.mix.render_span(position, span, voices, out);
-        if let Some(metronome) = &self.metronome {
-            metronome.render(position, span, out);
+    /// The whole song, once, as it is exported.
+    pub fn song(project: &Project, bank: &SoundBank) -> Self {
+        Self {
+            mix: Mix::new(project, bank),
+            clock: project.clock(),
+            metronome: None,
+            loop_region: None,
+            endless: false,
         }
     }
 
@@ -51,34 +60,92 @@ pub struct Jump {
 }
 
 pub struct Sequencer {
-    plan: Arc<Plan>,
-    position: u64,
-    /// Where the current round began.
-    since: u64,
+    now: Performance,
+    /// What sounded before the last changes, the oldest first. Each one gives
+    /// way to the next.
+    before: Vec<Performance>,
+    limiter: Limiter,
+    /// The clicks do not go through the limiter, but wait as much as it does.
+    clicks: Delay<[f32; 2]>,
     count_in: Option<CountIn>,
-    /// Frames since the last change, while its ramp lasts.
-    entering: Option<u64>,
-    leaving: Vec<Leaving>,
-    voices: Voices,
-    produced: u64,
+    /// Where playback began.
+    start: u64,
+    /// Frames before the song.
+    counted: u64,
+    /// Frames of the song already read. They come out a little later, because
+    /// the limiter has to hear them first.
+    read: u64,
     jumps: Vec<Jump>,
-    scratch: Vec<f32>,
+    master: Level,
 }
 
 #[derive(Clone, Copy)]
 struct CountIn {
     metronome: Metronome,
     frames: u64,
+    elapsed: u64,
 }
 
-/// Sound that no longer belongs to the song and fades out.
-struct Leaving {
-    plan: Arc<Plan>,
-    position: u64,
-    span: Span,
-    voices: Voices,
-    elapsed: u64,
-    length: u64,
+/// A plan being played, with everything that it remembers.
+struct Performance {
+    plan: Plan,
+    head: Head,
+    /// What a loop left sounding when it returned to its start.
+    leaving: Vec<Head>,
+    memory: Memory,
+    /// Frames since it replaced the previous one.
+    entered: u64,
+}
+
+impl Performance {
+    fn render(&mut self, out: &mut [f32], clicks: &mut [f32]) {
+        let frames = (out.len() / 2) as u64;
+        let mut heads = vec![std::mem::replace(&mut self.head, Head::new(0))];
+        heads.append(&mut self.leaving);
+        self.plan.mix.render(&mut heads, &mut self.memory, out);
+
+        clicks.fill(0.0);
+        if let Some(metronome) = &self.plan.metronome {
+            let mut scratch = Vec::new();
+            for head in &mut heads {
+                head.add(clicks, &mut scratch, |position, span, _, out| {
+                    metronome.render(position, span, out);
+                });
+            }
+        }
+        for head in &mut heads {
+            head.advance(frames);
+        }
+        self.head = heads.remove(0);
+        heads.retain(|head| !head.has_finished());
+        self.leaving = heads;
+        self.entered += frames;
+    }
+
+    /// The loop, if the playhead has not gone past it.
+    fn loop_ahead(&self) -> Option<&Range<u64>> {
+        let region = self.plan.loop_region.as_ref();
+        region.filter(|region| self.head.position < region.end)
+    }
+
+    /// Whether it returned to the start of the loop. Only the sources jump:
+    /// for the effects, the sound is continuous.
+    fn return_to_loop_start(&mut self) -> bool {
+        let Some(region) = self.plan.loop_region.clone() else {
+            return false;
+        };
+        if self.head.position != region.end {
+            return false;
+        }
+        let mut old = std::mem::replace(&mut self.head, Head::new(region.start));
+        old.span.until = region.end;
+        old.fade = Some(Fade {
+            elapsed: 0,
+            length: self.plan.seconds(LOOP_TAIL_SECONDS),
+        });
+        self.leaving.push(old);
+        true
+    }
 }
 
 impl Sequencer {
@@ -87,166 +154,187 @@ impl Sequencer {
         let count_in = count_in.map(|metronome| CountIn {
             metronome,
             frames: count_in_frames(plan.clock),
+            elapsed: 0,
         });
-        Self {
-            plan: Arc::new(plan),
-            position,
-            since: position,
+        let counted = count_in.map_or(0, |count_in| count_in.frames);
+        let limiter = Limiter::new(plan.clock.sample_rate);
+        let ahead = limiter.ahead();
+        let mut clicks = Delay::default();
+        clicks.reserve(ahead);
+        let mut sequencer = Self {
+            now: Performance {
+                plan,
+                head: Head::new(position),
+                leaving: Vec::new(),
+                memory: Memory::default(),
+                entered: 0,
+            },
+            before: Vec::new(),
+            limiter,
+            clicks,
+            count_in,
+            start: position,
+            counted,
+            read: 0,
             jumps: vec![Jump {
-                frame: count_in.map_or(0, |count_in| count_in.frames),
+                frame: counted,
                 position,
             }],
-            count_in,
-            entering: None,
-            leaving: Vec::new(),
-            voices: Voices::default(),
-            produced: 0,
-            scratch: Vec::new(),
-        }
+            master: Level::default(),
+        };
+        // The limiter listens in advance now, so the first sample that comes
+        // out is already the first one of the song.
+        sequencer.render_song(&mut vec![0.0; ahead * 2]);
+        sequencer
     }
 
     /// Changes what is playing without stopping. The musical place is kept, so
     /// a new tempo continues from the same beat.
     pub fn update(&mut self, plan: Plan) {
-        let old = std::mem::replace(&mut self.plan, Arc::new(plan));
-        if self.count_in.is_some() {
+        if let Some(count_in) = self.count_in {
+            // Nothing of the song was heard yet.
+            *self = Self {
+                count_in: self.count_in,
+                ..Self::new(plan, self.start, Some(count_in.metronome))
+            };
             return;
         }
-        self.leaving.push(Leaving {
-            position: self.position,
-            span: Span::since(self.since),
-            voices: self.voices.clone(),
-            elapsed: 0,
-            length: old.seconds(CHANGE_SECONDS),
-            plan: Arc::clone(&old),
-        });
-        self.entering = Some(0);
-        if old.clock != self.plan.clock {
-            let convert = |at| self.plan.clock.samples(old.clock.ticks(at));
-            self.since = convert(self.since);
-            self.position = convert(self.position);
+        let (old_clock, new_clock) = (self.now.plan.clock, plan.clock);
+        let mut next = Performance {
+            plan,
+            head: self.now.head.clone(),
+            leaving: self.now.leaving.clone(),
+            memory: self.now.memory.clone(),
+            entered: 0,
+        };
+        if old_clock != new_clock {
+            let convert = |at| new_clock.samples(old_clock.ticks(at));
+            next.head.span.since = convert(next.head.span.since);
+            next.head.position = convert(next.head.position);
+            // They were places of the old tempo.
+            next.leaving.clear();
+        }
+        let old = std::mem::replace(&mut self.now, next);
+        if old_clock != new_clock {
             self.jump();
+        }
+        // Two edits in a row: the first one was never heard.
+        if old.entered > 0 {
+            self.before.push(old);
         }
     }
 
     /// Fills interleaved stereo with what follows.
-    pub fn render(&mut self, mut out: &mut [f32]) {
-        while !out.is_empty() {
-            let wanted = (out.len() / 2) as u64;
-            let frames = wanted.min(self.frames_until_edge());
-            let (block, rest) = out.split_at_mut(frames as usize * 2);
-            if self.count_in.is_some() {
-                self.render_count_in(block);
-            } else {
-                self.render_song(block);
-            }
-            self.produced += frames;
-            self.return_to_loop_start();
-            out = rest;
-        }
+    pub fn render(&mut self, out: &mut [f32]) {
+        let wanted = (out.len() / 2) as u64;
+        let counting = self.render_count_in(out).min(wanted);
+        self.render_song(&mut out[counting as usize * 2..]);
     }
 
-    /// Places where the position stopped being continuous, once each.
+    /// Places where the position stopped being continuous, once each. They may
+    /// belong to frames that have not come out yet.
     pub fn take_jumps(&mut self) -> Vec<Jump> {
         std::mem::take(&mut self.jumps)
     }
 
+    /// How loud everything was since the last time.
+    pub fn take_levels(&mut self) -> Levels {
+        Levels {
+            master: std::mem::take(&mut self.master),
+            ..self.now.memory.take_levels()
+        }
+    }
+
     /// Whether the last sound left `ago` frames ago or more.
     pub fn ended(&self, ago: u64) -> bool {
-        let margin = u64::from(self.plan.clock.sample_rate) / 8;
+        let margin = u64::from(self.now.plan.clock.sample_rate) / 8;
+        let last = self.now.plan.mix.length() + self.limiter.ahead() as u64;
         self.count_in.is_none()
-            && !self.plan.endless
-            && self.loop_ahead().is_none()
-            && self.position >= self.plan.mix.length() + margin + ago
+            && !self.now.plan.endless
+            && self.now.loop_ahead().is_none()
+            && self.now.head.position >= last + margin + ago
     }
 
-    /// The loop, if the playhead has not gone past it.
-    fn loop_ahead(&self) -> Option<&Range<u64>> {
-        let region = self.plan.loop_region.as_ref();
-        region.filter(|region| self.position < region.end)
-    }
-
-    fn frames_until_edge(&self) -> u64 {
-        match (self.count_in, self.loop_ahead()) {
-            (Some(count_in), _) => count_in.frames - self.produced,
-            (None, Some(region)) => region.end - self.position,
-            (None, None) => u64::MAX,
-        }
-    }
-
-    fn render_count_in(&mut self, block: &mut [f32]) {
-        block.fill(0.0);
-        if let Some(count_in) = self.count_in {
-            let span = Span {
-                since: 0,
-                until: count_in.frames,
-            };
-            count_in.metronome.render(self.produced, span, block);
-            if self.produced + (block.len() / 2) as u64 == count_in.frames {
-                self.count_in = None;
-            }
-        }
-    }
-
-    fn render_song(&mut self, block: &mut [f32]) {
-        let frames = (block.len() / 2) as u64;
-        let span = Span::since(self.since);
-        self.plan
-            .render(self.position, span, &mut self.voices, block);
-        self.position += frames;
-
-        if let Some(entered) = self.entering {
-            let length = self.plan.seconds(CHANGE_SECONDS);
-            ramp(block, entered, length, |progress| progress);
-            self.entering = Some(entered + frames).filter(|entered| *entered < length);
-        }
-
-        self.scratch.resize(block.len(), 0.0);
-        for leaving in &mut self.leaving {
-            let scratch = &mut self.scratch;
-            leaving
-                .plan
-                .render(leaving.position, leaving.span, &mut leaving.voices, scratch);
-            ramp(scratch, leaving.elapsed, leaving.length, |progress| {
-                1.0 - progress
-            });
-            for (out, sample) in block.iter_mut().zip(scratch) {
-                *out += *sample;
-            }
-            leaving.position += frames;
-            leaving.elapsed += frames;
-        }
-        self.leaving
-            .retain(|leaving| leaving.elapsed < leaving.length);
-    }
-
-    fn return_to_loop_start(&mut self) {
-        let Some(region) = self.plan.loop_region.clone() else {
-            return;
+    /// Returns how many frames it used.
+    fn render_count_in(&mut self, out: &mut [f32]) -> u64 {
+        let Some(count_in) = &mut self.count_in else {
+            return 0;
         };
-        if self.count_in.is_some() || self.position != region.end {
-            return;
+        let frames = ((out.len() / 2) as u64).min(count_in.frames - count_in.elapsed);
+        let block = &mut out[..frames as usize * 2];
+        block.fill(0.0);
+        let span = Span {
+            since: 0,
+            until: count_in.frames,
+        };
+        count_in.metronome.render(count_in.elapsed, span, block);
+        count_in.elapsed += frames;
+        if count_in.elapsed == count_in.frames {
+            self.count_in = None;
         }
-        self.leaving.push(Leaving {
-            plan: Arc::clone(&self.plan),
-            position: region.end,
-            span: Span {
-                since: self.since,
-                until: region.end,
-            },
-            voices: self.voices.clone(),
-            elapsed: 0,
-            length: self.plan.seconds(LOOP_TAIL_SECONDS),
-        });
-        self.position = region.start;
-        self.since = region.start;
-        self.jump();
+        frames
+    }
+
+    fn render_song(&mut self, mut out: &mut [f32]) {
+        while !out.is_empty() {
+            let wanted = (out.len() / 2) as u64;
+            let edge = self.now.loop_ahead();
+            let edge = edge.map_or(u64::MAX, |region| region.end - self.now.head.position);
+            let frames = wanted.min(edge);
+            let (block, rest) = out.split_at_mut(frames as usize * 2);
+            self.render_block(block);
+            self.read += frames;
+            if self.now.return_to_loop_start() {
+                self.jump();
+            }
+            out = rest;
+        }
+    }
+
+    fn render_block(&mut self, out: &mut [f32]) {
+        let mut clicks = vec![0.0; out.len()];
+        let length = self.now.plan.seconds(CHANGE_SECONDS);
+        let mut all = self.before.iter_mut().chain([&mut self.now]);
+        if let Some(oldest) = all.next() {
+            oldest.render(out, &mut clicks);
+        }
+        let (mut new_out, mut new_clicks) = (vec![0.0; out.len()], vec![0.0; out.len()]);
+        for newer in all {
+            let entered = newer.entered;
+            newer.render(&mut new_out, &mut new_clicks);
+            give_way(out, &new_out, entered, length);
+            give_way(&mut clicks, &new_clicks, entered, length);
+        }
+        // Whatever is behind one that entered completely is not heard anymore.
+        if self.now.entered >= length {
+            self.before.clear();
+        } else if let Some(last) = self.before.iter().rposition(|old| old.entered >= length) {
+            self.before.drain(..last);
+        }
+
+        let volume = self.limiter.process(out);
+        self.master.hear(out);
+        if volume < 1.0 {
+            self.master.reduction = self.master.reduction.max(-20.0 * volume.log10());
+        }
+        let ahead = self.limiter.ahead();
+        for (frame, click) in out
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(clicks.as_chunks::<2>().0)
+        {
+            let waited = self.clicks.read(ahead);
+            self.clicks.push(*click);
+            frame[0] += waited[0];
+            frame[1] += waited[1];
+        }
     }
 
     fn jump(&mut self) {
         self.jumps.push(Jump {
-            frame: self.produced,
-            position: self.position,
+            frame: self.counted + self.read,
+            position: self.now.head.position,
         });
     }
 }
@@ -256,12 +344,14 @@ pub fn count_in_frames(clock: Clock) -> u64 {
     clock.samples(clock.tempo.ticks_per_bar())
 }
 
-/// Multiplies each frame by a volume that depends on its progress, 0 to 1.
-fn ramp(block: &mut [f32], elapsed: u64, length: u64, volume: impl Fn(f32) -> f32) {
-    for (frame, at) in block.as_chunks_mut::<2>().0.iter_mut().zip(elapsed..) {
-        let gain = volume((at as f32 / length as f32).min(1.0));
-        frame[0] *= gain;
-        frame[1] *= gain;
+/// Goes from the old sound to the new one, `elapsed` frames after it began.
+fn give_way(old: &mut [f32], new: &[f32], elapsed: u64, length: u64) {
+    let frames = old.as_chunks_mut::<2>().0.iter_mut();
+    for ((old, new), at) in frames.zip(new.as_chunks::<2>().0).zip(elapsed..) {
+        let progress = (at as f32 / length as f32).min(1.0);
+        // Written like this, at the end it is exactly the new one.
+        old[0] = old[0] * (1.0 - progress) + new[0] * progress;
+        old[1] = old[1] * (1.0 - progress) + new[1] * progress;
     }
 }
 
@@ -269,6 +359,7 @@ fn ramp(block: &mut [f32], elapsed: u64, length: u64, volume: impl Fn(f32) -> f3
 mod tests {
     use super::*;
     use crate::model::edit::Edit;
+    use crate::model::effects::{EchoTime, EffectsPreset, Send, Space};
     use crate::model::instrument::DrumSound;
     use crate::model::project::Project;
     use crate::model::synth::SynthPreset;
@@ -515,7 +606,11 @@ mod tests {
         sequencer.update(plan(&fast, None));
 
         let jump = sequencer.take_jumps()[1];
-        assert_eq!((jump.frame, jump.position), (24_000, 12_000));
+        // It was read a moment before being heard.
+        let ahead = jump.frame - 24_000;
+        assert!(ahead < 200);
+        // A tick of the slow song lasts 50 samples.
+        assert!(jump.position.abs_diff(12_000 + ahead / 2) <= 25);
     }
 
     #[test]
@@ -573,5 +668,161 @@ mod tests {
         assert!(at_the_end(None).ended(0));
         assert!(!at_the_end(None).ended(1));
         assert!(!at_the_end(Some(0..3840 * 9)).ended(0));
+    }
+
+    /// Drums that go to every effect.
+    fn wet_project() -> Project {
+        let mut project = with_bpm(9_000, testing::RATE);
+        project.patterns[0].set_step(DrumSound::Snare, 6, 110);
+        let edits = [
+            Edit::SetEffectsPreset {
+                track: 1,
+                preset: EffectsPreset::Drums,
+            },
+            Edit::SetSend {
+                track: 1,
+                send: Send::Echo,
+                amount: 0.6,
+            },
+            Edit::SetSend {
+                track: 1,
+                send: Send::Reverb,
+                amount: 0.7,
+            },
+            Edit::SetVolume { track: 1, db: 6.0 },
+            Edit::SetMasterVolume { db: 6.0 },
+        ];
+        edited(project, &edits)
+    }
+
+    fn edited(mut project: Project, edits: &[Edit]) -> Project {
+        for edit in edits {
+            edit.apply(&mut project, &testing::sources()).unwrap();
+        }
+        project
+    }
+
+    #[test]
+    fn effects_do_not_depend_on_the_blocks_either() {
+        let project = wet_project();
+        let mut echo = project.mixer.echo;
+        echo.time = EchoTime::Half;
+        let space = Space::Cathedral;
+        let changed = edited(
+            project.clone(),
+            &[Edit::SetEcho { echo }, Edit::SetSpace { space }],
+        );
+        let play = |size: usize| {
+            let mut sequencer = Sequencer::new(plan(&project, Some(960..2400)), 10_000, None);
+            let mut out = play_more(&mut sequencer, 102_400, size);
+            sequencer.update(plan(&changed, Some(960..2400)));
+            out.extend(play_more(&mut sequencer, 102_400, size));
+            out
+        };
+        let whole = play(102_400);
+        for size in [64, 256, 1024] {
+            assert!(play(size) == whole, "blocks of {size}");
+        }
+    }
+
+    #[test]
+    fn the_echo_goes_on_over_edits_loops_and_muted_tracks() {
+        let level = |sound: &[f32]| sound.iter().fold(0.0_f32, |max, s| max.max(s.abs()));
+        // One hit and then silence, except for the reverb.
+        let mut project = wet_project();
+        project.patterns[0].notes.retain(|note| note.start == 0);
+        let mut muted = project.clone();
+        muted.tracks[0].muted = true;
+
+        let mut sequencer = Sequencer::new(plan(&project, None), 0, None);
+        play_more(&mut sequencer, 24_000, 512);
+        sequencer.update(plan(&muted, None));
+        let after = play_more(&mut sequencer, 24_000, 512);
+        assert!(level(&after[2_000..]) > 0.01);
+
+        // The first round leaves its tail in the second one.
+        let region = 0..TICKS_PER_QUARTER * 2;
+        let round = project.clock().samples(region.end) as usize;
+        let mut looped = Sequencer::new(plan(&project, Some(region)), 0, None);
+        let first = play_more(&mut looped, round, 512);
+        let second = play_more(&mut looped, round, 512);
+        assert!(level(&second[..40]) > level(&first[..40]) + 0.001);
+
+        // Jumping to another place starts clean.
+        let mut far = Sequencer::new(plan(&project, None), round as u64 * 2, None);
+        assert_eq!(level(&play_more(&mut far, 24_000, 512)), 0.0);
+    }
+
+    #[test]
+    fn moving_the_controls_of_the_desk_does_not_click() {
+        let steepest = |sound: &[f32]| {
+            let steps = sound.windows(2).map(|pair| (pair[1] - pair[0]).abs());
+            steps.fold(0.0_f32, f32::max)
+        };
+        let mut project = testing::synth_project(SynthPreset::Organ);
+        project.tracks[0].volume_db = -12.0;
+        project.tracks[0].effects.reverb = 0.7;
+        project.tracks[0].effects.echo = 0.5;
+        let mut sequencer = Sequencer::new(plan(&project, None), 0, None);
+        let usual = steepest(&play_more(&mut sequencer, 100_000, 512));
+
+        let mut sound = play_more(&mut sequencer, 512, 512);
+        for turn in 0..40 {
+            let up = turn % 2 == 0;
+            let effects = &mut project.tracks[0].effects;
+            effects.start_from(if up {
+                EffectsPreset::Voice
+            } else {
+                EffectsPreset::Clean
+            });
+            project.mixer.echo.time = if up {
+                EchoTime::Sixteenth
+            } else {
+                EchoTime::Quarter
+            };
+            let space = if up { Space::Room } else { Space::Hall };
+            project.mixer.reverb = space.reverb(0.0);
+            // Sometimes two edits arrive before anything is heard, and
+            // sometimes one arrives in the middle of the previous change.
+            sequencer.update(plan(&project, None));
+            sequencer.update(plan(&project, None));
+            let frames = if turn % 3 == 0 { 100 } else { 700 };
+            sound.extend(play_more(&mut sequencer, frames, 64));
+        }
+        // The equalizer of the voice makes the sound brighter by itself.
+        assert!(
+            steepest(&sound) < usual * 2.0,
+            "{} {usual}",
+            steepest(&sound)
+        );
+    }
+
+    #[test]
+    fn it_never_goes_over_the_maximum_and_says_how_loud_it_was() {
+        let mut sequencer = Sequencer::new(plan(&wet_project(), None), 0, None);
+        let mut out = vec![0.0; 2 * 130_000];
+        sequencer.render(&mut out);
+        let peak = out.iter().fold(0.0_f32, |max, s| max.max(s.abs()));
+        assert!(peak < 0.991 && peak > 0.9, "{peak}");
+
+        let levels = sequencer.take_levels();
+        assert_eq!(levels.master.left.max(levels.master.right), peak);
+        assert!(levels.master.reduction > 1.0 && levels.tracks[&1].left > 1.0);
+        assert!(levels.tracks[&1].reduction > 1.0);
+        assert!(levels.echo.left > 0.0 && levels.reverb.right > 0.0);
+        assert_eq!(sequencer.take_levels(), Levels::default());
+    }
+
+    #[test]
+    fn the_end_waits_for_the_echo_and_the_reverb() {
+        let dry = with_bpm(9_000, testing::RATE);
+        let length = |project: &Project| plan(project, None).mix.length();
+        let wet = wet_project();
+        assert!(length(&wet) > length(&dry) + 48_000);
+
+        let mut sequencer = Sequencer::new(plan(&wet, None), 0, None);
+        play_more(&mut sequencer, length(&wet) as usize, 1024);
+        let rest = play_more(&mut sequencer, 48_000, 1024);
+        assert!(rest.iter().all(|sample| sample.abs() < 0.001));
     }
 }

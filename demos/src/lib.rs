@@ -74,7 +74,7 @@ pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use colibri_audio::engine::mix::{Mix, Voices};
+    use colibri_audio::engine::sequencer::{Plan, Sequencer};
     use colibri_audio::files::session::Session;
 
     #[test]
@@ -86,9 +86,12 @@ mod tests {
             assert_eq!(session.project().name, demo.name);
             assert!(session.take_notices().is_empty());
 
-            let mix = Mix::new(session.project(), session.bank());
-            let mut out = vec![0.0; mix.length() as usize * 2];
-            mix.render(0, &mut Voices::default(), &mut out);
+            let song = Plan::song(session.project(), session.bank());
+            let mut out = vec![0.0; song.mix.length() as usize * 2];
+            let mut sequencer = Sequencer::new(song, 0, None);
+            sequencer.render(&mut out);
+            // The limiter is a safety net: a demo must not need it.
+            assert_eq!(sequencer.take_levels().master.reduction, 0.0);
             let peak = out
                 .iter()
                 .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));

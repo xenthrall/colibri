@@ -3,10 +3,12 @@
   import PatternBar from "$lib/components/pattern/PatternBar.svelte";
   import EnvelopeControls from "$lib/components/synth/EnvelopeControls.svelte";
   import Knobs from "$lib/components/synth/Knobs.svelte";
-  import SynthControl from "$lib/components/synth/SynthControl.svelte";
+  import Choices from "$lib/components/ui/Choices.svelte";
+  import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import { studio } from "$lib/studio.svelte";
-  import { formatFrequency, formatPercent, MELODIES, PRESETS, WAVES } from "$lib/synth";
-  import type { Pattern, Project, Synth, SynthPreset, Track, Wave } from "$lib/types";
+  import { MELODIES, PRESETS, WAVES } from "$lib/synth";
+  import { formatFrequency, formatPercent } from "$lib/units";
+  import type { Pattern, Project, Synth, Track, Wave } from "$lib/types";
 
   interface Props {
     track: Track;
@@ -23,7 +25,6 @@
     ["notes", "Notas", "Escribir la melodía"],
     ["sound", "Sonido", "Elegir y ajustar cómo suena"],
   ] as const;
-  const presets = Object.entries(PRESETS) as [SynthPreset, string][];
   const waves = Object.entries(WAVES) as [Wave, string][];
 
   const change = (changes: Partial<Synth>) =>
@@ -71,29 +72,19 @@
 {#if view === "notes"}
   {#key pattern.id}<PianoRoll {track} {pattern} {project} />{/key}
 {:else}
-  <div class="flex flex-wrap gap-1.5" role="group" aria-label="Sonido">
-    {#each presets as [preset, name] (preset)}
-      <button
-        type="button"
-        class={[
-          "h-8 rounded-control px-3 font-semibold transition-colors",
-          preset === synth.preset
-            ? "bg-violet text-on-violet"
-            : "bg-raised text-muted hover:bg-hover hover:text-ink",
-        ]}
-        title="Usar el sonido {name}. Los ajustes de abajo vuelven a los suyos"
-        aria-pressed={preset === synth.preset}
-        onclick={() => studio.edit({ type: "setSynthPreset", track: track.id, preset })}
-        >{name}</button
-      >
-    {/each}
-  </div>
+  <Choices
+    label="Sonido"
+    options={PRESETS}
+    chosen={synth.preset}
+    hint={(name) => `Usar el sonido ${name}. Los ajustes de abajo vuelven a los suyos`}
+    onchoose={(preset) => studio.edit({ type: "setSynthPreset", track: track.id, preset })}
+  />
 
   <div class="grid grid-cols-4 gap-x-8">
     <Knobs title="Osciladores" hint="De dónde sale el sonido">
       {@render waveField("Onda 1", synth.first, (first) => change({ first }))}
       {@render waveField("Onda 2", synth.second, (second) => change({ second }))}
-      <SynthControl
+      <NamedSlider
         name="Mezcla"
         hint="Cuánto se oye la onda 2 en lugar de la 1"
         value={synth.blend}
@@ -103,7 +94,7 @@
         format={formatPercent}
         onslide={(blend) => change({ blend })}
       />
-      <SynthControl
+      <NamedSlider
         name="Intervalo"
         hint="Distancia de la onda 2 a la 1. Doce semitonos son una octava"
         value={synth.interval}
@@ -114,7 +105,7 @@
         format={(semitones) => `${semitones > 0 ? "+" : ""}${semitones} st`}
         onslide={(interval) => change({ interval })}
       />
-      <SynthControl
+      <NamedSlider
         name="Desafinación"
         hint="Desafina un poco la onda 2 para engordar el sonido"
         value={synth.detune}
@@ -125,7 +116,7 @@
         format={(cents) => `${cents.toFixed(1).replace(".", ",")} cts`}
         onslide={(detune) => change({ detune })}
       />
-      <SynthControl
+      <NamedSlider
         name="Modulación"
         hint="La onda 2 sacude a la 1: da sonidos de campana y de metal"
         value={synth.modulation}
@@ -138,7 +129,7 @@
     </Knobs>
 
     <Knobs title="Filtro" hint="Quita brillo al sonido">
-      <SynthControl
+      <NamedSlider
         name="Brillo"
         hint="Frecuencia desde la que el filtro apaga el sonido"
         value={synth.cutoff}
@@ -149,7 +140,7 @@
         format={formatFrequency}
         onslide={(cutoff) => change({ cutoff })}
       />
-      <SynthControl
+      <NamedSlider
         name="Resonancia"
         hint="Resalta el punto donde corta el filtro"
         value={synth.resonance}
@@ -159,7 +150,7 @@
         format={formatPercent}
         onslide={(resonance) => change({ resonance })}
       />
-      <SynthControl
+      <NamedSlider
         name="Recorrido"
         hint="Cuánto abre el filtro la evolución del tono, en octavas"
         value={synth.sweep}

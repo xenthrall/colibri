@@ -15,6 +15,8 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
 | `src/lib/notes.ts` | Nombres, escalas y cómo se mueve un grupo de notas |
 | `src/lib/note-editor.svelte.ts` | Selección y acciones del piano roll |
+| `src/lib/units.ts` | Volumen, frecuencia y otras cantidades: cómo se escriben y su lugar en un control |
+| `src/lib/mixer.ts` | Nombres y límites de los efectos |
 | `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
 
 ## Componentes
@@ -29,6 +31,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `drums/` | Caja de ritmos |
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `synth/` | Ajustes del sintetizador |
+| `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 
 La música ocupa la pantalla; los controles, lo mínimo:
 
@@ -41,8 +44,10 @@ La música ocupa la pantalla; los controles, lo mínimo:
 - **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
   opción tiene también su atajo.
 - **Pistas** en tres alturas (`trackSize`). En la normal, los valores de volumen y
-  paneo se ven al usarlos; en la compacta no hay deslizadores. `studio.editor` dice qué pista y qué patrón muestra, y
-`+page.svelte` elige el componente según el instrumento.
+  paneo se ven al usarlos; en la compacta no hay deslizadores.
+
+`studio.editor` dice qué pista y qué patrón se editan; `studio.mixerOpen`, si el
+mezclador ocupa su lugar. `+page.svelte` elige el componente.
 
 ## Cambios continuos
 
@@ -56,6 +61,14 @@ cursor e iluminar el paso. Eso solo dibuja: nunca decide cuándo suena algo.
 
 Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
 `answer`, y `studio` descarta las viejas para que ninguna borre algo más nuevo.
+
+## Mezclador
+
+- `Fader` lleva el volumen y su medidor en la misma escala, `volumeHeight`.
+- `studio.levels` sube de golpe y baja despacio. Solo se mueve mientras algo suena.
+- La curva del ecualizador la calcula Rust (`equalizer_curve`): no se repite aquí la
+  cuenta de los filtros.
+- Mover un control de un efecto apagado lo enciende.
 
 ## Piano roll
 
@@ -81,7 +94,7 @@ una por una.
 - `src-tauri/src/window.rs` abre la ventana ya con el tema elegido y repite el
   color `canvas` de cada uno. Si cambia en `tokens.css`, cambia también ahí.
 - Lo que comparten todos los clips está en `app.css` (`.clip`, `.clip-name`,
-  `.clip-edge`).
+  `.clip-content`, `.clip-edge`).
 - Solo iconos de Lucide.
 
 ## Teclado y accesibilidad
