@@ -1,8 +1,10 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { t } from "./i18n/index.svelte";
+import type { PanelName } from "./panels";
 import type {
   Demo,
   Edit,
@@ -90,6 +92,18 @@ export const equalizerCurve = (equalizer: Equalizer, points: number): Promise<nu
   invoke("equalizer_curve", { equalizer, points });
 
 export const appVersion = (): Promise<string> => getVersion();
+
+export const closePanelWindow = (panel: PanelName): Promise<void> =>
+  invoke("close_panel", { panel });
+
+/** Calls `onready` when the empty page of a panel can be filled. */
+export const onPanelReady = (onready: (panel: PanelName) => void): Promise<() => void> =>
+  listen<PanelName>("panel-ready", ({ payload }) => onready(payload));
+
+/** Calls `onclose` when the user closes the window of a panel. It stays open
+ *  until `closePanelWindow`. */
+export const onPanelClosing = (onclose: (panel: PanelName) => void): Promise<() => void> =>
+  listen<PanelName>("panel-closing", ({ payload }) => onclose(payload));
 
 /** Calls `ondrop` when files are dropped on the window, in CSS pixels. */
 export function onFilesDropped(

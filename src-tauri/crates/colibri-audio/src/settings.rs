@@ -11,6 +11,8 @@ const MAX_RECENT: usize = 6;
 const MAX_LATENCY_MS: i32 = 500;
 const MIN_PANEL_HEIGHT: u32 = 200;
 const MIN_SIDE_PANEL_WIDTH: u32 = 340;
+const MIN_WINDOW_WIDTH: u32 = 480;
+const MIN_WINDOW_HEIGHT: u32 = 320;
 /// Beyond this it is a mistake in the file, whatever the screen is.
 const MAX_PANEL_SIZE: u32 = 8_000;
 
@@ -39,6 +41,8 @@ pub struct Settings {
     pub side_panel_width: u32,
     pub editor_place: PanelPlace,
     pub mixer_place: PanelPlace,
+    pub editor_window: PanelWindow,
+    pub mixer_window: PanelWindow,
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
@@ -111,6 +115,33 @@ pub enum PanelPlace {
     Right,
 }
 
+/// The window that a panel can have. Its place is not here: some systems do not
+/// let an application choose it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelWindow {
+    /// Whether the panel is there instead of next to the tracks.
+    pub detached: bool,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl PanelWindow {
+    const USUAL: Self = Self {
+        detached: false,
+        width: 1100,
+        height: 620,
+    };
+
+    fn cleaned(self) -> Self {
+        Self {
+            width: self.width.clamp(MIN_WINDOW_WIDTH, MAX_PANEL_SIZE),
+            height: self.height.clamp(MIN_WINDOW_HEIGHT, MAX_PANEL_SIZE),
+            ..self
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -131,6 +162,8 @@ impl Default for Settings {
             side_panel_width: 440,
             editor_place: PanelPlace::Bottom,
             mixer_place: PanelPlace::Right,
+            editor_window: PanelWindow::USUAL,
+            mixer_window: PanelWindow::USUAL,
             recent: Vec::new(),
         }
     }
@@ -164,6 +197,8 @@ impl Settings {
         // The interface also keeps them inside the window.
         self.panel_height = self.panel_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_SIZE);
         self.side_panel_width = (self.side_panel_width).clamp(MIN_SIDE_PANEL_WIDTH, MAX_PANEL_SIZE);
+        self.editor_window = self.editor_window.cleaned();
+        self.mixer_window = self.mixer_window.cleaned();
         self.metronome_db = self.metronome_db.clamp(MIN_VOLUME_DB, MAX_VOLUME_DB);
         self
     }
@@ -227,6 +262,21 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(Settings::default().with(change), expected);
+    }
+
+    #[test]
+    fn the_window_of_a_panel_is_remembered() {
+        let change = r#"{ "mixerWindow": { "detached": true, "width": 1, "height": 700 } }"#;
+        let expected = Settings {
+            mixer_window: PanelWindow {
+                detached: true,
+                width: MIN_WINDOW_WIDTH,
+                height: 700,
+            },
+            ..Settings::default()
+        };
+        let changes = serde_json::from_str(change).unwrap();
+        assert_eq!(Settings::default().with(changes), expected);
     }
 
     #[test]

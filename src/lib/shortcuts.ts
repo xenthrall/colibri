@@ -2,7 +2,19 @@
 import { keyboard } from "./keyboard.svelte";
 import { studio } from "./studio.svelte";
 
-export function handleShortcut(event: KeyboardEvent) {
+/** What every window listens to. */
+export const listeners = {
+  onkeydown: handleShortcut,
+  onkeyup: (event: KeyboardEvent) => keyboard.handleUp(event),
+  onblur: () => keyboard.releaseAll(),
+  // An open list would keep the letters that are now notes.
+  onchange: ({ target }: Event) => {
+    const element = target as HTMLElement;
+    if (keyboard.on && element.matches("select")) element.blur();
+  },
+};
+
+function handleShortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key === ",") {
     event.preventDefault();
     keyboard.releaseAll();
@@ -69,7 +81,11 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
 }
 
 function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target instanceof HTMLInputElement) return !["range", "checkbox"].includes(target.type);
-  return target.isContentEditable || target.matches("textarea, select");
+  // By its tag: in the window of a panel the classes are others.
+  const element = target as HTMLElement | null;
+  return (
+    element?.isContentEditable ||
+    element?.matches?.("textarea, select, input:not([type=range], [type=checkbox])") ||
+    false
+  );
 }

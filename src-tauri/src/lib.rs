@@ -54,6 +54,7 @@ pub fn run() -> tauri::Result<()> {
             commands::arm,
             commands::input_devices,
             commands::change_settings,
+            commands::close_panel,
         ])
         .build(tauri::generate_context!())?;
 

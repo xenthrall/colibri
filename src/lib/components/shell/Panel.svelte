@@ -2,8 +2,7 @@
      top of everything, and it is never created again when it moves: what was
      being done in it stays. The edge that touches the tracks changes its size. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import PanelControls from "$lib/components/shell/PanelControls.svelte";
+  import PanelContent from "$lib/components/shell/PanelContent.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import { type PanelName, PLACES, USUAL_PANELS } from "$lib/panels";
   import { studio } from "$lib/studio.svelte";
@@ -11,12 +10,10 @@
 
   interface Props {
     panel: PanelName;
-    label: string;
     settings: Settings;
-    children: Snippet;
   }
 
-  let { panel, label, settings, children }: Props = $props();
+  let { panel, settings }: Props = $props();
 
   const KEY_STEP = 20;
 
@@ -60,7 +57,7 @@
   style:--size={`${dragged ?? settings[size]}px`}
   style:--min={`${min}px`}
   style:--tracks={`${tracks}px`}
-  aria-label={label}
+  aria-label={studio.panelTitle(panel)}
   onpointerdowncapture={() => (studio.lastPanel = panel)}
   onfocusin={() => (studio.lastPanel = panel)}
 >
@@ -91,14 +88,7 @@
       {onkeydown}
     ></div>
   {/if}
-  <div class="@container flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-2 pb-3">
-    <!-- A wide panel has room for the controls in its first row. -->
-    <div class="flex shrink-0 items-center justify-between gap-2 @wide:hidden">
-      <p class="truncate text-label text-faint">{label}</p>
-      <PanelControls {panel} />
-    </div>
-    {@render children()}
-  </div>
+  <PanelContent {panel} />
 </section>
 
 <style>

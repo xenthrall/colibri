@@ -63,7 +63,7 @@ La música ocupa la pantalla; los controles, lo mínimo:
 - **Barra superior**: una sola fila. Lo que se usa poco va dentro de un menú.
 - **Paneles** (`Panel`): el editor (E) y el mezclador (X). Cada uno va abajo, a la
   derecha o a pantalla completa (F). Se estiran por su borde y recuerdan lugar y
-  tamaño. Un editor nuevo es una carpeta nueva y llena el espacio que el panel le da.
+  tamaño. También puede ir en su propia ventana. Un editor nuevo es una carpeta nueva y llena el espacio que el panel le da.
 - **Barra de estado**: preferencias de la vista y datos del clip seleccionado, sin
   empujar nada al aparecer.
 - **Configuración** (`SettingsDialog`, Ctrl + ,): todas las preferencias. Se aplican y se
@@ -88,6 +88,19 @@ componente.
   `@wide:` (la barra cabe en una fila) y `@3xl:`. Prueba un editor nuevo también con 340 píxeles.
 - `PanelControls` aparece en la primera fila del contenido si el panel es ancho, y en
   una fila propia si no.
+
+### En su propia ventana
+
+- `studio.detached` dice qué paneles tienen la suya. `PanelWindow` la abre vacía
+  (`about:blank#mixer`) y dibuja en ella el mismo `PanelContent` cuando Rust avisa de que
+  está lista (`panel-ready`). Rust solo permite esas direcciones.
+- Hay un solo `studio` para todas: no hay nada que sincronizar.
+- Cerrarla con su X devuelve el panel a su lugar. Con E, X o el botón de cerrar, el panel
+  se cierra y la próxima vez se abre otra vez en su ventana.
+- Dentro de un panel, `document` y `window` son los de la ventana **principal**. Usa
+  `elemento.ownerDocument` y su `defaultView`, y no compares con `instanceof HTMLElement`.
+- Los atajos y las teclas para tocar son los mismos (`listeners`, en `shortcuts.ts`). Los
+  avisos salen en todas; la configuración, en la principal.
 
 ## Cambios continuos
 

@@ -1,11 +1,9 @@
 <script lang="ts">
   import "../app.css";
   import { onMount } from "svelte";
-  import { onFilesDropped } from "$lib/api";
+  import { closePanelWindow, onFilesDropped, onPanelClosing } from "$lib/api";
   import Panel from "$lib/components/shell/Panel.svelte";
-  import Mixer from "$lib/components/mixer/Mixer.svelte";
-  import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
-  import MelodicPanel from "$lib/components/melodic/MelodicPanel.svelte";
+  import PanelWindow from "$lib/components/shell/PanelWindow.svelte";
   import SettingsDialog from "$lib/components/settings/SettingsDialog.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
   import Timeline from "$lib/components/timeline/Timeline.svelte";
@@ -13,8 +11,8 @@
   import TopBar from "$lib/components/shell/TopBar.svelte";
   import Welcome from "$lib/components/shell/Welcome.svelte";
   import { language, t } from "$lib/i18n/index.svelte";
-  import { keyboard } from "$lib/keyboard.svelte";
-  import { handleShortcut } from "$lib/shortcuts";
+  import { PANELS } from "$lib/panels";
+  import { listeners } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
   import { theme } from "$lib/theme.svelte";
 
@@ -31,8 +29,14 @@
 
   onMount(() => {
     void studio.start();
-    const listening = onFilesDropped((hovering) => (hoveringFiles = hovering), dropFiles);
-    return () => void listening.then((stop) => stop());
+    const listening = [
+      onFilesDropped((hovering) => (hoveringFiles = hovering), dropFiles),
+      // Closing the window of a panel brings it back next to the tracks.
+      onPanelClosing((panel) =>
+        studio.detached[panel] ? studio.attachPanel(panel) : closePanelWindow(panel),
+      ),
+    ];
+    return () => listening.forEach((one) => void one.then((stop) => stop()));
   });
 
   /** Files land on the track and the instant where they were dropped. */
@@ -51,13 +55,10 @@
 </script>
 
 <svelte:window
-  onkeydown={handleShortcut}
-  onkeyup={(event) => keyboard.handleUp(event)}
-  onblur={keyboard.releaseAll}
-  onchange={({ target }) => {
-    // An open list would keep the letters that are now notes.
-    if (keyboard.on && target instanceof HTMLSelectElement) target.blur();
-  }}
+  onkeydown={listeners.onkeydown}
+  onkeyup={listeners.onkeyup}
+  onblur={listeners.onblur}
+  onchange={listeners.onchange}
 />
 
 <div class="flex h-screen flex-col">
@@ -73,27 +74,13 @@
         <div class="contents" inert={studio.fullPanel !== null}>
           <Timeline project={studio.project} settings={studio.settings} />
         </div>
-        {#if studio.editor && studio.editorShown}
-          {const { track, pattern, instrument } = $derived(studio.editor)}
-          <Panel
-            panel="editor"
-            label={t.shell.instrumentOf(track.name)}
-            settings={studio.settings}
-          >
-            <div class="contents" style:--track={`var(--color-track-${track.color})`}>
-              {#if instrument.type === "drums"}
-                <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
-              {:else}
-                <MelodicPanel {track} {pattern} {instrument} project={studio.project} />
-              {/if}
-            </div>
-          </Panel>
-        {/if}
-        {#if studio.mixerShown}
-          <Panel panel="mixer" label={t.shell.mixer} settings={studio.settings}>
-            <Mixer project={studio.project} />
-          </Panel>
-        {/if}
+        {#each PANELS as panel (panel)}
+          {#if studio.isPanelShown(panel) && studio.detached[panel]}
+            <PanelWindow {panel} />
+          {:else if studio.isPanelShown(panel)}
+            <Panel {panel} settings={studio.settings} />
+          {/if}
+        {/each}
       </div>
     {:else}
       <Welcome />

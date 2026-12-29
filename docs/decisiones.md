@@ -106,7 +106,13 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **El lugar y el tamaño de los paneles y la altura de las pistas son preferencias de la
   app**, no del proyecto.
 - **Los paneles tienen lugares fijos**, abajo y a la derecha. Sueltos sobre la ventana se
-  tapan entre sí, y habría que ordenarlos en vez de hacer música.
+  tapan entre sí, y habría que ordenarlos en vez de hacer música. Para otra pantalla,
+  cada uno puede ir en su propia ventana.
+- **La ventana de un panel no tiene estado propio**: la dibuja la interfaz de la ventana
+  principal. Con dos interfaces habría que ponerlas de acuerdo en la pista abierta, los
+  avisos, los medidores y las teclas.
+- **La app recuerda el tamaño de esas ventanas, no su sitio**: Wayland no deja que una
+  aplicación lo elija.
 
 - **El tema es una preferencia de la app**, y empieza en oscuro. También puede
   seguir al sistema.

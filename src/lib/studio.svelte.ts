@@ -19,6 +19,7 @@ import type {
   LiveTake,
   NewInstrument,
   PanelPlace,
+  PanelWindow,
   Pattern,
   PatternClip,
   PatternKind,
@@ -39,6 +40,7 @@ export const MAX_ZOOM = 1200;
 const CLIP_WARNING_MS = 2000;
 const NOTICE_MS = 7000;
 const IDLE_POLL_MS = 500;
+const HIDDEN_POLL_MS = 100;
 /** Beyond this, the limiter can be noticed. */
 const TOO_MUCH_DB = 4;
 
@@ -185,13 +187,23 @@ class Studio {
     return pattern ? { track, pattern, instrument, clips } : null;
   });
 
-  private samePlace = $derived(this.settings?.editorPlace === this.settings?.mixerPlace);
-  mixerShown = $derived(this.mixerOpen && this.fullPanel !== "editor");
+  /** The panels that are in their own window. */
+  detached = $derived<Record<PanelName, boolean>>({
+    editor: this.settings?.editorWindow.detached ?? false,
+    mixer: this.settings?.mixerWindow.detached ?? false,
+  });
+  private samePlace = $derived(
+    !this.detached.editor &&
+      !this.detached.mixer &&
+      this.settings?.editorPlace === this.settings?.mixerPlace,
+  );
+  mixerShown = $derived(this.mixerOpen && (this.detached.mixer || this.fullPanel !== "editor"));
   /** In the same place, the mixer goes in front and the editor waits behind. */
   editorShown = $derived(
     this.editor !== null &&
-      this.fullPanel !== "mixer" &&
-      (!this.mixerOpen || !this.samePlace || this.fullPanel === "editor"),
+      (this.detached.editor ||
+        (this.fullPanel !== "mixer" &&
+          (!this.mixerOpen || !this.samePlace || this.fullPanel === "editor"))),
   );
 
   samplesPerTick = $derived(
@@ -249,7 +261,9 @@ class Studio {
       await new Promise<void>((resolve) => {
         this.wakePolling = resolve;
         if (active) requestAnimationFrame(() => resolve());
-        else setTimeout(resolve, IDLE_POLL_MS);
+        // While this window is hidden there are no frames, but a panel in its
+        // own window can still be seen.
+        setTimeout(resolve, active ? HIDDEN_POLL_MS : IDLE_POLL_MS);
       });
     }
   }
@@ -463,14 +477,21 @@ class Studio {
 
   // ----- Panels
 
+  panelTitle(panel: PanelName): string {
+    if (panel === "mixer") return t.shell.mixer;
+    return this.editor ? t.shell.instrumentOf(this.editor.track.name) : "";
+  }
+
+  isPanelShown = (panel: PanelName) => (panel === "editor" ? this.editorShown : this.mixerShown);
+
   private revealEditor() {
-    if (this.fullPanel === "mixer") this.fullPanel = null;
+    if (this.fullPanel === "mixer" && !this.detached.editor) this.fullPanel = null;
     if (this.samePlace) this.mixerOpen = false;
     this.lastPanel = "editor";
   }
 
   private revealMixer() {
-    if (this.fullPanel === "editor") this.fullPanel = null;
+    if (this.fullPanel === "editor" && !this.detached.mixer) this.fullPanel = null;
     this.mixerOpen = true;
     this.lastPanel = "mixer";
   }
@@ -478,7 +499,7 @@ class Studio {
   toggleMixer = () => {
     if (!this.mixerShown) return this.revealMixer();
     this.mixerOpen = false;
-    this.fullPanel = null;
+    if (this.fullPanel === "mixer") this.fullPanel = null;
   };
 
   closePanel = (panel: PanelName) =>
@@ -488,28 +509,59 @@ class Studio {
   toggleFull = (panel: PanelName = this.lastPanel) => {
     if (this.fullPanel) return void (this.fullPanel = null);
     const other = panel === "editor" ? "mixer" : "editor";
-    const isShown = { editor: this.editorShown, mixer: this.mixerShown };
+    const isShown = {
+      editor: this.editorShown && !this.detached.editor,
+      mixer: this.mixerShown && !this.detached.mixer,
+    };
     this.fullPanel = isShown[panel] ? panel : isShown[other] ? other : null;
   };
 
-  /** If the other panel is there and can be seen, they change places. */
+  /** Puts a panel next to the tracks. If the other one can be seen there,
+   *  they change places. */
   movePanel = (panel: PanelName, place: PanelPlace) => {
     if (!this.settings) return;
-    const { editorPlace, mixerPlace } = this.settings;
-    const bothSeen = this.editor !== null && this.mixerOpen && !this.samePlace;
+    const { editorPlace, mixerPlace, editorWindow, mixerWindow } = this.settings;
+    const free = place === "bottom" ? "right" : "bottom";
     this.fullPanel = null;
-    const other = place === "bottom" ? "right" : "bottom";
     if (panel === "editor") {
-      const swap = bothSeen && mixerPlace === place;
-      return this.changeSettings({ editorPlace: place, mixerPlace: swap ? other : mixerPlace });
+      const taken = this.mixerShown && !this.detached.mixer && mixerPlace === place;
+      return this.changeSettings({
+        editorPlace: place,
+        mixerPlace: taken ? free : mixerPlace,
+        editorWindow: { ...editorWindow, detached: false },
+      });
     }
-    const swap = bothSeen && editorPlace === place;
-    return this.changeSettings({ mixerPlace: place, editorPlace: swap ? other : editorPlace });
+    const taken = this.editorShown && !this.detached.editor && editorPlace === place;
+    return this.changeSettings({
+      mixerPlace: place,
+      editorPlace: taken ? free : editorPlace,
+      mixerWindow: { ...mixerWindow, detached: false },
+    });
+  };
+
+  /** Puts a panel in its own window, or back where it was. */
+  detachPanel = (panel: PanelName) => {
+    if (this.fullPanel === panel) this.fullPanel = null;
+    return this.changePanelWindow(panel, { detached: true });
+  };
+  attachPanel = (panel: PanelName) =>
+    this.settings ? this.movePanel(panel, this.settings[`${panel}Place`]) : undefined;
+
+  changePanelWindow = (panel: PanelName, changes: Partial<PanelWindow>) => {
+    if (!this.settings) return;
+    const name = `${panel}Window` as const;
+    return this.changeSettings({ [name]: { ...this.settings[name], ...changes } });
   };
 
   resetPanels = () => {
+    if (!this.settings) return;
+    const { editorWindow, mixerWindow } = this.settings;
     this.fullPanel = null;
-    return this.changeSettings(USUAL_PANELS);
+    return this.changeSettings({
+      ...USUAL_PANELS,
+      editorWindow: { ...editorWindow, detached: false },
+      mixerWindow: { ...mixerWindow, detached: false },
+    });
   };
 
   /** Shows a channel of the mixer in detail. */

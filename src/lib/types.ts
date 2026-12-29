@@ -381,6 +381,14 @@ export type TrackSize = "compact" | "normal" | "large";
 /** Where a panel is, next to the tracks. */
 export type PanelPlace = "bottom" | "right";
 
+/** The window that a panel can have. */
+export interface PanelWindow {
+  /** Whether the panel is there instead of next to the tracks. */
+  detached: boolean;
+  width: number;
+  height: number;
+}
+
 export type TimelineUnit = "bars" | "seconds";
 
 export interface Settings {
@@ -394,6 +402,8 @@ export interface Settings {
   sidePanelWidth: number;
   editorPlace: PanelPlace;
   mixerPlace: PanelPlace;
+  editorWindow: PanelWindow;
+  mixerWindow: PanelWindow;
   inputDevice: string | null;
   latencyMs: number;
   countIn: boolean;

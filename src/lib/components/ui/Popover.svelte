@@ -20,11 +20,13 @@
   let open = $state(false);
 
   function place() {
+    // The panel can be in another window.
+    const { innerWidth, innerHeight } = button.ownerDocument.defaultView ?? window;
     const anchor = button.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = panel;
-    const left = Math.min(anchor.left, window.innerWidth - width - MARGIN);
+    const left = Math.min(anchor.left, innerWidth - width - MARGIN);
     const below = anchor.bottom + 4;
-    const fits = below + height + MARGIN <= window.innerHeight;
+    const fits = below + height + MARGIN <= innerHeight;
     panel.style.left = `${Math.max(MARGIN, left)}px`;
     panel.style.top = `${fits ? below : Math.max(MARGIN, anchor.top - height - 4)}px`;
   }

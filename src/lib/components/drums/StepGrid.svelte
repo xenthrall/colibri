@@ -52,7 +52,7 @@
   const focusStep = $derived(Math.min(focused.step, steps - 1));
 
   function cellAt(x: number, y: number): { row: number; step: number } | null {
-    const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-step]");
+    const cell = grid.ownerDocument.elementFromPoint(x, y)?.closest<HTMLElement>("[data-step]");
     if (!cell || !grid.contains(cell)) return null;
     return { row: Number(cell.dataset.row), step: Number(cell.dataset.step) };
   }

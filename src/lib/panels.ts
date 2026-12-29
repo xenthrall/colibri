@@ -4,6 +4,8 @@ import type { PanelPlace, Settings } from "./types";
 /** Both can be seen at once while they are in different places. */
 export type PanelName = "editor" | "mixer";
 
+export const PANELS: PanelName[] = ["editor", "mixer"];
+
 /** The arrangement of a new installation. Rust has the same values. */
 export const USUAL_PANELS = {
   editorPlace: "bottom",

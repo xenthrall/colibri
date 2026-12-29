@@ -73,3 +73,4 @@ una medida del cable virtual, no de una tarjeta real.
 - Cómo suena: baterías, piano, guitarra, sintetizador, efectos, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.
+- Un panel en otra pantalla: llevarlo, y arrastrar faders, notas y pasos allí.

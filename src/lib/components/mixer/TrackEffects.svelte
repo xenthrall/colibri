@@ -19,6 +19,8 @@
 
   let { track, songKey }: { track: Track; songKey: Key | null } = $props();
 
+  let lights: HTMLElement;
+
   const equalizer = $derived(track.effects.equalizer);
   const compressor = $derived(track.effects.compressor);
 
@@ -61,10 +63,17 @@
 
 <div class="flex flex-col gap-1.5">
   <h2 class="truncate font-semibold @wide:pr-28">{track.name}</h2>
-  <div class="flex flex-wrap gap-1" role="group" aria-label={t.mixer.whatIsOn}>
+  <div
+    bind:this={lights}
+    class="flex flex-wrap gap-1"
+    role="group"
+    aria-label={t.mixer.whatIsOn}
+  >
     {#each stagesOf(track) as { id, name, on } (id)}
       {@render light(name, on, on ? t.mixer.isOn : t.mixer.isOff, () =>
-        document.getElementById(sectionId(id))?.scrollIntoView({ block: "nearest" }),
+        lights.ownerDocument
+          .getElementById(sectionId(id))
+          ?.scrollIntoView({ block: "nearest" }),
       )}
     {/each}
     {#each sendsOf(track) as { id, name, on } (id)}

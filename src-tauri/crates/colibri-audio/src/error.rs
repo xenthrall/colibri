@@ -119,6 +119,7 @@ pub enum Action {
     PrepareDemo,
     SaveDemo,
     ChangeTheme,
+    CloseWindow,
     FindMicrophones,
     UseMicrophone,
     OpenMicrophone,

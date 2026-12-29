@@ -388,3 +388,9 @@ pub fn change_settings(
     }
     Ok(state)
 }
+
+/// Closes the window of a panel, which the interface has already emptied.
+#[tauri::command(async)]
+pub fn close_panel(handle: AppHandle, panel: String) -> Result<()> {
+    window::close_panel(&handle, &panel).map_err(|error| Error::failed(Action::CloseWindow, error))
+}
