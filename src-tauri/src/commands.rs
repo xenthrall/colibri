@@ -45,8 +45,9 @@ impl App {
     }
 
     fn open(&self, folder: &Path) -> Result<StudioState> {
-        // Closing first leaves the autosave ready if it is the same project.
-        self.studio().close_project()?;
+        // This leaves the autosave ready if it is the same project. The current
+        // one is only closed when the other could be opened.
+        self.studio().prepare_to_close()?;
         let session = Session::open(folder)?;
         self.change(|studio| studio.use_session(session))
     }

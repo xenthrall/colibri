@@ -244,13 +244,17 @@ impl Studio {
         Ok(())
     }
 
-    pub fn close_project(&mut self) -> Result<()> {
+    /// Finishes what is in progress and keeps the pending changes. The project
+    /// stays open, in case the next one cannot be.
+    pub fn prepare_to_close(&mut self) -> Result<()> {
         self.stop()?;
+        self.autosave()
+    }
+
+    pub fn close_project(&mut self) -> Result<()> {
+        self.prepare_to_close()?;
         self.disarm();
         self.close_keyboard();
-        if let Some(session) = &mut self.session {
-            session.autosave()?;
-        }
         self.session = None;
         self.position = 0;
         self.return_to = 0;
@@ -705,6 +709,26 @@ mod tests {
         let reopened = Studio::new(root.path().join("settings.json"));
         assert_eq!(reopened.settings.recent, [folder]);
         assert_eq!(reopened.settings.latency_ms, 500);
+    }
+
+    #[test]
+    fn a_project_that_cannot_be_opened_does_not_close_the_current_one() {
+        let root = tempfile::tempdir().unwrap();
+        let mut studio = studio(root.path());
+        let folder = studio.state().folder.unwrap();
+        studio
+            .edit(&Edit::AddTrack {
+                name: "Otra".into(),
+            })
+            .unwrap();
+
+        studio.prepare_to_close().unwrap();
+        assert!(Session::open(&root.path().join("missing")).is_err());
+        assert_eq!(studio.state().project.unwrap().tracks.len(), 2);
+
+        // The same project can be opened again, with its pending changes.
+        studio.use_session(Session::open(&folder).unwrap()).unwrap();
+        assert_eq!(studio.state().project.unwrap().tracks.len(), 2);
     }
 
     #[test]
