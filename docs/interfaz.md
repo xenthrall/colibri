@@ -34,7 +34,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `pattern/` | Barra común de los editores de patrones |
 | `drums/` | Caja de ritmos |
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
-| `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes del piano |
+| `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |
 | `synth/` | Ajustes del sintetizador |
 | `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 

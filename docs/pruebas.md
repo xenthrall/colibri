@@ -39,6 +39,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Notas en cualquier posición, clips divididos, voces | `engine/note_part.rs` |
 | Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Piano: afinación, fuerzas, soltar sin saltos | `instruments/piano.rs` |
+| Guitarra: afinación, fuerzas, repeticiones distintas | `instruments/guitar.rs` |
 | Teclas y pedal en vivo | `engine/keys.rs` |
 | Dónde queda lo que se toca | `studio/playing.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
@@ -61,6 +62,6 @@ una medida del cable virtual, no de una tarjeta real.
 ## Lo que requiere a una persona
 
 - Tocar: si se siente inmediato, y cuántas teclas a la vez admite el teclado.
-- Cómo suena: baterías, piano, sintetizador, efectos, metrónomo, chasquidos.
+- Cómo suena: baterías, piano, guitarra, sintetizador, efectos, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.

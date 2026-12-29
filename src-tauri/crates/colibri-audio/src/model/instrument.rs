@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::guitar::Guitar;
 use crate::model::pattern::PatternKind;
 use crate::model::piano::Piano;
 use crate::model::synth::Synth;
@@ -16,6 +17,8 @@ pub enum Instrument {
     Synth(Synth),
     /// Recordings of a grand piano.
     Piano(Piano),
+    /// Recordings of acoustic guitars.
+    Guitar(Guitar),
 }
 
 impl Instrument {
@@ -23,7 +26,9 @@ impl Instrument {
     pub fn plays(&self) -> PatternKind {
         match self {
             Instrument::Drums(_) => PatternKind::Drums,
-            Instrument::Synth(_) | Instrument::Piano(_) => PatternKind::Melody,
+            Instrument::Synth(_) | Instrument::Piano(_) | Instrument::Guitar(_) => {
+                PatternKind::Melody
+            }
         }
     }
 }

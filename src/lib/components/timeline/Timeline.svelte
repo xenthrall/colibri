@@ -1,6 +1,7 @@
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Drum from "@lucide/svelte/icons/drum";
+  import Guitar from "@lucide/svelte/icons/guitar";
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
   import Layers from "@lucide/svelte/icons/layers";
   import FileMusic from "@lucide/svelte/icons/file-music";
@@ -167,6 +168,13 @@
               disabled={studio.isRecording}
               onclick={() => {
                 close();
+                void studio.addInstrument("addGuitarTrack");
+              }}><Guitar size={16} /> Guitarra</MenuItem
+            >
+            <MenuItem
+              disabled={studio.isRecording}
+              onclick={() => {
+                close();
                 void studio.addInstrument("addSynthTrack");
               }}><KeyboardMusic size={16} /> Sintetizador</MenuItem
             >
@@ -202,6 +210,9 @@
         </TextButton>
         <TextButton onclick={() => studio.addInstrument("addPianoTrack")}>
           <Piano size={17} /> Piano
+        </TextButton>
+        <TextButton onclick={() => studio.addInstrument("addGuitarTrack")}>
+          <Guitar size={17} /> Guitarra
         </TextButton>
         <TextButton onclick={() => studio.addInstrument("addSynthTrack")}>
           <KeyboardMusic size={17} /> Sintetizador

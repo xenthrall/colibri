@@ -4,6 +4,7 @@
   import Drum from "@lucide/svelte/icons/drum";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import FileMusic from "@lucide/svelte/icons/file-music";
+  import Guitar from "@lucide/svelte/icons/guitar";
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
   import Piano from "@lucide/svelte/icons/piano";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
@@ -27,6 +28,7 @@
   const INSTRUMENTS = {
     drums: { name: "la caja de ritmos", icon: Drum },
     piano: { name: "el piano", icon: Piano },
+    guitar: { name: "la guitarra", icon: Guitar },
     synth: { name: "el sintetizador", icon: KeyboardMusic },
   };
 

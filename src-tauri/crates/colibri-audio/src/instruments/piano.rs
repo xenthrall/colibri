@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::files::decode::decode_embedded;
+use crate::instruments::recording::{Recording, fade};
 use crate::model::piano::Piano;
 
 const LAYERS: usize = 4;
@@ -71,13 +72,6 @@ const TUNING: [f32; FILES.len()] = [
     -4.0, -8.0, -8.0, -5.0, -7.0, -8.0, -12.0, -13.0, -12.0, -17.0, -17.0, -27.0, -38.0, -38.0,
 ];
 
-/// One recorded note. 16 bits, because all of them are in memory.
-#[derive(Default)]
-struct Recording {
-    frames: Vec<[i16; 2]>,
-    rate: f32,
-}
-
 static RECORDINGS: [[OnceLock<Recording>; LAYERS]; FILES.len()] =
     [const { [const { OnceLock::new() }; LAYERS] }; FILES.len()];
 
@@ -105,17 +99,7 @@ fn recording(string: usize, layer: usize) -> &'static Recording {
     RECORDINGS[string][layer].get_or_init(|| {
         // They travel inside the application, so they are always whole.
         let audio = decode_embedded("piano.ogg", FILES[string][layer]);
-        audio.map_or_else(
-            |_| Recording::default(),
-            |audio| {
-                let whole = |sample: f32| (sample * f32::from(i16::MAX)).round() as i16;
-                let frames = audio.samples.as_chunks::<2>().0;
-                Recording {
-                    frames: frames.iter().map(|frame| frame.map(whole)).collect(),
-                    rate: audio.sample_rate as f32,
-                }
-            },
-        )
+        audio.map_or_else(|_| Recording::default(), |audio| Recording::new(&audio))
     })
 }
 
@@ -165,7 +149,7 @@ impl Tone {
 
     /// Until it is silent, for a note held during `held` samples.
     pub fn length(&self, held: u64) -> u64 {
-        let recorded = self.recording.frames.len() as f64 / self.step.max(0.01);
+        let recorded = self.recording.frames() as f64 / self.step.max(0.01);
         // An endless release becomes the largest number.
         held.saturating_add(self.release as u64)
             .min(recorded as u64)
@@ -173,29 +157,9 @@ impl Tone {
 
     /// The sound `age` samples after the hammer.
     pub fn at(&self, age: u64, held: u64) -> [f32; 2] {
-        let place = age as f64 * self.step;
-        let (index, x) = (place as usize, place.fract() as f32);
-        let frame = |index: Option<usize>| {
-            let found = index.and_then(|index| self.recording.frames.get(index));
-            found.map_or([0.0; 2], |frame| frame.map(f32::from))
-        };
-        let [a, b, c, d] = [
-            frame(index.checked_sub(1)),
-            frame(Some(index)),
-            frame(Some(index + 1)),
-            frame(Some(index + 2)),
-        ];
-        let mut gain = self.gain / f32::from(i16::MAX);
-        if age > held {
-            let progress = ((age - held) as f32 / self.release).min(1.0);
-            gain *= (-5.0 * progress).exp() * (1.0 - progress);
-        }
-        // A smooth curve through the four closest samples.
-        std::array::from_fn(|side| {
-            let [a, b, c, d] = [a[side], b[side], c[side], d[side]];
-            let curve = (3.0 * (b - c) + d - a) * x + 2.0 * a - 5.0 * b + 4.0 * c - d;
-            gain * (b + 0.5 * x * (c - a + x * curve))
-        })
+        let gain = self.gain / f32::from(i16::MAX) * fade(age, held, self.release);
+        let frame = self.recording.at(age as f64 * self.step);
+        frame.map(|side| side * gain)
     }
 }
 
@@ -226,12 +190,16 @@ mod tests {
                 let recording = recording.get().unwrap();
                 let name = format!("string {string}, layer {layer}");
                 assert_eq!(recording.rate, 48_000.0, "{name}");
-                assert!(recording.frames.len() > 2 * 48_000, "{name}");
-                let loud = |frame: &[i16; 2]| frame.iter().any(|side| side.abs() > 200);
-                let begins = recording.frames.iter().position(loud).unwrap();
-                assert!(begins < 600, "{name} begins at {begins}");
-                let end = recording.frames.last().unwrap();
-                assert!(end.iter().all(|side| side.abs() < 8), "{name}");
+                assert!(recording.frames() > 2 * 48_000, "{name}");
+                let level = |at| {
+                    recording
+                        .frame(at, 0)
+                        .abs()
+                        .max(recording.frame(at, 1).abs())
+                };
+                let begins = (0..recording.frames()).position(|at| level(at) > 200.0);
+                assert!(begins.unwrap() < 600, "{name} begins at {begins:?}");
+                assert!(level(recording.frames() - 1) < 8.0, "{name}");
             }
         }
     }

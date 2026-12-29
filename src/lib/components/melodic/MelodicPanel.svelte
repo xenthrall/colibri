@@ -1,14 +1,14 @@
 <!-- The editor of any instrument that plays notes: its melody and its sound. -->
 <script lang="ts">
   import Piano from "@lucide/svelte/icons/piano";
-  import PianoSound from "$lib/components/melodic/PianoSound.svelte";
   import PlayBar from "$lib/components/melodic/PlayBar.svelte";
+  import RecordedSound from "$lib/components/melodic/RecordedSound.svelte";
   import PatternBar from "$lib/components/pattern/PatternBar.svelte";
   import PianoRoll from "$lib/components/piano/PianoRoll.svelte";
   import SynthSound from "$lib/components/synth/SynthSound.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
-  import { MELODIES, PIANO_PRESETS, PRESETS } from "$lib/melodic";
+  import { GUITAR_PRESETS, MELODIES, PIANO_PRESETS, PRESETS } from "$lib/melodic";
   import { studio } from "$lib/studio.svelte";
   import type { Melodic, Pattern, Project, Track } from "$lib/types";
 
@@ -91,6 +91,13 @@
       onchoose={(preset) => studio.choosePiano(track.id, preset)}
     />
     <Choices
+      label="Guitarra"
+      options={GUITAR_PRESETS}
+      chosen={instrument.type === "guitar" ? instrument.preset : null}
+      {hint}
+      onchoose={(preset) => studio.chooseGuitar(track.id, preset)}
+    />
+    <Choices
       label="Sintetizador"
       options={PRESETS}
       chosen={instrument.type === "synth" ? instrument.preset : null}
@@ -98,9 +105,9 @@
       onchoose={(preset) => studio.edit({ type: "setSynthPreset", track: track.id, preset })}
     />
   </div>
-  {#if instrument.type === "piano"}
-    <PianoSound {track} piano={instrument} />
-  {:else}
+  {#if instrument.type === "synth"}
     <SynthSound {track} synth={instrument} />
+  {:else}
+    <RecordedSound {track} {instrument} />
   {/if}
 {/if}

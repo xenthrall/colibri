@@ -1,6 +1,8 @@
 //! What the instruments that play notes have in common.
 
-use crate::instruments::{piano, synth};
+use crate::Result;
+use crate::instruments::{guitar, piano, synth};
+use crate::model::guitar::Guitar;
 use crate::model::instrument::Instrument;
 use crate::model::piano::Piano;
 use crate::model::synth::Synth;
@@ -10,6 +12,7 @@ use crate::model::synth::Synth;
 pub enum Melodic {
     Synth(Synth),
     Piano(Piano),
+    Guitar(Guitar),
 }
 
 /// Everything about a note that does not change while it sounds.
@@ -17,6 +20,7 @@ pub enum Melodic {
 pub enum Tone {
     Synth(synth::Tone),
     Piano(piano::Tone),
+    Guitar(guitar::Tone),
 }
 
 /// What a note remembers from one sample to the next.
@@ -24,7 +28,7 @@ pub enum Tone {
 pub struct Voice {
     /// Samples since the note began.
     age: u64,
-    /// The recordings of the piano need nothing else.
+    /// Recordings need nothing else.
     synth: synth::Voice,
 }
 
@@ -35,7 +39,19 @@ impl Melodic {
             Instrument::Drums(_) => None,
             Instrument::Synth(synth) => Some(Self::Synth(*synth)),
             Instrument::Piano(piano) => Some(Self::Piano(*piano)),
+            Instrument::Guitar(guitar) => Some(Self::Guitar(*guitar)),
         }
+    }
+
+    /// Reads its recordings, if it has them and it is the first time. It takes
+    /// a moment.
+    pub fn prepare(self) -> Result<()> {
+        match self {
+            Self::Synth(_) => {}
+            Self::Piano(_) => piano::prepare(),
+            Self::Guitar(guitar) => guitar::prepare(guitar.preset)?,
+        }
+        Ok(())
     }
 
     /// `velocity` goes from 0 to 1.
@@ -47,6 +63,9 @@ impl Melodic {
             Self::Piano(piano) => {
                 Tone::Piano(piano::Tone::new(piano, pitch, velocity, sample_rate))
             }
+            Self::Guitar(guitar) => {
+                Tone::Guitar(guitar::Tone::new(guitar, pitch, velocity, sample_rate))
+            }
         }
     }
 }
@@ -55,7 +74,7 @@ impl Tone {
     pub fn glides(&self) -> bool {
         match self {
             Self::Synth(tone) => tone.glides(),
-            Self::Piano(_) => false,
+            Self::Piano(_) | Self::Guitar(_) => false,
         }
     }
 
@@ -63,7 +82,15 @@ impl Tone {
     pub fn coming_from(self, semitones: f32) -> Self {
         match self {
             Self::Synth(tone) => Self::Synth(tone.coming_from(semitones)),
-            Self::Piano(_) => self,
+            Self::Piano(_) | Self::Guitar(_) => self,
+        }
+    }
+
+    /// The same note after playing it `take` times.
+    pub fn taken(self, take: usize) -> Self {
+        match self {
+            Self::Guitar(tone) => Self::Guitar(tone.taken(take)),
+            Self::Synth(_) | Self::Piano(_) => self,
         }
     }
 
@@ -72,6 +99,7 @@ impl Tone {
         match self {
             Self::Synth(tone) => tone.length(held),
             Self::Piano(tone) => tone.length(held),
+            Self::Guitar(tone) => tone.length(held),
         }
     }
 }
@@ -99,6 +127,11 @@ impl Voice {
                 }
             }
             Tone::Piano(tone) => {
+                for (frame, age) in out.iter_mut().zip(self.age..) {
+                    *frame = tone.at(age, held);
+                }
+            }
+            Tone::Guitar(tone) => {
                 for (frame, age) in out.iter_mut().zip(self.age..) {
                     *frame = tone.at(age, held);
                 }

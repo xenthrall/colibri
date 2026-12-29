@@ -57,10 +57,13 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Repetir una tecla suelta la anterior**, como en un piano.
 - **Con deslizamiento suena una nota a la vez.** Entre dos acordes no se sabría qué
   nota viene de cuál.
-- **Los sonidos se generan con código, menos el piano.** Un piano natural no se logra
-  con fórmulas sencillas. Se usan grabaciones de Salamander Grand Piano (Alexander
+- **Los sonidos se generan con código, menos el piano y la guitarra.** Naturales no se
+  logran con fórmulas sencillas. Para el piano se usan grabaciones de Salamander Grand Piano (Alexander
   Holm, CC BY 3.0), y su crédito debe verse en la app.
 - **El piano va dentro del programa**, 12 MB, para que suene sin descargar nada.
+- **Las guitarras van en archivos aparte.** La de acero es GPL 3 con una excepción que
+  cubre las canciones, no los programas. Separada, con su licencia, Colibrí sigue siendo
+  MIT; por eso nunca debe compilarse dentro del programa.
 - **Tocar usa su propia salida de sonido.** Acortar la reserva de la canción la haría
   frágil.
 - **Las letras tocan solo con «Tocar» encendido.** Si no, dejarían de ser atajos.

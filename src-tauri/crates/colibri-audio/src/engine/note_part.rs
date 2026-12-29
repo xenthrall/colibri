@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use crate::engine::span::Span;
 use crate::instruments::melodic::{Melodic, Tone, Voice};
-use crate::model::pattern::{MAX_VELOCITY, Pattern};
+use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY, Pattern};
 use crate::model::project::{PatternClip, Project};
 use crate::model::tempo::{Clock, Tempo};
 
@@ -116,6 +116,14 @@ impl NotePart {
         notes.sort_by_key(|note| note.ticks.start);
         release_repeated(&mut notes, cycle);
         glide(&mut notes, cycle);
+        // Counted from the beginning, so a note is always the same take.
+        let mut takes = [0; MAX_PITCH as usize + 1];
+        for note in &mut notes {
+            if let Some(take) = takes.get_mut(usize::from(note.pitch)) {
+                note.tone = note.tone.taken(*take);
+                *take += 1;
+            }
+        }
         let longest = notes.iter().map(|note| {
             // One more on each side, for the rounding of a repetition.
             let held = clock.samples(note.ticks.end - note.ticks.start) + 2;
@@ -297,6 +305,7 @@ mod tests {
     use super::*;
     use crate::engine::mix::Mix;
     use crate::model::edit::Edit;
+    use crate::model::guitar::GuitarPreset;
     use crate::model::synth::SynthPreset;
     use crate::testing;
 
@@ -340,6 +349,34 @@ mod tests {
             assert_eq!(split.tracks[0].pattern_clips().len(), 2);
             assert!(render(&split, 512) == whole, "cut at {at}");
         }
+    }
+
+    #[test]
+    fn a_repeated_guitar_note_is_another_take_wherever_playback_begins() {
+        let guitar = Melodic::Guitar(GuitarPreset::Steel.guitar());
+        guitar.prepare().unwrap();
+        let mut project = testing::synth_project(SynthPreset::Organ);
+        Edit::SetGuitarPreset {
+            track: 1,
+            preset: GuitarPreset::Steel,
+        }
+        .apply(&mut project, &testing::sources())
+        .unwrap();
+        let part = NotePart::from_clips(&project, project.tracks[0].pattern_clips(), guitar);
+        let high: Vec<_> = part.notes.iter().filter(|note| note.pitch == 81).collect();
+        assert!(high[1].tone == high[0].tone.taken(1));
+
+        let whole = render(&project, 512);
+        assert!(whole.iter().any(|sample| sample.abs() > 0.05));
+        assert!(render(&project, 64) == whole);
+        let mut split = project.clone();
+        Edit::SplitClip {
+            clip: 1,
+            at: 60_000,
+        }
+        .apply(&mut split, &testing::sources())
+        .unwrap();
+        assert!(render(&split, 512) == whole);
     }
 
     #[test]

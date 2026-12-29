@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use crate::files::source::Sources;
 use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
+use crate::model::guitar::{Guitar, GuitarPreset};
 use crate::model::instrument::{DrumSound, Instrument};
 use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
@@ -59,6 +60,8 @@ pub enum Edit {
     AddSynthTrack,
     /// The same with a piano.
     AddPianoTrack,
+    /// The same with a guitar.
+    AddGuitarTrack,
     DeleteTrack {
         track: TrackId,
     },
@@ -224,6 +227,14 @@ pub enum Edit {
         track: TrackId,
         preset: PianoPreset,
     },
+    SetGuitar {
+        track: TrackId,
+        guitar: Guitar,
+    },
+    SetGuitarPreset {
+        track: TrackId,
+        preset: GuitarPreset,
+    },
 
     SetEqualizer {
         track: TrackId,
@@ -278,6 +289,7 @@ impl Edit {
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
             Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
+            Edit::SetGuitar { track, .. } => Some(format!("guitar {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
             Edit::SetSend { track, send, .. } => Some(format!("send {track} {send:?}")),
@@ -311,6 +323,8 @@ impl Edit {
                 | Edit::SetSynthPreset { .. }
                 | Edit::SetPiano { .. }
                 | Edit::SetPianoPreset { .. }
+                | Edit::SetGuitar { .. }
+                | Edit::SetGuitarPreset { .. }
                 | Edit::SetEqualizer { .. }
                 | Edit::SetCompressor { .. }
                 | Edit::SetEffectsPreset { .. }
@@ -347,6 +361,7 @@ impl Edit {
             Edit::AddDrumTrack => patterns::add_drum_track(project),
             Edit::AddSynthTrack => patterns::add_synth_track(project),
             Edit::AddPianoTrack => patterns::add_piano_track(project),
+            Edit::AddGuitarTrack => patterns::add_guitar_track(project),
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
                 project.tracks.retain(|other| other.id != track);
@@ -440,6 +455,12 @@ impl Edit {
             }
             Edit::SetPianoPreset { track, preset } => {
                 *patterns::melodic(project, track)? = Instrument::Piano(preset.piano());
+            }
+            Edit::SetGuitar { track, guitar } => {
+                *patterns::guitar(project, track)? = guitar.limited();
+            }
+            Edit::SetGuitarPreset { track, preset } => {
+                *patterns::melodic(project, track)? = Instrument::Guitar(preset.guitar());
             }
 
             Edit::SetEqualizer { track, equalizer } => {

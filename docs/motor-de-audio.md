@@ -151,8 +151,26 @@ Son grabaciones de un piano de cola: una cada tres semitonos, con cuatro fuerzas
   mezclar.
 - La fuerza de la nota elige la grabación. Las alturas que no se grabaron usan la más
   cercana, un poco más rápida o más lenta.
+- `Recording` (`instruments/recording.rs`) guarda cada nota grabada y la lee en
+  cualquier punto. La usan el piano y la guitarra.
 - `Melodic` (`instruments/melodic.rs`) reúne los instrumentos que tocan notas. Quien
   mezcla no pregunta cuál es.
+
+## Guitarra
+
+Tres guitarras grabadas: acero, nailon y jazz (`assets/guitars/`, con la licencia de
+cada una en su `LEEME.md`). No van dentro del programa: son archivos junto a él.
+
+- `src-tauri` dice dónde están con `guitar::set_folder`. Sin eso, como en las pruebas,
+  se usan las del código fuente.
+- `guitar::prepare` lee solo la guitarra pedida. Si falta, el proyecto se abre igual, con
+  un aviso, y esa pista queda en silencio.
+- Ninguna cuerda suena dos veces igual: `Tone::taken` elige otra toma cada vez que se
+  repite una nota. La de jazz tiene varias; en las otras, las notas vecinas prestan la
+  suya, más rápida o más lenta.
+- En una canción las repeticiones se cuentan desde el inicio (`note_part.rs`), así que una
+  nota suena igual se empiece donde se empiece. En vivo las cuenta `Keys`.
+- La fuerza elige la grabación si hay varias, y además aclara u opaca el sonido.
 
 ## Tocar en vivo
 

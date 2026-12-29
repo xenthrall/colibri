@@ -136,7 +136,20 @@ export interface Piano {
   release: number;
 }
 
-export type Melodic = ({ type: "synth" } & Synth) | ({ type: "piano" } & Piano);
+export type GuitarPreset = "steel" | "nylon" | "jazz";
+
+/** What each value does is explained in `model/guitar.rs`. */
+export interface Guitar {
+  preset: GuitarPreset;
+  brightness: number;
+  dynamics: number;
+  release: number;
+}
+
+export type Melodic =
+  | ({ type: "synth" } & Synth)
+  | ({ type: "piano" } & Piano)
+  | ({ type: "guitar" } & Guitar);
 export type Instrument = DrumKit | Melodic;
 
 /** What a person does with a keyboard. */
@@ -366,6 +379,7 @@ export type Edit =
   | { type: "addDrumTrack" }
   | { type: "addSynthTrack" }
   | { type: "addPianoTrack" }
+  | { type: "addGuitarTrack" }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -403,6 +417,8 @@ export type Edit =
   | { type: "setSynthPreset"; track: number; preset: SynthPreset }
   | { type: "setPiano"; track: number; piano: Piano }
   | { type: "setPianoPreset"; track: number; preset: PianoPreset }
+  | { type: "setGuitar"; track: number; guitar: Guitar }
+  | { type: "setGuitarPreset"; track: number; preset: GuitarPreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }
   | { type: "setCompressor"; track: number; compressor: Compressor }
   | { type: "setEffectsPreset"; track: number; preset: EffectsPreset }

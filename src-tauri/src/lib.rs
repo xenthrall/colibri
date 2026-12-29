@@ -4,6 +4,7 @@ mod window;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use colibri_audio::instruments::guitar;
 use colibri_audio::studio::Studio;
 use commands::App;
 use tauri::{Manager, RunEvent};
@@ -14,6 +15,7 @@ pub fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            guitar::set_folder(app.path().resource_dir()?.join("guitars"));
             let folder = app.path().app_config_dir()?;
             std::fs::create_dir_all(&folder)?;
             let studio = Studio::new(folder.join("settings.json"));

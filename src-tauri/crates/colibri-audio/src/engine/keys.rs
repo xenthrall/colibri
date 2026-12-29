@@ -105,6 +105,8 @@ pub struct Keys {
     before: Option<Sound>,
     keys: Vec<Key>,
     pedal: bool,
+    /// How many times each pitch has been played.
+    takes: [usize; MAX_PITCH as usize + 1],
     memory: Memory,
     limiter: Limiter,
     notes: Vec<[f32; 2]>,
@@ -118,6 +120,7 @@ impl Keys {
             before: None,
             keys: Vec::new(),
             pedal: false,
+            takes: [0; MAX_PITCH as usize + 1],
             memory: Memory::default(),
             notes: Vec::new(),
         }
@@ -161,7 +164,9 @@ impl Keys {
             sample_rate,
             ..
         } = self.sound;
-        let mut tone = instrument.tone(pitch, velocity, sample_rate);
+        let take = &mut self.takes[usize::from(pitch)];
+        let mut tone = instrument.tone(pitch, velocity, sample_rate).taken(*take);
+        *take += 1;
         if tone.glides() {
             // One note at a time, and each one comes from the previous.
             if let Some(last) = self.keys.iter().rfind(|key| key.held.is_none()) {

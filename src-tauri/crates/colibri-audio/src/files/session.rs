@@ -18,7 +18,7 @@ use crate::engine::mix::SoundBank;
 use crate::engine::resample::resample;
 use crate::files::migrate::{self, FORMAT_VERSION};
 use crate::files::source::{Source, Sources};
-use crate::instruments::piano;
+use crate::instruments::melodic::Melodic;
 use crate::model::edit::Edit;
 use crate::model::history::History;
 use crate::model::project::{Clip, Fade, Project, TrackId};
@@ -123,8 +123,14 @@ impl Session {
 
         session.load_sources();
         session.recover_recording();
-        if session.project.uses_piano() {
-            piano::prepare();
+        for instrument in session.project.instruments().filter_map(Melodic::of) {
+            // Without a guitar the song can still be opened.
+            if let Err(error) = instrument.prepare() {
+                let notice = error.to_string();
+                if !session.notices.contains(&notice) {
+                    session.notices.push(notice);
+                }
+            }
         }
         Ok(session)
     }
@@ -427,6 +433,7 @@ mod tests {
     use super::*;
     use crate::files::wav::Audio;
     use crate::model::effects::{Mixer, TrackEffects};
+    use crate::model::instrument::Instrument;
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::model::piano::PianoPreset;
     use crate::testing::RATE;
@@ -629,7 +636,7 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 6"));
+        assert!(read().contains("\"version\": 7"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -744,8 +751,29 @@ mod tests {
             .unwrap();
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
-        assert!(opened.project().uses_piano());
+        let is_piano = |instrument: &Instrument| matches!(instrument, Instrument::Piano(_));
+        assert!(opened.project().instruments().any(is_piano));
         assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_guitar_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v6.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
+
+        session.edit(&Edit::AddGuitarTrack).unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        let is_guitar = |instrument: &Instrument| matches!(instrument, Instrument::Guitar(_));
+        assert!(opened.project().instruments().any(is_guitar));
     }
 
     #[test]

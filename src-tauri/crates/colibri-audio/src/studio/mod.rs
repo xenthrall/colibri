@@ -22,8 +22,10 @@ use crate::engine::player::{Player, Start};
 use crate::engine::sequencer::Plan;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
+use crate::instruments::{guitar, piano};
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
+use crate::model::guitar::GuitarPreset;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
 use crate::settings::Settings;
@@ -260,6 +262,18 @@ impl Studio {
     }
 
     // ----- Editing
+
+    /// Reads the recordings that an edit needs, which takes a moment. It does
+    /// not need the studio, so nothing else waits.
+    pub fn prepare(edit: &Edit) -> Result<()> {
+        match *edit {
+            Edit::AddPianoTrack | Edit::SetPianoPreset { .. } => piano::prepare(),
+            Edit::AddGuitarTrack => guitar::prepare(GuitarPreset::Steel)?,
+            Edit::SetGuitarPreset { preset, .. } => guitar::prepare(preset)?,
+            _ => {}
+        }
+        Ok(())
+    }
 
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {
         if self.is_recording() && !edit.allowed_while_recording() {

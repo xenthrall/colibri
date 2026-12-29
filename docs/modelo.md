@@ -1,7 +1,7 @@
 # Modelo y archivos
 
 El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs`, `synth.rs`,
-`piano.rs`, `effects.rs` y `tempo.rs`.
+`piano.rs`, `guitar.rs`, `effects.rs` y `tempo.rs`.
 Los tipos de `src/lib/types.ts` son su reflejo: se cambian juntos.
 
 ## Dos unidades de tiempo

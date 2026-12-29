@@ -12,6 +12,7 @@ import type {
   Pattern,
   PatternClip,
   PatternStatus,
+  GuitarPreset,
   PianoPreset,
   PlayedNotes,
   Project,
@@ -409,7 +410,7 @@ class Studio {
     const last = tracks?.find(({ id }) => id === this.lastIds?.track);
     const track = last ?? tracks?.[0];
     if (track) this.openEditor(track.id, last && this.lastIds?.pattern);
-    else this.notify("Agrega una caja de ritmos, un piano o un sintetizador para editar sus notas.");
+    else this.notify("Agrega una caja de ritmos o un instrumento para editar sus notas.");
   };
 
   closeEditor = () => {
@@ -426,22 +427,25 @@ class Studio {
     this.mixerOpen = true;
   }
 
-  addInstrument = async (type: "addDrumTrack" | "addSynthTrack" | "addPianoTrack") => {
+  addInstrument = async (
+    type: "addDrumTrack" | "addSynthTrack" | "addPianoTrack" | "addGuitarTrack",
+  ) => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
-    const added =
-      type === "addPianoTrack" ? await this.preparingPiano({ type }) : await this.edit({ type });
-    if (!added) return;
+    const recorded = type === "addPianoTrack" || type === "addGuitarTrack";
+    if (!(await (recorded ? this.editSlowly({ type }) : this.edit({ type })))) return;
     const track = this.project?.tracks.at(-1);
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
     if (track) this.openEditor(track.id, created?.id);
   };
 
   choosePiano = (track: number, preset: PianoPreset) =>
-    this.preparingPiano({ type: "setPianoPreset", track, preset });
+    this.editSlowly({ type: "setPianoPreset", track, preset });
+  chooseGuitar = (track: number, preset: GuitarPreset) =>
+    this.editSlowly({ type: "setGuitarPreset", track, preset });
 
-  /** The first piano of the session takes a moment: its recordings are read. */
-  private async preparingPiano(edit: Edit) {
-    this.busy = "Preparando el piano…";
+  /** The first time in the session an instrument reads its recordings. */
+  private async editSlowly(edit: Edit) {
+    this.busy = "Preparando el instrumento…";
     const done = await this.edit(edit);
     this.busy = "";
     return done;

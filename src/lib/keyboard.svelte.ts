@@ -68,7 +68,7 @@ class Keyboard {
 
   toggle = () => {
     if (this.track === null) {
-      return studio.notify("Abre un piano o un sintetizador para tocarlo con el teclado.");
+      return studio.notify("Abre un piano, una guitarra o un sintetizador para tocarlo con el teclado.");
     }
     this.wanted = !this.wanted;
     if (!this.wanted) this.releaseAll();

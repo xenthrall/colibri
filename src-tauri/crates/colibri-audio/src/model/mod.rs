@@ -3,6 +3,7 @@
 
 pub mod edit;
 pub mod effects;
+pub mod guitar;
 pub mod history;
 pub mod instrument;
 pub mod key;

@@ -2,6 +2,7 @@
 //! ticks.
 
 use super::Step;
+use crate::model::guitar::{Guitar, GuitarPreset};
 use crate::model::instrument::{DrumKit, Instrument};
 use crate::model::pattern::{ExamplePattern, Note, Pattern, PatternId, PatternKind};
 use crate::model::piano::{Piano, PianoPreset};
@@ -32,6 +33,12 @@ pub fn add_synth_track(project: &mut Project) {
 pub fn add_piano_track(project: &mut Project) {
     let instrument = Instrument::Piano(PianoPreset::Concert.piano());
     project.add_instrument_track("Piano".into(), instrument);
+    add(project, PatternKind::Melody);
+}
+
+pub fn add_guitar_track(project: &mut Project) {
+    let instrument = Instrument::Guitar(GuitarPreset::Steel.guitar());
+    project.add_instrument_track("Guitarra".into(), instrument);
     add(project, PatternKind::Melody);
 }
 
@@ -116,6 +123,13 @@ pub fn piano(project: &mut Project, track: TrackId) -> Result<&mut Piano> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Piano(piano) => Ok(piano),
         _ => Err(Error::Invalid("Esa pista no es un piano.")),
+    }
+}
+
+pub fn guitar(project: &mut Project, track: TrackId) -> Result<&mut Guitar> {
+    match project.track_mut(track)?.instrument_mut()? {
+        Instrument::Guitar(guitar) => Ok(guitar),
+        _ => Err(Error::Invalid("Esa pista no es una guitarra.")),
     }
 }
 

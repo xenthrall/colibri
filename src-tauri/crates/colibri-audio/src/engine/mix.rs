@@ -96,6 +96,10 @@ impl Mix {
                 let instrument = Melodic::Piano(*piano);
                 Part::Notes(NotePart::repeating(project, pattern, instrument))
             }
+            Instrument::Guitar(guitar) => {
+                let instrument = Melodic::Guitar(*guitar);
+                Part::Notes(NotePart::repeating(project, pattern, instrument))
+            }
         };
         Ok(Self::with_tracks(
             project,
@@ -227,6 +231,10 @@ impl Part {
                 }
                 Instrument::Piano(piano) => {
                     let instrument = Melodic::Piano(*piano);
+                    Part::Notes(NotePart::from_clips(project, clips, instrument))
+                }
+                Instrument::Guitar(guitar) => {
+                    let instrument = Melodic::Guitar(*guitar);
                     Part::Notes(NotePart::from_clips(project, clips, instrument))
                 }
             },

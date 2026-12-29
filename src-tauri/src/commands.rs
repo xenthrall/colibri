@@ -11,7 +11,6 @@ use crate::window;
 use colibri_audio::engine::devices::{self, InputDevice};
 use colibri_audio::engine::keys::KeyEvent;
 use colibri_audio::files::session::{self, Session};
-use colibri_audio::instruments::piano;
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::Equalizer;
 use colibri_audio::model::pattern::PatternId;
@@ -274,10 +273,7 @@ fn file_name(path: &Path) -> String {
 
 #[tauri::command(async)]
 pub fn edit(app: State<'_, App>, edit: Edit) -> Result<StudioState> {
-    if matches!(edit, Edit::AddPianoTrack | Edit::SetPianoPreset { .. }) {
-        // It takes a moment the first time.
-        piano::prepare();
-    }
+    Studio::prepare(&edit).map_err(text)?;
     app.change(|studio| studio.edit(&edit))
 }
 

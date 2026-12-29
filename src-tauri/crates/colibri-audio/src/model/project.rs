@@ -310,14 +310,11 @@ impl Project {
             .ok_or(Error::UnknownTrack)
     }
 
-    pub fn uses_piano(&self) -> bool {
-        let is_piano = |track: &Track| {
-            let TrackContent::Instrument { instrument, .. } = &track.content else {
-                return false;
-            };
-            matches!(instrument, Instrument::Piano(_))
-        };
-        self.tracks.iter().any(is_piano)
+    pub fn instruments(&self) -> impl Iterator<Item = &Instrument> {
+        self.tracks.iter().filter_map(|track| match &track.content {
+            TrackContent::Instrument { instrument, .. } => Some(instrument),
+            TrackContent::Audio { .. } => None,
+        })
     }
 
     pub fn pattern(&self, id: PatternId) -> Result<&Pattern> {

@@ -1,26 +1,30 @@
+<!-- The settings of the instruments that are made of recordings. -->
 <script lang="ts">
   import Knobs from "$lib/components/ui/Knobs.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
+  import { CREDITS } from "$lib/melodic";
   import { studio } from "$lib/studio.svelte";
   import { formatPercent, formatTime } from "$lib/units";
-  import type { Piano, Track } from "$lib/types";
+  import type { Guitar, Piano, Track } from "$lib/types";
 
-  let { track, piano }: { track: Track; piano: Piano } = $props();
+  type Recorded = ({ type: "piano" } & Piano) | ({ type: "guitar" } & Guitar);
 
-  const change = (changes: Partial<Piano>) =>
-    studio.editContinuously({
-      type: "setPiano",
-      track: track.id,
-      piano: { ...piano, ...changes },
-    });
+  let { track, instrument }: { track: Track; instrument: Recorded } = $props();
+
+  const change = (changes: Partial<Pick<Recorded, "brightness" | "dynamics" | "release">>) =>
+    studio.editContinuously(
+      instrument.type === "piano"
+        ? { type: "setPiano", track: track.id, piano: { ...instrument, ...changes } }
+        : { type: "setGuitar", track: track.id, guitar: { ...instrument, ...changes } },
+    );
 </script>
 
 <div class="max-w-xl">
-  <Knobs title="Piano" hint="Cómo responde el piano">
+  <Knobs title="Ajustes" hint="Cómo responde el instrumento">
     <NamedSlider
       name="Brillo"
       hint="De un sonido apagado a uno claro"
-      value={piano.brightness}
+      value={instrument.brightness}
       min={0}
       max={1}
       resetTo={0.5}
@@ -30,7 +34,7 @@
     <NamedSlider
       name="Dinámica"
       hint="Cuánta diferencia de volumen hay entre tocar suave y tocar fuerte"
-      value={piano.dynamics}
+      value={instrument.dynamics}
       min={0}
       max={1}
       resetTo={0.5}
@@ -39,8 +43,8 @@
     />
     <NamedSlider
       name="Apagado"
-      hint="Lo que tarda en callar la nota al soltar la tecla"
-      value={piano.release}
+      hint="Lo que tarda en callar la nota al soltarla"
+      value={instrument.release}
       min={0.05}
       max={3}
       resetTo={0.25}
@@ -50,7 +54,4 @@
     />
   </Knobs>
 </div>
-<p class="text-label text-faint">
-  Grabaciones de un piano de cola: Salamander Grand Piano, de Alexander Holm (CC BY 3.0),
-  adaptadas para Colibrí.
-</p>
+<p class="text-label text-faint">{CREDITS[instrument.preset]}</p>
