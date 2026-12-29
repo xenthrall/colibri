@@ -2,10 +2,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { t } from "./i18n/index.svelte";
 import type {
   Demo,
   Edit,
   Equalizer,
+  Exported,
   InputDevice,
   KeyEvent,
   Presets,
@@ -22,9 +24,14 @@ type Chosen<T> = Promise<T | null>;
 export const getState = (): Changed => invoke("state");
 export const getStatus = (): Promise<Status> => invoke("status");
 
-export const newProject = (): Chosen<StudioState> => invoke("new_project");
+export const newProject = (): Chosen<StudioState> =>
+  invoke("new_project", {
+    title: t.dialogs.newProject,
+    name: t.names.project,
+    track: t.names.track(1),
+  });
 export const openProject = (folder: string | null): Chosen<StudioState> =>
-  invoke("open_project", { folder });
+  invoke("open_project", { folder, title: t.dialogs.openProject });
 export const demos = (): Promise<Demo[]> => invoke("demos");
 export const openDemo = (name: string): Changed => invoke("open_demo", { name });
 export const save = (): Changed => invoke("save");
@@ -32,8 +39,10 @@ export const importAudio = (
   paths: string[] | null,
   track: number | null,
   at: number,
-): Chosen<StudioState> => invoke("import_audio", { paths, track, at });
-export const exportMix = (): Chosen<string> => invoke("export_mix");
+): Chosen<StudioState> =>
+  invoke("import_audio", { paths, track, at, title: t.dialogs.importAudio });
+export const exportMix = (): Chosen<Exported> =>
+  invoke("export_mix", { title: t.dialogs.exportMix });
 
 export const edit = (edit: Edit): Changed => invoke("edit", { edit });
 export const undo = (): Changed => invoke("undo");
@@ -51,7 +60,9 @@ export const recordKeys = (track: number, pattern: number, grid: number | null):
 export const pause = (): Changed => invoke("pause");
 export const stop = (): Changed => invoke("stop");
 export const seek = (position: number): Promise<void> => invoke("seek", { position });
-export const record = (): Changed => invoke("record");
+/** `track` is the name of the new one, if none is armed. */
+export const record = (track: string): Changed =>
+  invoke("record", { names: { track, file: t.names.recordingFile } });
 export const arm = (track: number | null): Changed => invoke("arm", { track });
 
 export const inputDevices = (): Promise<InputDevice[]> => invoke("input_devices");

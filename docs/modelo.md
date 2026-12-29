@@ -84,7 +84,7 @@ su valor por defecto sin perder los demás.
    prueba que lo abra.
 
 Un proyecto migrado no se reescribe hasta que el usuario guarda. Uno de una
-versión más nueva se rechaza con un mensaje claro.
+versión más nueva se rechaza con un error propio.
 
 Un campo opcional con valor por defecto no necesita versión nueva si las versiones
 anteriores pueden ignorarlo sin perder nada.

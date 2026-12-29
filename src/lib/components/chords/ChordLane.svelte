@@ -1,6 +1,7 @@
 <!-- The chords along the pattern. Each beat is a place where one can begin.
      With the keyboard: arrows to move and Delete to remove. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { ticksPerBeat, ticksPerBar } from "$lib/music";
   import { chordLabel, chordTitle } from "$lib/strumming";
   import { studio } from "$lib/studio.svelte";
@@ -56,7 +57,7 @@
   class="lane"
   role="toolbar"
   tabindex="-1"
-  aria-label="Acordes del patrón"
+  aria-label={t.chords.lane}
   {onkeydown}
 >
   {#each { length: beats }, index}
@@ -68,10 +69,11 @@
       data-beat={index}
       tabindex={tick === cursor ? 0 : -1}
       aria-pressed={tick === cursor}
-      aria-label="Compás {Math.floor(tick / bar) + 1}, tiempo {(tick % bar) / beat + 1}{sounding
-        ? `: ${chordTitle(sounding.chord)}`
-        : ''}"
-      title="Elegir este lugar para el próximo acorde"
+      aria-label={[
+        t.chords.placeLabel(Math.floor(tick / bar) + 1, (tick % bar) / beat + 1),
+        ...(sounding ? [chordTitle(sounding.chord)] : []),
+      ].join(": ")}
+      title={t.chords.choosePlace}
       onclick={() => onmove(tick)}
     >
       {#if tick % bar === 0}<span class="digits number">{tick / bar + 1}</span>{/if}

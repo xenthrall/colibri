@@ -318,6 +318,7 @@ mod tests {
     use super::*;
     use crate::engine::mix::Mix;
     use crate::model::edit::Edit;
+    use crate::model::edit::NewInstrument;
     use crate::model::guitar::GuitarPreset;
     use crate::model::strumming::{Chord, ChordKind, PlacedChord, Stroke, Strumming};
     use crate::model::synth::SynthPreset;
@@ -410,9 +411,9 @@ mod tests {
             ..Strumming::default()
         };
         strumming.strokes[10] = Stroke::Muted;
-        Studio::prepare(&Edit::AddChordTrack).unwrap();
+        Studio::prepare(&testing::new_track(NewInstrument::Chords)).unwrap();
         for edit in [
-            Edit::AddChordTrack,
+            testing::new_track(NewInstrument::Chords),
             Edit::DeleteTrack { track: 1 },
             Edit::SetStrumming {
                 pattern: 2,

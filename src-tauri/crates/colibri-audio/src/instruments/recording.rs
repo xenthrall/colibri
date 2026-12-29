@@ -83,15 +83,15 @@ pub struct Note {
 
 impl Set {
     /// Each file is called `040-2-3.ogg`: pitch 40, second strength, third
-    /// take. `missing` explains what happens if they are not there.
-    pub fn read(name: &str, missing: &'static str) -> Result<Self> {
+    /// take. `missing` is the error if they are not there.
+    pub fn read(name: &str, missing: &Error) -> Result<Self> {
         let source = || Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
         let folder = FOLDER.get().cloned().unwrap_or_else(source).join(name);
         Self::read_folder(&folder, missing)
     }
 
-    fn read_folder(folder: &Path, missing: &'static str) -> Result<Self> {
-        let files = std::fs::read_dir(folder).map_err(|_| Error::Invalid(missing))?;
+    fn read_folder(folder: &Path, missing: &Error) -> Result<Self> {
+        let files = std::fs::read_dir(folder).map_err(|_| missing.clone())?;
         let mut files: Vec<_> = files
             .flatten()
             .filter_map(|file| Some((place(&file.path())?, file.path())))
@@ -136,7 +136,7 @@ impl Set {
             last = Some((pitch, layer));
         }
         if notes.is_empty() {
-            return Err(Error::Invalid(missing));
+            return Err(missing.clone());
         }
         Ok(Self { notes })
     }
@@ -163,7 +163,13 @@ mod tests {
     fn without_its_files_an_instrument_says_so() {
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("LICENSE.txt"), "").unwrap();
-        assert!(Set::read_folder(folder.path(), "Faltan").is_err());
-        assert!(Set::read_folder(&folder.path().join("steel"), "Faltan").is_err());
+        assert!(Set::read_folder(folder.path(), &Error::GuitarRecordingsMissing).is_err());
+        assert!(
+            Set::read_folder(
+                &folder.path().join("steel"),
+                &Error::GuitarRecordingsMissing
+            )
+            .is_err()
+        );
     }
 }

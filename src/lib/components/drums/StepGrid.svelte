@@ -2,6 +2,7 @@
      off and dragging paints. With the keyboard: arrows, Enter + or − and, for
      rolls, the numbers from 1 to 4. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { DRUM_SOUNDS } from "$lib/drums";
   import { TICKS_PER_STEP } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
@@ -165,7 +166,7 @@
   class="grid min-w-0 flex-1 touch-none grid-rows-(--rows) content-start gap-y-px overflow-x-auto pb-1"
   role="grid"
   tabindex="-1"
-  aria-label="Pasos de {pattern.name}"
+  aria-label={t.drums.stepsOf(pattern.name)}
   {onpointerdown}
   {onpointermove}
   onpointerup={finish}
@@ -179,7 +180,8 @@
     if (row && step) focused = { row: Number(row), step: Number(step) };
   }}
 >
-  {#each DRUM_SOUNDS as { sound, name }, row (sound)}
+  {#each DRUM_SOUNDS as { sound }, row (sound)}
+    {const name = $derived(t.drums.sounds[sound])}
     <div class={["flex", { unheard: !isHeard(sound) }]} role="row" aria-label={name}>
       {#each { length: steps }, step}
         {const { velocity, hits } = $derived(stepOf(sound, step))}
@@ -200,10 +202,11 @@
           role="gridcell"
           tabindex={focused.row === row && focusStep === step ? 0 : -1}
           aria-selected={velocity > 0}
-          aria-label="{name}, paso {step + 1}{velocity ? `, intensidad ${velocity}${hits > 1 ? `, redoble de ${hits}` : ''}` : ''}"
-          title={velocity
-            ? `Intensidad ${velocity}${hits > 1 ? `, redoble de ${hits}` : ""}. Mayús + clic le pone lo elegido arriba`
-            : undefined}
+          aria-label={[
+            t.drums.step(name, step + 1),
+            ...(velocity ? [t.drums.stepDetail(velocity, hits)] : []),
+          ].join(", ")}
+          title={velocity ? t.drums.stepHint(velocity, hits) : undefined}
         >
           {#if velocity > 0 && hits > 1}
             {#each { length: hits }, hit (hit)}<span></span>{/each}

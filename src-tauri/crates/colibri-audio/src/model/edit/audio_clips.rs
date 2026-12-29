@@ -54,7 +54,9 @@ pub fn trim_end(project: &mut Project, sources: &Sources, clip: ClipId, to: u64)
     let clip = find(project, clip)?;
     let source_length = sources
         .get(&clip.source)
-        .ok_or_else(|| Error::UnknownSource(clip.source.clone()))?
+        .ok_or_else(|| Error::UnknownSource {
+            name: clip.source.clone(),
+        })?
         .frames();
     let earliest = clip.timeline_start + MIN_CLIP_LENGTH;
     let latest = clip.timeline_start + source_length.saturating_sub(clip.source_start);

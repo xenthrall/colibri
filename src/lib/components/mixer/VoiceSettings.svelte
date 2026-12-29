@@ -3,6 +3,7 @@
   import EffectSection from "$lib/components/mixer/EffectSection.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import { chosenIn } from "$lib/track-sound";
   import type { VoiceChange } from "$lib/types";
@@ -13,7 +14,6 @@
     MAX_PITCH,
     MAX_TIMBRE,
     MIN_TIMBRE,
-    VOICE_PRESETS,
   } from "$lib/voice";
 
   let { track, voice }: { track: number; voice: VoiceChange } = $props();
@@ -28,25 +28,25 @@
 
 <EffectSection
   stage="voice"
-  title="Cambiar la voz"
-  name="el cambio de voz"
+  title={t.voice.change}
+  name={t.voice.theChange}
   on={voice.enabled}
   ontoggle={() => change({ enabled: !voice.enabled })}
 >
   {#snippet starts()}
     <Choices
-      label="Voces para empezar"
-      options={VOICE_PRESETS}
+      label={t.voice.voices}
+      options={t.voice.presets}
       chosen={chosenIn(studio.presets?.voice, voice)}
-      hint={(name) => `Empezar desde «${name}»: cambia el tono, el timbre y el aire`}
+      hint={t.voice.startFrom}
       onchoose={(preset) => studio.edit({ type: "setVoicePreset", track, preset })}
     />
   {/snippet}
 
   <div class="grid grid-cols-3 gap-3">
     <NamedSlider
-      name="Tono"
-      hint="Qué tan aguda es la voz. Con 12 semitonos sigue afinada con la canción"
+      name={t.voice.pitch}
+      hint={t.voice.pitchHint}
       value={voice.pitch}
       min={-MAX_PITCH}
       max={MAX_PITCH}
@@ -56,8 +56,8 @@
       onslide={(pitch) => change({ pitch })}
     />
     <NamedSlider
-      name="Timbre"
-      hint="El tamaño de la boca y la garganta. Más alto suena a una persona más pequeña"
+      name={t.voice.timbre}
+      hint={t.voice.timbreHint}
       value={voice.timbre}
       min={MIN_TIMBRE}
       max={MAX_TIMBRE}
@@ -67,8 +67,8 @@
       onslide={(timbre) => change({ timbre })}
     />
     <NamedSlider
-      name="Aire"
-      hint="Un soplo que acompaña a la voz"
+      name={t.voice.breath}
+      hint={t.voice.breathHint}
       value={voice.air}
       min={0}
       max={1}

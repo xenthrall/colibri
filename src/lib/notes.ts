@@ -1,46 +1,32 @@
-// What the piano roll knows about notes: their names, their scales and how a
+// What the piano roll knows about notes: their scales and how a
 // group of them moves. Nothing here changes the song.
+import { language } from "./i18n/index.svelte";
 import type { Key, Note, Scale } from "./types";
 
 export const PITCHES = 128;
 /** A note can be shortened up to a sixty-fourth, even without the grid. */
 export const MIN_NOTE = 60;
 
-export const NOTE_NAMES = [
-  "Do",
-  "Do♯",
-  "Re",
-  "Re♯",
-  "Mi",
-  "Fa",
-  "Fa♯",
-  "Sol",
-  "Sol♯",
-  "La",
-  "La♯",
-  "Si",
-];
-
 /** Semitones above the root. */
-export const SCALES: Record<Scale, { name: string; steps: number[] }> = {
-  major: { name: "mayor", steps: [0, 2, 4, 5, 7, 9, 11] },
-  minor: { name: "menor", steps: [0, 2, 3, 5, 7, 8, 10] },
-  harmonicMinor: { name: "menor armónica", steps: [0, 2, 3, 5, 7, 8, 11] },
-  dorian: { name: "dórica", steps: [0, 2, 3, 5, 7, 9, 10] },
-  majorPentatonic: { name: "pentatónica mayor", steps: [0, 2, 4, 7, 9] },
-  minorPentatonic: { name: "pentatónica menor", steps: [0, 3, 5, 7, 10] },
-  blues: { name: "blues", steps: [0, 3, 5, 6, 7, 10] },
+export const SCALES: Record<Scale, number[]> = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  majorPentatonic: [0, 2, 4, 7, 9],
+  minorPentatonic: [0, 3, 5, 7, 10],
+  blues: [0, 3, 5, 6, 7, 10],
 };
 
-/** `Do4` is the middle C. */
+/** `Do4` or `C4` is the middle C. */
 export function noteName(pitch: number): string {
-  return `${NOTE_NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+  return `${language.notes[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
 }
 
 export const isBlackKey = (pitch: number) => [1, 3, 6, 8, 10].includes(pitch % 12);
 
 export function inKey(pitch: number, key: Key): boolean {
-  return SCALES[key.scale].steps.includes((pitch - key.root + 12) % 12);
+  return SCALES[key.scale].includes((pitch - key.root + 12) % 12);
 }
 
 /** The closest pitch of the key, from this one down. */

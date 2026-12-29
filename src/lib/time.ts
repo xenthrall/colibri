@@ -1,4 +1,5 @@
 // Samples are the truth; seconds only exist here, to be read by people.
+import { formatDecimal } from "./units";
 
 /** `02:07.350` */
 export function formatClock(samples: number, sampleRate: number): string {
@@ -10,7 +11,7 @@ export function formatClock(samples: number, sampleRate: number): string {
 
 /** `13,60 s` */
 export function formatLength(samples: number, sampleRate: number): string {
-  return `${(samples / sampleRate).toFixed(2).replace(".", ",")} s`;
+  return `${formatDecimal(samples / sampleRate, 2)} s`;
 }
 
 function pad(value: number, width: number): string {

@@ -5,7 +5,7 @@
     options: Record<Option, string>;
     /** `null` if it is none of them. Without it, they are only actions. */
     chosen?: Option | null;
-    hint: (name: string) => string;
+    hint: (name: string, option: Option) => string;
     onchoose: (option: Option) => unknown;
   }
 
@@ -24,7 +24,7 @@
           ? "bg-violet text-on-violet"
           : "bg-raised text-muted hover:bg-hover hover:text-ink",
       ]}
-      title={hint(name)}
+      title={hint(name, option)}
       aria-pressed={chosen === undefined ? undefined : option === chosen}
       onclick={() => onchoose(option)}>{name}</button
     >

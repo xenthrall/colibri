@@ -1,6 +1,7 @@
 <!-- One bar of the right hand, which repeats in every bar. A click writes the
      chosen stroke, or erases it if it was already there. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { TICKS_PER_STEP } from "$lib/music";
   import { STROKES } from "$lib/strumming";
   import { studio } from "$lib/studio.svelte";
@@ -50,22 +51,22 @@
   class="flex shrink-0"
   role="toolbar"
   tabindex="-1"
-  aria-label="Rasgueo de cada compás"
+  aria-label={t.chords.strumming}
   {onkeydown}
 >
   {#each strokes as stroke, step (step)}
-    {const known = $derived(stroke === "rest" ? null : STROKES[stroke])}
+    {const known = $derived(stroke === "rest" ? null : stroke)}
     <button
       type="button"
       class={["step", { on: known, group: step % 4 === 0 && step > 0, playing: step === playing }]}
       data-step={step}
       tabindex={step === focused ? 0 : -1}
-      aria-label="Paso {step + 1}: {known?.name ?? 'nada'}"
+      aria-label={t.chords.step(step + 1, known ? t.chords.strokes[known] : undefined)}
       title={known
-        ? `${known.name}. ${known.hint}`
-        : `Clic para escribir «${STROKES[brush].name}»`}
+        ? `${t.chords.strokes[known]}. ${t.chords.strokeHints[known]}`
+        : t.chords.writeStroke(t.chords.strokes[brush])}
       onfocus={() => (wanted = step)}
-      onclick={() => onwrite(step, stroke === brush ? "rest" : brush)}>{known?.mark ?? ""}</button
+      onclick={() => onwrite(step, stroke === brush ? "rest" : brush)}>{known ? STROKES[known] : ""}</button
     >
   {/each}
 </div>

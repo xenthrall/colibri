@@ -30,7 +30,7 @@ pub fn decode_embedded(name: &str, bytes: &'static [u8]) -> Result<Audio> {
 
 fn decode_source(path: &Path, source: Box<dyn MediaSource>) -> Result<Audio> {
     let failed = |error: SymphoniaError| read_error(path, error);
-    let unsupported = || Error::file("importar el archivo", "no contiene audio compatible");
+    let unsupported = || Error::NotAudio;
 
     let stream = MediaSourceStream::new(source, Default::default());
     let mut hint = Hint::new();

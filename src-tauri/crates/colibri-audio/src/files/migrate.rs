@@ -14,13 +14,9 @@ pub const FORMAT_VERSION: u64 = 13;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
-    let version = version.ok_or(Error::Invalid(
-        "El archivo del proyecto está dañado: no dice su versión.",
-    ))?;
+    let version = version.ok_or(Error::DamagedProject)?;
     if version > FORMAT_VERSION {
-        return Err(Error::Invalid(
-            "Este proyecto se creó con una versión más nueva de Colibrí.",
-        ));
+        return Err(Error::NewerProject);
     }
 
     if version < 2 {

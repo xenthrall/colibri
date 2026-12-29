@@ -6,6 +6,7 @@
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import { untrack } from "svelte";
   import PianoKeys from "$lib/components/piano/PianoKeys.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { formatBar, ticksPerBar, ticksPerBeat } from "$lib/music";
   import { keyboard } from "$lib/keyboard.svelte";
   import type { NoteEditor } from "$lib/note-editor.svelte";
@@ -395,7 +396,7 @@
   const spoken = $derived.by(() => {
     const [note] = editor.selection;
     const { tick, pitch } = note ? { tick: note.start, pitch: note.pitch } : cursor;
-    return `${noteName(pitch)}, compás ${formatBar(tick, tempo)}`;
+    return t.piano.cursor(noteName(pitch), formatBar(tick, tempo));
   });
 </script>
 
@@ -405,8 +406,8 @@
     class={["beyond", up ? "up" : "down"]}
     style:width={`${KEYS_WIDTH}px`}
     style:top={up ? `${RULER + 1}px` : undefined}
-    title={`Suena ${noteName(pitch)}. Clic para verla`}
-    aria-label={`Suena ${noteName(pitch)}. Clic para verla`}
+    title={t.piano.sounding(noteName(pitch))}
+    aria-label={t.piano.sounding(noteName(pitch))}
     onclick={() => (scroller.scrollTop = top(pitch) - scroller.clientHeight / 2 + ROW)}
   >
     {#if up}<ChevronUp size={13} />{:else}<ChevronDown size={13} />{/if}
@@ -424,7 +425,7 @@
     onscroll={() => (scrollTop = scroller.scrollTop)}
     class="roll"
     role="application"
-    aria-label="Notas. Flechas para moverte, Entrar para escribir, Escape para soltar la selección"
+    aria-label={t.piano.grid}
     tabindex="0"
     {onkeydown}
     {onwheel}
@@ -482,7 +483,7 @@
             style:height={`${ROW - 2}px`}
             style:--level={note.velocity / 127}
             data-place={placeOf(note)}
-            title={gesture ? undefined : `${noteName(note.pitch)}, intensidad ${note.velocity}. Clic derecho para borrar`}
+            title={gesture ? undefined : t.piano.note(noteName(note.pitch), note.velocity)}
           >
             <span class="edge"></span>
           </div>
@@ -524,7 +525,7 @@
     </div>
     {#if editor.notes.length === 0 && recorded.length === 0}
       <p class="hint">
-        Haz clic para escribir una nota y arrastra para alargarla
+        {t.piano.empty}
       </p>
     {/if}
   </div>

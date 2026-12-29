@@ -29,7 +29,7 @@ impl Key {
         if self.root < 12 {
             Ok(())
         } else {
-            Err(Error::Invalid("Esa tonalidad no existe."))
+            Err(Error::InvalidKey)
         }
     }
 

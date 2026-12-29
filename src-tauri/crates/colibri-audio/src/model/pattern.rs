@@ -83,7 +83,7 @@ impl Pattern {
         if matches!(bars, 1 | 2 | 4 | 8) {
             Ok(())
         } else {
-            Err(Error::Invalid("Un patrón dura 1, 2, 4 u 8 compases."))
+            Err(Error::InvalidBars)
         }
     }
 
@@ -91,7 +91,7 @@ impl Pattern {
     pub fn check(&self) -> Result<()> {
         Self::check_bars(self.bars)?;
         if (self.kind == PatternKind::Chords) != self.strumming.is_some() {
-            return Err(Error::Invalid("El archivo del proyecto está dañado."));
+            return Err(Error::DamagedProject);
         }
         self.strumming.as_ref().map_or(Ok(()), Strumming::check)
     }
@@ -125,13 +125,13 @@ impl Pattern {
     /// Replaces every note. Of two in the same place, the last one stays.
     pub fn set_notes(&mut self, notes: &[Note]) -> Result<()> {
         if notes.len() > MAX_NOTES {
-            return Err(Error::Invalid("Son demasiadas notas para un patrón."));
+            return Err(Error::TooManyNotes);
         }
         let mut kept: Vec<Note> = Vec::with_capacity(notes.len());
         for &note in notes {
             let end = note.start.saturating_add(note.length);
             if note.length == 0 || end > MAX_END || note.pitch > MAX_PITCH {
-                return Err(Error::Invalid("Esa nota queda fuera del patrón."));
+                return Err(Error::NoteOutside);
             }
             kept.push(Note {
                 velocity: note.velocity.clamp(1, MAX_VELOCITY),
@@ -192,17 +192,17 @@ pub enum ExamplePattern {
 }
 
 impl ExamplePattern {
-    pub fn create(self, id: PatternId) -> Pattern {
+    pub fn create(self, id: PatternId, name: String) -> Pattern {
         match self {
             ExamplePattern::Chords | ExamplePattern::Arpeggio | ExamplePattern::BassLine => {
-                self.create_melody(id)
+                self.create_melody(id, name)
             }
-            _ => self.create_rhythm(id),
+            _ => self.create_rhythm(id, name),
         }
     }
 
     /// The three share the same four chords, so they can sound together.
-    fn create_melody(self, id: PatternId) -> Pattern {
+    fn create_melody(self, id: PatternId, name: String) -> Pattern {
         // La menor, fa, do and sol, from the lowest note to the highest.
         const CHORDS: [[u8; 4]; 4] = [
             [57, 60, 64, 69],
@@ -223,7 +223,7 @@ impl ExamplePattern {
                 velocity,
             });
         };
-        let name = match self {
+        match self {
             ExamplePattern::Arpeggio => {
                 for (bar, chord) in (0..).zip(CHORDS) {
                     for (step, index) in (0..8).zip([0, 1, 2, 3, 2, 1, 2, 3]) {
@@ -231,7 +231,6 @@ impl ExamplePattern {
                         add(bar * BAR + step * 2, 2, chord[index] + 12, velocity);
                     }
                 }
-                "Arpegio"
             }
             ExamplePattern::BassLine => {
                 for (bar, root) in (0..).zip(ROOTS) {
@@ -248,7 +247,6 @@ impl ExamplePattern {
                         add(bar * BAR + step, steps, root + interval, velocity);
                     }
                 }
-                "Línea de bajo"
             }
             _ => {
                 for (bar, chord) in (0..).zip(CHORDS) {
@@ -256,26 +254,24 @@ impl ExamplePattern {
                         add(bar * BAR, BAR, pitch, 88);
                     }
                 }
-                "Acordes"
             }
-        };
+        }
         Pattern {
             bars: 4,
             notes,
-            ..Pattern::new(id, name.into(), PatternKind::Melody)
+            ..Pattern::new(id, name, PatternKind::Melody)
         }
     }
 
-    fn create_rhythm(self, id: PatternId) -> Pattern {
+    fn create_rhythm(self, id: PatternId, name: String) -> Pattern {
         use DrumSound::{
             Clap, ClosedHat, HighTom, Kick, LowTom, MidTom, OpenHat, Ride, Rim, Snare,
         };
 
         // One character per sixteenth: `X` strong, `x` normal, `o` soft and `g`
         // almost nothing, what a drummer plays without thinking.
-        let (name, swing, rows): (_, _, &[(DrumSound, &str)]) = match self {
+        let (swing, rows): (_, &[(DrumSound, &str)]) = match self {
             ExamplePattern::Pop => (
-                "Pop",
                 0,
                 &[
                     (Kick, "X.....x.X......."),
@@ -286,7 +282,6 @@ impl ExamplePattern {
                 ],
             ),
             ExamplePattern::Ballad => (
-                "Balada",
                 0,
                 &[
                     (Kick, "X.........x....."),
@@ -295,7 +290,6 @@ impl ExamplePattern {
                 ],
             ),
             ExamplePattern::Rock => (
-                "Rock",
                 0,
                 &[
                     (Kick, "X.....x.X.x.....X.....x.X......x"),
@@ -305,7 +299,6 @@ impl ExamplePattern {
                 ],
             ),
             ExamplePattern::Funk => (
-                "Funk",
                 15,
                 &[
                     (Kick, "X.x.......x..x..X.x.......x....."),
@@ -315,7 +308,6 @@ impl ExamplePattern {
                 ],
             ),
             ExamplePattern::RimBallad => (
-                "Balada con aro",
                 0,
                 &[
                     (Kick, "X.....o.x.......X.....o.x.....o."),
@@ -325,7 +317,6 @@ impl ExamplePattern {
             ),
             // Two bars of jazz in each one: the eighths are its quarters.
             ExamplePattern::Jazz => (
-                "Jazz",
                 100,
                 &[
                     (Kick, "o.g.g.g.o.g.g.g.o.g.g.g.o.g.g..o"),
@@ -335,7 +326,6 @@ impl ExamplePattern {
                 ],
             ),
             ExamplePattern::TomFill => (
-                "Redoble de toms",
                 0,
                 &[
                     (Kick, "X.....x.X.....x."),
@@ -347,7 +337,6 @@ impl ExamplePattern {
                 ],
             ),
             _ => (
-                "Hip hop",
                 55,
                 &[
                     (Kick, "X..x...o..X....."),
@@ -361,7 +350,7 @@ impl ExamplePattern {
         let mut pattern = Pattern {
             swing,
             bars: (rows[0].1.len() / 16) as u32,
-            ..Pattern::new(id, name.into(), PatternKind::Drums)
+            ..Pattern::new(id, name, PatternKind::Drums)
         };
         for (sound, row) in rows {
             for (step, mark) in (0..).zip(row.chars()) {
@@ -456,7 +445,7 @@ mod tests {
             ExamplePattern::Jazz,
             ExamplePattern::TomFill,
         ] {
-            let pattern = example.create(1);
+            let pattern = example.create(1, "Prueba".into());
             let end = pattern.length(Tempo::default());
             assert!(pattern.notes.len() > 8);
             assert!(pattern.notes.iter().all(|note| note.start < end));
@@ -470,7 +459,7 @@ mod tests {
             ExamplePattern::Arpeggio,
             ExamplePattern::BassLine,
         ] {
-            let pattern = example.create(1);
+            let pattern = example.create(1, "Prueba".into());
             let end = pattern.length(Tempo::default());
             assert_eq!(pattern.kind, PatternKind::Melody);
             assert!(pattern.notes.is_sorted_by_key(|note| note.start));

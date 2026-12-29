@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use colibri_audio::files::session::Session;
-use colibri_audio::model::edit::{Edit, Step};
+use colibri_audio::model::edit::{Edit, NewInstrument, Step};
 use colibri_audio::model::effects::{EffectsPreset, Send};
 use colibri_audio::model::guitar::Guitar;
 use colibri_audio::model::instrument::{DrumPreset, DrumSound};
@@ -18,6 +18,8 @@ use colibri_audio::{Error, Result};
 use crate::notes;
 
 const SAMPLE_RATE: u32 = 48_000;
+/// Until the pattern is written, which gives it its name.
+const UNNAMED: &str = "Sin nombre";
 
 pub struct Song {
     session: Session,
@@ -25,7 +27,7 @@ pub struct Song {
 
 impl Song {
     pub fn new(folder: &Path, bpm: u32, beats: u32) -> Result<Self> {
-        let session = Session::create(folder, SAMPLE_RATE)?;
+        let session = Session::create(folder, SAMPLE_RATE, "Voz")?;
         let mut song = Self { session };
         song.edit(Edit::SetBpm {
             centi_bpm: bpm * 100,
@@ -45,7 +47,7 @@ impl Song {
 
     /// An empty track with the effects of a voice, ready to record.
     pub fn voice_track(&mut self) -> Result<TrackId> {
-        self.edit(Edit::AddTrack)?;
+        self.edit(Edit::AddTrack { name: "Voz".into() })?;
         let track = self.set_up_track("Tu voz", 0.0, 0.0)?;
         self.effects(track, EffectsPreset::Voice, 0.2, 0.3)?;
         Ok(track)
@@ -58,7 +60,7 @@ impl Song {
         humanize: f32,
         db: f32,
     ) -> Result<TrackId> {
-        self.edit(Edit::AddDrumTrack)?;
+        self.add_instrument(NewInstrument::Drums, name)?;
         let track = self.set_up_track(name, db, 0.0)?;
         self.edit(Edit::SetDrumPreset { track, preset })?;
         let amount = humanize;
@@ -67,7 +69,7 @@ impl Song {
     }
 
     pub fn piano_track(&mut self, name: &str, piano: Piano, db: f32, pan: f32) -> Result<TrackId> {
-        self.edit(Edit::AddPianoTrack)?;
+        self.add_instrument(NewInstrument::Piano, name)?;
         let track = self.set_up_track(name, db, pan)?;
         let preset = piano.preset;
         self.edit(Edit::SetPianoPreset { track, preset })?;
@@ -82,7 +84,7 @@ impl Song {
         db: f32,
         pan: f32,
     ) -> Result<TrackId> {
-        self.edit(Edit::AddGuitarTrack)?;
+        self.add_instrument(NewInstrument::Guitar, name)?;
         let track = self.set_up_track(name, db, pan)?;
         let preset = guitar.preset;
         self.edit(Edit::SetGuitarPreset { track, preset })?;
@@ -91,12 +93,20 @@ impl Song {
     }
 
     pub fn synth_track(&mut self, name: &str, synth: Synth, db: f32, pan: f32) -> Result<TrackId> {
-        self.edit(Edit::AddSynthTrack)?;
+        self.add_instrument(NewInstrument::Synth, name)?;
         let track = self.set_up_track(name, db, pan)?;
         let preset = synth.preset;
         self.edit(Edit::SetSynthPreset { track, preset })?;
         self.edit(Edit::SetSynth { track, synth })?;
         Ok(track)
+    }
+
+    fn add_instrument(&mut self, instrument: NewInstrument, name: &str) -> Result<()> {
+        self.edit(Edit::AddInstrumentTrack {
+            instrument,
+            name: name.into(),
+            pattern: UNNAMED.into(),
+        })
     }
 
     fn set_up_track(&mut self, name: &str, db: f32, pan: f32) -> Result<TrackId> {
@@ -211,6 +221,7 @@ impl Song {
     ) -> Result<PatternId> {
         self.edit(Edit::AddPattern {
             kind: PatternKind::Chords,
+            name: name.into(),
         })?;
         let pattern = last(&self.session.project().patterns, |pattern| pattern.id)?;
         let mut bars = 0;
@@ -246,7 +257,10 @@ impl Song {
         if let Some(pattern) = unused {
             return Ok(pattern.id);
         }
-        self.edit(Edit::AddPattern { kind })?;
+        self.edit(Edit::AddPattern {
+            kind,
+            name: UNNAMED.into(),
+        })?;
         last(&self.session.project().patterns, |pattern| pattern.id)
     }
 

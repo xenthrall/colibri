@@ -1,6 +1,7 @@
 import * as api from "./api";
 import { PITCHES } from "./notes";
 import { pen } from "./pen.svelte";
+import { t } from "./i18n/index.svelte";
 import { studio } from "./studio.svelte";
 import type { Chord, KeyEvent } from "./types";
 
@@ -68,7 +69,7 @@ class Keyboard {
 
   toggle = () => {
     if (this.track === null) {
-      return studio.notify("Abre un piano, una guitarra o un sintetizador para tocarlo con el teclado.");
+      return studio.notify(t.messages.noInstrumentToPlay);
     }
     this.wanted = !this.wanted;
     if (!this.wanted) this.releaseAll();

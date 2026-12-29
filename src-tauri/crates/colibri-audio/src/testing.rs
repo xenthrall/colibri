@@ -9,6 +9,7 @@ use crate::engine::mix::{Mix, SoundBank};
 use crate::engine::note_part::Voices;
 use crate::engine::span::Span;
 use crate::files::source::{Source, Sources};
+use crate::model::edit::{Edit, NewInstrument};
 use crate::model::instrument::{DrumKit, DrumSound, Instrument};
 use crate::model::pattern::{Note, Pattern, PatternKind};
 use crate::model::project::{Clip, Fade, PatternClip, Project};
@@ -21,7 +22,7 @@ pub const RATE: u32 = 48_000;
 pub fn project() -> Project {
     let mut project = Project::new("Prueba".into(), RATE);
     for (id, source, start) in [(1, "a.wav", 0), (2, "b.wav", 100)] {
-        project.add_track(None);
+        project.add_track("Voz".into());
         let track = &mut project.tracks[id - 1];
         track.audio_clips_mut().unwrap().push(Clip {
             id: id as u64,
@@ -141,4 +142,12 @@ pub fn render(mix: &Mix, position: u64, voices: &mut Voices, out: &mut [f32]) {
     mix.render(&mut heads, &mut Memory::default(), out);
     let [head] = heads;
     *voices = head.voices;
+}
+
+pub fn new_track(instrument: NewInstrument) -> Edit {
+    Edit::AddInstrumentTrack {
+        instrument,
+        name: "Instrumento".into(),
+        pattern: "Patrón".into(),
+    }
 }

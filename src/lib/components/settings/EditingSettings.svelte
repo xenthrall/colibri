@@ -2,7 +2,7 @@
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import Switch from "$lib/components/ui/Switch.svelte";
-  import { SNAP_STEPS, TIMELINE_UNITS, TRACK_SIZES } from "$lib/settings";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Settings } from "$lib/types";
 
@@ -11,20 +11,20 @@
 
 <SettingRow
   small
-  name="Ajustar a la cuadrícula"
-  hint="Lo que mueves se pega a la línea más cercana. Con Alt se ignora por un momento."
+  name={t.settings.snap}
+  hint={t.settings.snapHint}
 >
   <Switch
-    label="Ajustar a la cuadrícula"
+    label={t.settings.snap}
     on={settings.snap}
     onclick={() => studio.changeSettings({ snap: !settings.snap })}
   />
 </SettingRow>
 
-<SettingRow name="Líneas de la cuadrícula">
+<SettingRow name={t.settings.snapTo}>
   <Choices
-    label="Líneas de la cuadrícula"
-    options={SNAP_STEPS}
+    label={t.settings.snapTo}
+    options={t.settings.snapSteps}
     chosen={settings.snapTo}
     hint={(name) => name}
     onchoose={(snapTo) => studio.changeSettings({ snapTo })}
@@ -32,22 +32,22 @@
 </SettingRow>
 
 <SettingRow
-  name="Unidad de la línea de tiempo"
-  hint="En segundos, los audios se ajustan a los segundos."
+  name={t.settings.timelineUnit}
+  hint={t.settings.timelineUnitHint}
 >
   <Choices
-    label="Unidad de la línea de tiempo"
-    options={TIMELINE_UNITS}
+    label={t.settings.timelineUnit}
+    options={t.settings.timelineUnits}
     chosen={settings.timelineUnit}
     hint={(name) => name}
     onchoose={(timelineUnit) => studio.changeSettings({ timelineUnit })}
   />
 </SettingRow>
 
-<SettingRow name="Altura de las pistas">
+<SettingRow name={t.settings.trackSize}>
   <Choices
-    label="Altura de las pistas"
-    options={TRACK_SIZES}
+    label={t.settings.trackSize}
+    options={t.settings.trackSizes}
     chosen={settings.trackSize}
     hint={(name) => name}
     onchoose={(trackSize) => studio.changeSettings({ trackSize })}

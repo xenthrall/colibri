@@ -2,16 +2,9 @@
 // Audio clips and the playhead are measured in whole samples. Patterns, notes
 // and the loop are measured in ticks (960 per quarter note).
 
-export const TRACK_COLORS = {
-  gold: "Dorado",
-  sky: "Azul",
-  tangerine: "Naranja",
-  leaf: "Verde",
-  teal: "Turquesa",
-  lime: "Lima",
-} as const;
+import type { Texts } from "./i18n/es";
 
-export type TrackColor = keyof typeof TRACK_COLORS;
+export type TrackColor = "gold" | "sky" | "tangerine" | "leaf" | "teal" | "lime";
 
 /** A ramp between silence and full volume. `skipped` is the part left out
  *  when a clip was divided in the middle of it. */
@@ -377,12 +370,20 @@ export type SnapStep = "bar" | "quarter" | "eighth" | "sixteenth";
 
 export type Theme = "system" | "light" | "dark";
 
+/** `system` is the one of the computer, if Colibrí speaks it. */
+export type Language = "system" | "es" | "en";
+
+/** `language` uses the usual ones in the chosen language. */
+export type NoteNames = "language" | "solfege" | "letters";
+
 export type TrackSize = "compact" | "normal" | "large";
 
 export type TimelineUnit = "bars" | "seconds";
 
 export interface Settings {
   theme: Theme;
+  language: Language;
+  noteNames: NoteNames;
   trackSize: TrackSize;
   /** Height of the lower panel, in pixels. */
   panelHeight: number;
@@ -401,7 +402,7 @@ export interface Settings {
 /** A song that comes with the application. */
 export interface Demo {
   name: string;
-  description: string;
+  description: keyof Texts["shell"]["demoDescriptions"];
 }
 
 export interface StudioState {
@@ -414,7 +415,7 @@ export interface StudioState {
   /** Length of each audio file, by name. */
   sourceLengths: Record<string, number>;
   settings: Settings;
-  notices: string[];
+  notices: Notice[];
   revision: number;
   /** Grows with every answer from Rust. */
   answer: number;
@@ -472,10 +473,48 @@ export interface Levels {
   master: Level;
 }
 
+/** What can go wrong. The phrases are in `i18n`, by `code`. */
+export type Problem =
+  | {
+      code: "failed";
+      action: keyof Texts["actions"];
+      file: string | null;
+      /** What the system answered, in its own words. */
+      detail: string;
+    }
+  | {
+      code: "device";
+      action: keyof Texts["actions"];
+      reason: keyof Texts["deviceProblems"];
+    }
+  | { code: "imports"; failures: { name: string; error: Problem }[] }
+  | { code: "unknownFormat"; format: string }
+  | { code: "unknownSource"; name: string }
+  | { code: "unknownPeakLevel"; level: number }
+  | { code: keyof Texts["problems"] };
+
+/** What the user has to know, although nothing was asked. */
+export type Notice =
+  | { code: "problem"; error: Problem }
+  | { code: "takeNotRecovered"; error: Problem }
+  | { code: "sourceMissing"; name: string }
+  | { code: "changesRecovered" | "takeRecovered" | "soundLost" | "takeTooShort" | "notesNotKept" };
+
+export interface Exported {
+  name: string;
+  /** How much the limiter lowered the loudest instant, in decibels. */
+  reduction: number;
+}
+
 export interface InputDevice {
   id: string;
   name: string;
+  /** Which one of its inputs, when the system says it. */
+  input: string | null;
 }
+
+/** `chords` is a guitar that begins with chords instead of a melody. */
+export type NewInstrument = "drums" | "synth" | "piano" | "guitar" | "chords";
 
 export type Edit =
   | { type: "renameProject"; name: string }
@@ -483,12 +522,9 @@ export type Edit =
   | { type: "setSignature"; beats: number; beatUnit: number }
   | { type: "setLoop"; loop: LoopRegion }
   | { type: "setKey"; key: Key | null }
-  | { type: "addTrack" }
-  | { type: "addDrumTrack" }
-  | { type: "addSynthTrack" }
-  | { type: "addPianoTrack" }
-  | { type: "addGuitarTrack" }
-  | { type: "addChordTrack" }
+  | { type: "addTrack"; name: string }
+  /** `pattern` is the name of the one it brings. */
+  | { type: "addInstrumentTrack"; instrument: NewInstrument; name: string; pattern: string }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -509,9 +545,9 @@ export type Edit =
   | { type: "movePatternClip"; clip: number; track: number; start: number }
   | { type: "trimPatternStart"; clip: number; to: number }
   | { type: "trimPatternEnd"; clip: number; to: number }
-  | { type: "addPattern"; kind: PatternKind }
-  | { type: "addExamplePattern"; example: ExamplePattern }
-  | { type: "duplicatePattern"; pattern: number }
+  | { type: "addPattern"; kind: PatternKind; name: string }
+  | { type: "addExamplePattern"; example: ExamplePattern; name: string }
+  | { type: "duplicatePattern"; pattern: number; name: string }
   | { type: "renamePattern"; pattern: number; name: string }
   | { type: "deletePattern"; pattern: number }
   | { type: "setPatternBars"; pattern: number; bars: number }

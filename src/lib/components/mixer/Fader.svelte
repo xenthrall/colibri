@@ -1,5 +1,6 @@
 <!-- A volume with its meter beside it, on the same scale. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import type { Level } from "$lib/types";
   import {
     formatVolume,
@@ -76,7 +77,7 @@
     aria-valuemax={MAX_VOLUME_DB}
     aria-valuenow={shown}
     aria-valuetext={formatVolume(shown)}
-    title="{label}. Doble clic para volver a 0"
+    title={t.mixer.faderHint(label)}
     {onpointerdown}
     {onpointermove}
     onlostpointercapture={() => {

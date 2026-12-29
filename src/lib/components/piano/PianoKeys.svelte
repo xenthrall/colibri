@@ -1,6 +1,7 @@
 <!-- The keyboard at the left of the notes, one key per row. It can be played:
      softly near the left border and louder towards the notes. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
   import { inKey, isBlackKey, noteName, PITCHES } from "$lib/notes";
   import type { Key } from "$lib/types";
@@ -66,7 +67,7 @@
   style:width={`${width}px`}
   style:height={`${PITCHES * row}px`}
   role="presentation"
-  title="Mantén presionada una tecla para tocarla: más fuerte cuanto más cerca de las notas"
+  title={t.piano.keysHint}
   onpointerdown={(event) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);

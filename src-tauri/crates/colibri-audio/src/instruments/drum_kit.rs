@@ -7,11 +7,9 @@
 
 use std::sync::OnceLock;
 
-use crate::Result;
 use crate::instruments::recording::{Recording, Set};
 use crate::model::instrument::{DrumPreset, DrumSound};
-
-const MISSING: &str = "Faltan las grabaciones de una batería, que sonará como la electrónica. Vuelve a instalar Colibrí para recuperarlas.";
+use crate::{Error, Result};
 
 static ACOUSTIC: OnceLock<Set> = OnceLock::new();
 static ROCK: OnceLock<Set> = OnceLock::new();
@@ -33,7 +31,7 @@ pub fn prepare(preset: DrumPreset) -> Result<()> {
         && set.get().is_none()
     {
         // If someone else finished before, theirs is the same.
-        let _ = set.set(Set::read(folder, MISSING)?);
+        let _ = set.set(Set::read(folder, &Error::DrumRecordingsMissing)?);
     }
     Ok(())
 }

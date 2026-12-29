@@ -28,6 +28,8 @@ pub struct Settings {
     pub snap_to: SnapStep,
     pub timeline_unit: TimelineUnit,
     pub theme: Theme,
+    pub language: Language,
+    pub note_names: NoteNames,
     pub track_size: TrackSize,
     /// Height of the lower panel, in pixels.
     pub panel_height: u32,
@@ -64,6 +66,29 @@ pub enum Theme {
     Dark,
 }
 
+/// Only the interface has words, so only the interface needs to know which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Language {
+    /// The one of the computer, if Colibrí speaks it.
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "es")]
+    Spanish,
+    #[serde(rename = "en")]
+    English,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NoteNames {
+    /// The usual ones in the chosen language.
+    Language,
+    /// Do, re, mi.
+    Solfege,
+    /// C, D, E.
+    Letters,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TrackSize {
@@ -85,6 +110,8 @@ impl Default for Settings {
             snap_to: SnapStep::Quarter,
             timeline_unit: TimelineUnit::Bars,
             theme: Theme::Dark,
+            language: Language::System,
+            note_names: NoteNames::Language,
             track_size: TrackSize::Normal,
             panel_height: 380,
             recent: Vec::new(),

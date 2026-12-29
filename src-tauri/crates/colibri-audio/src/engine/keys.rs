@@ -75,7 +75,7 @@ impl Sound {
             sample_rate,
         };
         Ok(Self {
-            instrument: instrument.ok_or(Error::Invalid("Esa pista no toca melodías."))?,
+            instrument: instrument.ok_or(Error::NotMelodic)?,
             channel: Channel::new(track, sample_rate),
             desk: Desk::new(project.mixer, clock),
             sample_rate,

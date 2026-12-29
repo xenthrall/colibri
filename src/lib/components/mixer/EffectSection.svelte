@@ -3,6 +3,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Switch from "$lib/components/ui/Switch.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { sectionId, type Stage } from "$lib/track-sound";
 
   interface Props {
@@ -28,7 +29,7 @@
   aria-label={title}
 >
   <div class="flex min-h-7 items-center gap-2">
-    <Switch label={`${on ? "Apagar" : "Encender"} ${name}`} {on} onclick={ontoggle} />
+    <Switch label={on ? t.mixer.turnOff(name) : t.mixer.turnOn(name)} {on} onclick={ontoggle} />
     <h3 class={["font-semibold", { "text-muted": !on }]}>{title}</h3>
     <div class="ml-auto flex min-w-0 items-center">{@render aside?.()}</div>
   </div>

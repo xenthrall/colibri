@@ -15,9 +15,7 @@ const MAX_24_BITS: f32 = 8_388_607.0;
 /// the start. Returns the most that the limiter had to remove, in decibels.
 pub fn export_wav(plan: Plan, path: &Path) -> Result<f32> {
     if plan.mix.length() == 0 {
-        return Err(Error::Invalid(
-            "Todavía no hay nada que exportar. Graba, importa un audio o crea un ritmo.",
-        ));
+        return Err(Error::NothingToExport);
     }
 
     // Written apart, so a failure never leaves a broken file with the name the

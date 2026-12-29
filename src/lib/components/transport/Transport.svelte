@@ -3,6 +3,7 @@
   import Play from "@lucide/svelte/icons/play";
   import SkipBack from "@lucide/svelte/icons/skip-back";
   import Square from "@lucide/svelte/icons/square";
+  import { t } from "$lib/i18n/index.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
   import { studio } from "$lib/studio.svelte";
   import { formatBar } from "$lib/music";
@@ -18,14 +19,14 @@
 <div class="flex items-center gap-4 max-[1240px]:gap-3">
   <div class="flex items-center gap-1.5">
     <IconButton
-      label="Ir al inicio (Inicio)"
+      label={t.transport.toStart}
       disabled={disabled || studio.isRecording}
       onclick={() => studio.seek(0)}
     >
       <SkipBack size={18} />
     </IconButton>
     <IconButton
-      label="Detener y volver a donde empezó"
+      label={t.transport.stop}
       disabled={!studio.isSounding}
       onclick={studio.stop}
     >
@@ -34,8 +35,8 @@
     <button
       type="button"
       class="grid size-10 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
-      title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"}
-      aria-label={playing ? "Pausar" : "Reproducir"}
+      title={playing ? t.transport.pauseHint : t.transport.playHint}
+      aria-label={playing ? t.transport.pause : t.transport.play}
       disabled={disabled || studio.isRecording}
       onclick={studio.togglePlay}
     >
@@ -51,10 +52,10 @@
         "grid size-10 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
         { recording: studio.isRecording },
       ]}
-      title={studio.isRecording ? "Terminar la grabación (R)" : keyboard.on
-          ? "Grabar en el patrón lo que toques (R)"
-          : "Grabar desde el cursor (R)"}
-      aria-label={studio.isRecording ? "Terminar la grabación" : "Grabar"}
+      title={studio.isRecording ? t.transport.finishHint : keyboard.on
+          ? t.transport.recordKeysHint
+          : t.transport.recordHint}
+      aria-label={studio.isRecording ? t.transport.finish : t.transport.record}
       {disabled}
       onclick={keyboard.record}
     >
@@ -66,16 +67,16 @@
     <span
       class={["digits w-34 text-clock font-medium", { "text-rec": studio.isRecording }]}
       role="timer"
-      aria-label="Posición del cursor">{clock}</span
+      aria-label={t.transport.cursor}>{clock}</span
     >
     <!-- As wide as its longest text, so nothing moves around it. -->
     <span class="w-24 truncate max-[1240px]:w-20">
       {#if studio.isRecording}
         <span class="text-label font-semibold text-rec" role="status">
-          {studio.countdown ? `Empieza en ${studio.countdown}…` : "Grabando"}
+          {studio.countdown ? t.transport.countdown(studio.countdown) : t.transport.recording}
         </span>
       {:else if studio.project}
-        <span class="digits text-muted" title="Compás y pulso">
+        <span class="digits text-muted" title={t.transport.barAndBeat}>
           {formatBar(Math.round(studio.cursor / studio.samplesPerTick), studio.project.tempo)}
         </span>
       {/if}

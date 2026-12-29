@@ -7,6 +7,7 @@
   import FileMusic from "@lucide/svelte/icons/file-music";
   import Piano from "@lucide/svelte/icons/piano";
   import Plus from "@lucide/svelte/icons/plus";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import { createGrid } from "$lib/grid";
   import type { Project, Settings } from "$lib/types";
@@ -79,7 +80,6 @@
     }
   });
 
-  const addTrack = () => studio.edit({ type: "addTrack" });
 
   // The editor of patterns takes part of the screen; its track must stay in sight.
   const openTrack = $derived(studio.editor?.track.id);
@@ -131,59 +131,59 @@
       bind:offsetWidth={headerWidth}
       class="sticky left-0 z-10 flex w-(--track-header-width) shrink-0 items-center justify-between border-r border-line bg-panel pr-3 pl-4"
     >
-      <span class="font-semibold text-muted">Pistas</span>
+      <span class="font-semibold text-muted">{t.timeline.tracks}</span>
       <div class="flex">
         <IconButton
-          label="Importar audio en pistas nuevas"
+          label={t.timeline.importNew}
           disabled={studio.isRecording || studio.busy !== ""}
           onclick={() => studio.importAudio()}
         >
           <FileMusic size={17} />
         </IconButton>
-        <Popover label="Agregar pista">
+        <Popover label={t.timeline.addTrack}>
           {#snippet trigger()}<Plus size={18} />{/snippet}
           {#snippet children(close)}
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void addTrack();
-              }}><AudioLines size={16} /> Pista de audio</MenuItem
+                void studio.addTrack();
+              }}><AudioLines size={16} /> {t.timeline.audioTrack}</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addInstrument("addDrumTrack");
-              }}><Drum size={16} /> Caja de ritmos</MenuItem
+                void studio.addInstrument("drums");
+              }}><Drum size={16} /> {t.timeline.drumMachine}</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addInstrument("addPianoTrack");
-              }}><Piano size={16} /> Piano</MenuItem
+                void studio.addInstrument("piano");
+              }}><Piano size={16} /> {t.timeline.piano}</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addInstrument("addChordTrack");
-              }}><Guitar size={16} /> Guitarra: acordes</MenuItem
+                void studio.addInstrument("chords");
+              }}><Guitar size={16} /> {t.timeline.guitarChords}</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addInstrument("addGuitarTrack");
-              }}><Guitar size={16} /> Guitarra: melodía</MenuItem
+                void studio.addInstrument("guitar");
+              }}><Guitar size={16} /> {t.timeline.guitarMelody}</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
               onclick={() => {
                 close();
-                void studio.addInstrument("addSynthTrack");
-              }}><KeyboardMusic size={16} /> Sintetizador</MenuItem
+                void studio.addInstrument("synth");
+              }}><KeyboardMusic size={16} /> {t.timeline.synth}</MenuItem
             >
           {/snippet}
         </Popover>
@@ -207,25 +207,25 @@
   {#if project.tracks.length === 0}
     <div class="body sticky left-0 flex" style:width={`${viewportWidth}px`}>
       <EmptyState
-        title="Tu primera capa empieza aquí"
-        text="Graba con el micrófono, crea un ritmo o una melodía, o importa un audio. Después podrás sumar otra capa mientras escuchas la primera."
+        title={t.timeline.emptyTitle}
+        text={t.timeline.emptyText}
       >
         {#snippet icon()}<Layers size={36} strokeWidth={1.5} />{/snippet}
-        <TextButton primary onclick={addTrack}><Plus size={17} /> Agregar pista</TextButton>
-        <TextButton onclick={() => studio.addInstrument("addDrumTrack")}>
-          <Drum size={17} /> Caja de ritmos
+        <TextButton primary onclick={studio.addTrack}><Plus size={17} /> {t.timeline.addTrack}</TextButton>
+        <TextButton onclick={() => studio.addInstrument("drums")}>
+          <Drum size={17} /> {t.timeline.drumMachine}
         </TextButton>
-        <TextButton onclick={() => studio.addInstrument("addPianoTrack")}>
-          <Piano size={17} /> Piano
+        <TextButton onclick={() => studio.addInstrument("piano")}>
+          <Piano size={17} /> {t.timeline.piano}
         </TextButton>
-        <TextButton onclick={() => studio.addInstrument("addChordTrack")}>
-          <Guitar size={17} /> Guitarra
+        <TextButton onclick={() => studio.addInstrument("chords")}>
+          <Guitar size={17} /> {t.timeline.guitar}
         </TextButton>
-        <TextButton onclick={() => studio.addInstrument("addSynthTrack")}>
-          <KeyboardMusic size={17} /> Sintetizador
+        <TextButton onclick={() => studio.addInstrument("synth")}>
+          <KeyboardMusic size={17} /> {t.timeline.synth}
         </TextButton>
         <TextButton onclick={() => studio.importAudio()}>
-          <FileMusic size={17} /> Importar audio
+          <FileMusic size={17} /> {t.timeline.importAudio}
         </TextButton>
       </EmptyState>
     </div>

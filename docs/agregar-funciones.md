@@ -25,11 +25,20 @@ función en `api.ts`.
 
 1. Campo en `Settings` (`settings.rs`) con su valor por defecto y, si es un número,
    sus límites en `cleaned`. No hace falta migrar: lo que falte usa ese valor.
-2. Tipo en `types.ts` y nombres de sus opciones en `src/lib/settings.ts`.
+2. Tipo en `types.ts` y nombres de sus opciones en `t.settings` (`src/lib/i18n/`).
 3. Una fila (`SettingRow`) en su sección de `components/settings/`. Una sección nueva es
    un componente y una línea en `SettingsDialog`, y llega con su primera preferencia.
 
 No se deshace ni va en el proyecto.
+
+## Un texto, un error o un idioma
+
+- **Texto**: la misma clave en `src/lib/i18n/es.ts` y en `en.ts`.
+- **Error o aviso**: variante en `Error` o `Notice` (`error.rs`), sin frases; su frase en
+  `problems` o `notices` de cada idioma. Si lleva datos, también en `types.ts` y
+  `problems.ts`.
+- **Idioma**: un archivo como `en.ts`, su lugar en `i18n/index.svelte.ts`, una variante
+  en `Language` (`settings.rs` y `types.ts`) y su opción en `GeneralSettings`.
 
 ## Un sonido de batería
 
@@ -37,7 +46,7 @@ No se deshace ni va en el proyecto.
 2. Síntesis en `instruments/drums.rs`.
 3. Grabaciones en `assets/drums/`, si las baterías reales lo tienen. Sin ellas suena el
    electrónico.
-4. Fila en `src/lib/drums.ts` y tipo en `types.ts`.
+4. Fila en `src/lib/drums.ts`, nombre en `t.drums.sounds` y tipo en `types.ts`.
 
 Los proyectos anteriores lo reciben con los ajustes por defecto.
 

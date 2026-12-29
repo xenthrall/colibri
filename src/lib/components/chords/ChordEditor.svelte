@@ -6,23 +6,23 @@
   import Choices from "$lib/components/ui/Choices.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import KeyPicker from "$lib/components/pattern/KeyPicker.svelte";
+  import { entriesOf, language, t } from "$lib/i18n/index.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
   import { patternLength, TICKS_PER_STEP, ticksPerBar, ticksPerBeat } from "$lib/music";
-  import { NOTE_NAMES } from "$lib/notes";
   import {
-    CHORD_KINDS,
     chordLabel,
+    chordSuffix,
     chordsOf,
     chordTitle,
     inBars,
     progressionsOf,
     rhythm,
-    RHYTHM_NAMES,
-    STROKES,
+    type Brush,
+    type ProgressionName,
     strokesOf,
   } from "$lib/strumming";
   import { studio } from "$lib/studio.svelte";
-  import type { Chord, ChordKind, Pattern, Project, Stroke, Strumming } from "$lib/types";
+  import type { Chord, Pattern, Project, Stroke, Strumming } from "$lib/types";
 
   interface Props {
     pattern: Pattern;
@@ -33,8 +33,6 @@
   let { pattern, strumming, project }: Props = $props();
 
   const CAPOS = [1, 2, 3, 4, 5, 6, 7];
-  const brushes = Object.entries(STROKES) as [Exclude<Stroke, "rest">, { name: string }][];
-  const kinds = Object.entries(CHORD_KINDS) as [ChordKind, { suffix: string; name: string }][];
 
   const bar = $derived(ticksPerBar(project.tempo));
   const beat = $derived(ticksPerBeat(project.tempo));
@@ -42,6 +40,12 @@
   const length = $derived(patternLength(pattern, project.tempo));
   const suggested = $derived(chordsOf(project.key));
   const progressions = $derived(progressionsOf(project.key));
+  const progressionNames = $derived(
+    Object.fromEntries(
+      [...progressions.keys()].map((name) => [name, t.chords.progressions[name]]),
+    ) as Record<ProgressionName, string>,
+  );
+  const chordsIn = (name: ProgressionName) => progressions.get(name) ?? [];
   const strokes = $derived(strokesOf(strumming.strokes, steps));
 
   let wanted = $state(0);
@@ -54,7 +58,7 @@
     strumming.chords.filter(({ start }) => start < cursor || start >= cursor + beat),
   );
   let other = $state<Chord>({ root: 0, kind: "seventh" });
-  let brush = $state<Exclude<Stroke, "rest">>("down");
+  let brush = $state<Brush>("down");
 
   const change = (changes: Partial<Strumming>) =>
     studio.edit({
@@ -76,10 +80,10 @@
     if (here) return change({ chords: elsewhere });
   };
 
-  const useProgression = (name: string) =>
+  const useProgression = (name: ProgressionName) =>
     change({
       chords: [
-        ...inBars(progressions[name], pattern.bars, bar),
+        ...inBars(chordsIn(name), pattern.bars, bar),
         ...strumming.chords.filter(({ start }) => start >= length),
       ],
     });
@@ -106,7 +110,7 @@
 <fieldset class="contents" disabled={studio.isRecording}>
   <div class="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2">
     <KeyPicker songKey={project.key} />
-    <div class="ml-2 flex flex-wrap gap-1.5" role="group" aria-label="Acordes de la tonalidad">
+    <div class="ml-2 flex flex-wrap gap-1.5" role="group" aria-label={t.chords.ofKey}>
       {#each suggested as chord (chord.root)}
         <button
           type="button"
@@ -116,83 +120,81 @@
               ? "bg-violet text-on-violet"
               : "bg-raised hover:bg-hover",
           ]}
-          title="Poner {chordTitle(chord)} en el lugar elegido"
+          title={t.chords.placeHint(chordTitle(chord))}
           onclick={() => place(chord)}>{chordLabel(chord)}</button
         >
       {/each}
     </div>
-    <div class="ml-2 flex items-center gap-1" role="group" aria-label="Otro acorde">
+    <div class="ml-2 flex items-center gap-1" role="group" aria-label={t.chords.another}>
       <select
         class="h-7 rounded-control bg-raised px-1.5 text-label"
-        aria-label="Nota del acorde"
-        title="Nota del acorde"
+        aria-label={t.chords.root}
+        title={t.chords.root}
         bind:value={other.root}
       >
-        {#each NOTE_NAMES as name, root (root)}<option value={root}>{name}</option>{/each}
+        {#each language.notes as name, root (root)}<option value={root}>{name}</option>{/each}
       </select>
       <select
         class="h-7 w-24 rounded-control bg-raised px-1.5 text-label"
-        aria-label="Tipo de acorde"
-        title="Tipo de acorde"
+        aria-label={t.chords.kind}
+        title={t.chords.kind}
         bind:value={other.kind}
       >
-        {#each kinds as [kind, { suffix, name }] (kind)}
+        {#each entriesOf(t.chords.kinds) as [kind, name] (kind)}
+          {const suffix = $derived(chordSuffix(kind))}
           <option value={kind}>{suffix ? `${suffix} (${name})` : name}</option>
         {/each}
       </select>
       <button
         type="button"
         class="h-7 rounded-control bg-raised px-2.5 text-label font-semibold hover:bg-hover"
-        title="Poner {chordTitle(other)} en el lugar elegido"
-        onclick={() => place({ ...other })}>Poner</button
+        title={t.chords.placeHint(chordTitle(other))}
+        onclick={() => place({ ...other })}>{t.chords.place}</button
       >
     </div>
-    <IconButton label="Quitar el acorde de este lugar (Supr)" disabled={!here} onclick={remove}>
+    <IconButton label={t.chords.remove} disabled={!here} onclick={remove}>
       <Trash2 size={16} />
     </IconButton>
   </div>
 
   <div class="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
     <div class="flex items-center gap-2">
-      <span class="text-label text-muted">Progresión</span>
+      <span class="text-label text-muted">{t.chords.progression}</span>
       <Choices
-        label="Progresión"
-        options={Object.fromEntries(Object.keys(progressions).map((name) => [name, name]))}
-        hint={(name) => `Cambiar los acordes por ${progressions[name].map(chordLabel).join(", ")}`}
+        label={t.chords.progression}
+        options={progressionNames}
+        hint={(_, name) => t.chords.progressionHint(chordsIn(name).map(chordLabel).join(", "))}
         onchoose={useProgression}
       />
     </div>
     <div class="flex items-center gap-2">
-      <span class="text-label text-muted">Ritmo</span>
+      <span class="text-label text-muted">{t.chords.rhythm}</span>
       <Choices
-        label="Ritmo"
-        options={RHYTHM_NAMES}
-        hint={(name) => `Cambiar el rasgueo por el de ${name.toLowerCase()}`}
+        label={t.chords.rhythm}
+        options={t.chords.rhythms}
+        hint={t.chords.rhythmHint}
         onchoose={(name) => change({ strokes: rhythm(name, steps) })}
       />
     </div>
     <select
       class="h-7 rounded-control bg-raised px-1.5 text-label"
-      aria-label="Cejilla"
-      title="Cejilla: los mismos acordes con otras posiciones, más agudas"
+      aria-label={t.chords.capo}
+      title={t.chords.capoHint}
       value={strumming.capo}
       onchange={(event) => change({ capo: Number(event.currentTarget.value) })}
     >
-      <option value={0}>Sin cejilla</option>
-      {#each CAPOS as fret (fret)}<option value={fret}>Cejilla en el traste {fret}</option>{/each}
+      <option value={0}>{t.chords.noCapo}</option>
+      {#each CAPOS as fret (fret)}<option value={fret}>{t.chords.capoAt(fret)}</option>{/each}
     </select>
   </div>
 
   <div class="flex shrink-0 flex-col gap-2">
     <StrumRow {strokes} {brush} onwrite={write} />
     <Choices
-      label="Qué escribe un clic en el rasgueo"
-      options={Object.fromEntries(brushes.map(([stroke, { name }]) => [stroke, name])) as Record<
-        Exclude<Stroke, "rest">,
-        string
-      >}
+      label={t.chords.brush}
+      options={t.chords.strokes}
       chosen={brush}
-      hint={(name) => brushes.map(([key]) => STROKES[key]).find((one) => one.name === name)?.hint ?? name}
+      hint={(_, stroke) => t.chords.strokeHints[stroke]}
       onchoose={(stroke) => (brush = stroke)}
     />
   </div>

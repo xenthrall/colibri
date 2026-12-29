@@ -8,6 +8,7 @@ import {
 import { patternLength, ticksPerBeat } from "./music";
 import { keyboard } from "./keyboard.svelte";
 import { pen } from "./pen.svelte";
+import { t } from "./i18n/index.svelte";
 import { studio } from "./studio.svelte";
 import type { Key, Note, Pattern, Project, Track } from "./types";
 
@@ -165,7 +166,7 @@ export class NoteEditor {
     const beat = ticksPerBeat(this.open().project.tempo);
     const pasted = pasteNotes(copied, this.notes, this.length, pen.grid, beat);
     if (pasted) this.change([], pasted);
-    else studio.notify("La copia no cabe. Usa más compases en el patrón.");
+    else studio.notify(t.messages.pasteDoesNotFit);
   };
 
   duplicate() {

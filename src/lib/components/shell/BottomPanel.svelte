@@ -2,6 +2,7 @@
      the same for every editor and is remembered. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
 
   interface Props {
@@ -55,10 +56,10 @@
     class="edge"
     role="separator"
     aria-orientation="horizontal"
-    aria-label="Altura del panel"
+    aria-label={t.shell.panelHeight}
     aria-valuenow={dragged ?? height}
     tabindex="0"
-    title="Arrastra para cambiar la altura. Doble clic para volver a la normal"
+    title={t.shell.panelHeightHint}
     onpointerdown={(event) => {
       if (event.button !== 0) return;
       event.currentTarget.setPointerCapture(event.pointerId);

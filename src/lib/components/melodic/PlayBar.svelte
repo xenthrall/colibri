@@ -4,6 +4,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import Slider from "$lib/components/ui/Slider.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { chordName } from "$lib/chords";
   import { keyboard } from "$lib/keyboard.svelte";
   import { noteName } from "$lib/notes";
@@ -13,25 +14,25 @@
   const playing = $derived(chordName(pitches) ?? pitches.map(noteName).join(" "));
 </script>
 
-<div class="flex shrink-0 items-center gap-4 text-label" role="group" aria-label="Tocar">
-  <div class="flex items-center" role="group" aria-label="Octava del teclado">
-    <IconButton label="Bajar una octava (Z)" onclick={() => keyboard.moveOctave(-1)}>
+<div class="flex shrink-0 items-center gap-4 text-label" role="group" aria-label={t.melodic.play}>
+  <div class="flex items-center" role="group" aria-label={t.melodic.keyboardOctave}>
+    <IconButton label={t.melodic.octaveDown} onclick={() => keyboard.moveOctave(-1)}>
       <Minus size={15} />
     </IconButton>
-    <span class="min-w-15 text-center whitespace-nowrap">Octava {keyboard.octave}</span>
-    <IconButton label="Subir una octava (X)" onclick={() => keyboard.moveOctave(1)}>
+    <span class="min-w-15 text-center whitespace-nowrap">{t.melodic.octave(keyboard.octave)}</span>
+    <IconButton label={t.melodic.octaveUp} onclick={() => keyboard.moveOctave(1)}>
       <Plus size={15} />
     </IconButton>
   </div>
   <div class="w-32 min-w-20">
     <Slider
-      label="Fuerza con la que tocan las letras (C y V)"
+      label={t.melodic.strengthHint}
       min={1}
       max={127}
       step={1}
       value={keyboard.velocity}
       resetTo={96}
-      format={(value) => `Fuerza ${value}`}
+      format={t.melodic.strength}
       onslide={async (value) => {
         keyboard.velocity = value;
       }}
@@ -39,16 +40,16 @@
   </div>
   <span
     class={["whitespace-nowrap", keyboard.pedal ? "text-violet-bright" : "text-faint"]}
-    title="Mientras presionas B, las notas siguen sonando al soltarlas"
+    title={t.melodic.pedalHint}
   >
-    Pedal (B)
+    {t.melodic.pedal}
   </span>
   <label
     class="flex items-center gap-1.5 whitespace-nowrap"
-    title="Al grabar con R, cada nota se mueve a la línea más cercana de la cuadrícula"
+    title={t.melodic.correctHint}
   >
     <input type="checkbox" class="accent-violet" bind:checked={pen.correct} />
-    Cuadrar lo que grabe
+    {t.melodic.correct}
   </label>
   <p class="ml-auto truncate text-body font-semibold" role="status">{playing}</p>
 </div>

@@ -26,6 +26,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 colibri-audio = { path = "crates/colibri-audio" }
 colibri-demos = { path = "../demos" }
+serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2.9.0"
 

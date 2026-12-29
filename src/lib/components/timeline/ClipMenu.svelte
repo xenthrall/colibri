@@ -6,6 +6,7 @@
   import Scissors from "@lucide/svelte/icons/scissors";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
 
   const MARGIN = 8;
@@ -56,11 +57,6 @@
     event.stopPropagation();
   }
 
-  const EDIT_LABELS = {
-    drums: "Editar el ritmo",
-    melody: "Editar las notas",
-    chords: "Editar los acordes",
-  };
 </script>
 
 <!-- An automatic popover would close when the right button is released. -->
@@ -79,17 +75,17 @@
   {#if selection?.type === "pattern"}
     {const { track, pattern } = $derived(selection)}
     <MenuItem onclick={() => choose(() => studio.openEditor(track.id, pattern.id))}>
-      <PencilLine size={16} /> {EDIT_LABELS[pattern.kind]}
+      <PencilLine size={16} /> {t.timeline.editPattern[pattern.kind]}
     </MenuItem>
     <hr class="my-1.5 border-line" />
   {/if}
   <MenuItem disabled={blocked} shortcut="S" onclick={() => choose(studio.splitSelected)}>
-    <Scissors size={16} /> Dividir en el cursor
+    <Scissors size={16} /> {t.timeline.split}
   </MenuItem>
   <MenuItem disabled={blocked} shortcut="Ctrl + D" onclick={() => choose(studio.duplicateSelected)}>
-    <Copy size={16} /> Duplicar
+    <Copy size={16} /> {t.timeline.duplicate}
   </MenuItem>
-  <MenuItem disabled={blocked} shortcut="Supr" onclick={() => choose(studio.deleteSelected)}>
-    <Trash2 size={16} /> Eliminar
+  <MenuItem disabled={blocked} shortcut={t.common.deleteKey} onclick={() => choose(studio.deleteSelected)}>
+    <Trash2 size={16} /> {t.timeline.delete}
   </MenuItem>
 </div>

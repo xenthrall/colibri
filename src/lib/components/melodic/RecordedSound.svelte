@@ -2,7 +2,7 @@
 <script lang="ts">
   import Knobs from "$lib/components/ui/Knobs.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
-  import { CREDITS } from "$lib/melodic";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import { formatPercent, formatTime } from "$lib/units";
   import type { Guitar, Piano, Track } from "$lib/types";
@@ -10,6 +10,12 @@
   type Recorded = ({ type: "piano" } & Piano) | ({ type: "guitar" } & Guitar);
 
   let { track, instrument }: { track: Track; instrument: Recorded } = $props();
+
+  const credits = $derived(
+    instrument.type === "piano"
+      ? t.melodic.pianoCredits
+      : t.melodic.guitarCredits[instrument.preset],
+  );
 
   const change = (changes: Partial<Pick<Recorded, "brightness" | "dynamics" | "release">>) =>
     studio.editContinuously(
@@ -20,10 +26,10 @@
 </script>
 
 <div class="max-w-xl">
-  <Knobs title="Ajustes" hint="Cómo responde el instrumento">
+  <Knobs title={t.melodic.knobs} hint={t.melodic.knobsHint}>
     <NamedSlider
-      name="Brillo"
-      hint="De un sonido apagado a uno claro"
+      name={t.melodic.brightness}
+      hint={t.melodic.brightnessHint}
       value={instrument.brightness}
       min={0}
       max={1}
@@ -32,8 +38,8 @@
       onslide={(brightness) => change({ brightness })}
     />
     <NamedSlider
-      name="Dinámica"
-      hint="Cuánta diferencia de volumen hay entre tocar suave y tocar fuerte"
+      name={t.melodic.dynamics}
+      hint={t.melodic.dynamicsHint}
       value={instrument.dynamics}
       min={0}
       max={1}
@@ -42,8 +48,8 @@
       onslide={(dynamics) => change({ dynamics })}
     />
     <NamedSlider
-      name="Apagado"
-      hint="Lo que tarda en callar la nota al soltarla"
+      name={t.melodic.release}
+      hint={t.melodic.releaseHint}
       value={instrument.release}
       min={0.05}
       max={3}
@@ -54,4 +60,4 @@
     />
   </Knobs>
 </div>
-<p class="text-label text-faint">{CREDITS[instrument.preset]}</p>
+<p class="text-label text-faint">{credits}</p>

@@ -24,7 +24,7 @@ use crate::model::edit::Edit;
 use crate::model::history::History;
 use crate::model::instrument::Instrument;
 use crate::model::project::{Clip, Fade, Project, Track, TrackId};
-use crate::{Error, Result, files::decode, files::wav};
+use crate::{Action, Error, Notice, Result, files::decode, files::wav};
 
 const PROJECT_FILE: &str = "project.json";
 const AUTOSAVE_FILE: &str = "autosave.json";
@@ -39,7 +39,7 @@ pub struct Session {
     saved: Project,
     autosaved: Project,
     /// Something the user should know about how the project was opened.
-    notices: Vec<String>,
+    notices: Vec<Notice>,
 }
 
 #[derive(Serialize)]
@@ -68,22 +68,18 @@ pub struct Imported {
 }
 
 impl Session {
-    pub fn create(folder: &Path, sample_rate: u32) -> Result<Self> {
+    /// `track` is the name of its first track, which is empty.
+    pub fn create(folder: &Path, sample_rate: u32, track: &str) -> Result<Self> {
         let occupied = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some());
         if occupied {
-            return Err(Error::Invalid(
-                "Esa carpeta ya tiene archivos. Elige un nombre nuevo para el proyecto.",
-            ));
+            return Err(Error::FolderInUse);
         }
         std::fs::create_dir_all(folder.join(AUDIO_FOLDER))
-            .map_err(|error| Error::file("crear la carpeta del proyecto", error))?;
+            .map_err(|error| Error::failed(Action::CreateProject, error))?;
 
-        let name = folder.file_name().map_or_else(
-            || "Proyecto".into(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-        let mut project = Project::new(name, sample_rate);
-        project.add_track(None);
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        let mut project = Project::new(name.to_string_lossy().into_owned(), sample_rate);
+        project.add_track(track.into());
 
         let mut session = Self {
             folder: folder.to_path_buf(),
@@ -118,9 +114,7 @@ impl Session {
             session.history.record(session.project.clone(), None);
             session.project = recovered.clone();
             session.autosaved = recovered;
-            session
-                .notices
-                .push("Se recuperaron cambios que no habías guardado.".into());
+            session.notices.push(Notice::ChangesRecovered);
         }
 
         session.load_sources();
@@ -137,7 +131,7 @@ impl Session {
             };
             // Without its recordings the song can still be opened.
             if let Err(error) = ready {
-                let notice = error.to_string();
+                let notice = Notice::from(error);
                 if !session.notices.contains(&notice) {
                     session.notices.push(notice);
                 }
@@ -170,7 +164,7 @@ impl Session {
         self.project != self.saved
     }
 
-    pub fn take_notices(&mut self) -> Vec<String> {
+    pub fn take_notices(&mut self) -> Vec<Notice> {
         std::mem::take(&mut self.notices)
     }
 
@@ -215,18 +209,16 @@ impl Session {
         free_name(&self.audio_folder(), stem)
     }
 
-    pub fn track_for_recording(&mut self, wanted: Option<TrackId>) -> Result<TrackId> {
-        match wanted {
-            Some(track) => {
-                let found = self.project.track_mut(track)?;
-                found.audio_clips_mut()?;
-                Ok(track)
-            }
-            None => {
-                self.history.record(self.project.clone(), None);
-                Ok(self.project.add_track(None))
-            }
-        }
+    /// Refuses a track where a recording cannot go.
+    pub fn check_can_record(&mut self, track: TrackId) -> Result<()> {
+        self.project.track_mut(track)?.audio_clips_mut()?;
+        Ok(())
+    }
+
+    /// A new track for a recording.
+    pub fn add_track(&mut self, name: &str) -> TrackId {
+        self.history.record(self.project.clone(), None);
+        self.project.add_track(name.into())
     }
 
     pub fn write_take(&self, take: &Take) -> Result<()> {
@@ -273,7 +265,10 @@ impl Session {
             };
             let track = match project.track_mut(take.track) {
                 Ok(track) => track.id,
-                Err(_) => project.add_track(Some("Grabación recuperada".into())),
+                Err(_) => {
+                    let name = take.file.trim_end_matches(".wav");
+                    project.add_track(name.into())
+                }
             };
             project.track_mut(track)?.audio_clips_mut()?.push(clip);
             Ok(())
@@ -305,7 +300,7 @@ impl Session {
                 fade_in: Fade::default(),
                 fade_out: Fade::default(),
             };
-            let track = track.unwrap_or_else(|| project.add_track(Some(imported.name)));
+            let track = track.unwrap_or_else(|| project.add_track(imported.name));
             project.track_mut(track)?.audio_clips_mut()?.push(clip);
             Ok(())
         })
@@ -349,15 +344,13 @@ impl Session {
             let loaded = if is_plain_name {
                 Source::load(&self.audio_folder().join(&name), self.project.sample_rate)
             } else {
-                Err(Error::UnknownSource(name.clone()))
+                Err(Error::UnknownSource { name: name.clone() })
             };
             match loaded {
                 Ok(source) => {
                     self.bank.audio.insert(name, Arc::new(source));
                 }
-                Err(_) => self.notices.push(format!(
-                    "Falta el audio «{name}». Sus clips quedarán en silencio."
-                )),
+                Err(_) => self.notices.push(Notice::SourceMissing { name }),
             }
         }
     }
@@ -371,12 +364,12 @@ impl Session {
             .map_err(|error| wav::read_error(&path, error))
             .and_then(|take| self.add_take(&take));
         self.notices.push(match recovered {
-            Ok(true) => "Se recuperó la grabación que quedó a medias.".into(),
+            Ok(true) => Notice::TakeRecovered,
             Ok(false) => return,
             Err(error) => {
                 // Kept with another name: the WAV may still be rescued by hand.
                 let _ = std::fs::rename(&path, self.folder.join("recording-failed.json"));
-                format!("No se pudo recuperar la última grabación. {error}")
+                Notice::TakeNotRecovered { error }
             }
         });
     }
@@ -390,10 +383,8 @@ impl Session {
 /// a while, so it does not need the session.
 pub fn import_file(path: &Path, audio_folder: &Path, sample_rate: u32) -> Result<Imported> {
     let audio = decode::decode(path)?;
-    let name = path.file_stem().map_or_else(
-        || "Importado".into(),
-        |stem| stem.to_string_lossy().into_owned(),
-    );
+    let name = path.file_stem().unwrap_or(path.as_os_str());
+    let name = name.to_string_lossy().into_owned();
     let file = free_name(audio_folder, &name);
     wav::write(&audio_folder.join(&file), &audio)?;
 
@@ -422,9 +413,8 @@ fn free_name(folder: &Path, stem: &str) -> String {
 }
 
 fn read_project(path: &Path) -> Result<Project> {
-    let bytes = std::fs::read(path)
-        .map_err(|error| Error::file("abrir el proyecto en esa carpeta", error))?;
-    let damaged = |error| Error::file("entender el archivo del proyecto", error);
+    let bytes = std::fs::read(path).map_err(|error| Error::failed(Action::OpenProject, error))?;
+    let damaged = |error| Error::failed(Action::ReadProject, error);
 
     let file: Value = serde_json::from_slice(&bytes).map_err(damaged)?;
     let project: Project = serde_json::from_value(migrate::upgrade(file)?).map_err(damaged)?;
@@ -445,7 +435,7 @@ fn write_project(path: &Path, project: &Project) -> Result<()> {
 /// Writes a temporary file and renames it: a power cut leaves either the old
 /// version or the new one, never half a file.
 pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
-    let failed = |error: std::io::Error| Error::file("guardar los cambios", error);
+    let failed = |error: std::io::Error| Error::failed(Action::SaveChanges, error);
     let json = serde_json::to_vec_pretty(value).map_err(|error| failed(error.into()))?;
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, json).map_err(failed)?;
@@ -457,13 +447,14 @@ mod tests {
     use super::*;
     use crate::files::wav::Audio;
     use crate::model::cleaning::Cleaning;
+    use crate::model::edit::NewInstrument;
     use crate::model::effects::{Mixer, TrackEffects};
     use crate::model::instrument::DrumPreset;
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::model::piano::PianoPreset;
     use crate::model::tuning::TuningPreset;
     use crate::model::voice::VoicePreset;
-    use crate::testing::RATE;
+    use crate::testing::{self, RATE};
     use serde_json::json;
 
     fn write_tone(path: &Path, frames: usize, sample_rate: u32) {
@@ -479,7 +470,7 @@ mod tests {
     fn session(root: &Path) -> Session {
         let external = root.join("guitarra.wav");
         write_tone(&external, RATE as usize, RATE);
-        let mut session = Session::create(&root.join("Canción"), RATE).unwrap();
+        let mut session = Session::create(&root.join("Canción"), RATE, "Voz").unwrap();
         let imported = import_file(&external, &session.audio_folder(), RATE).unwrap();
         session.add_import(imported, Some(1), 500).unwrap();
         session
@@ -529,7 +520,7 @@ mod tests {
     #[test]
     fn an_edit_without_effect_is_not_a_step() {
         let root = tempfile::tempdir().unwrap();
-        let mut session = Session::create(&root.path().join("p"), RATE).unwrap();
+        let mut session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
         session.edit(&Edit::SetPan { track: 1, pan: 0.0 }).unwrap();
 
         assert!(!session.history().can_undo());
@@ -558,7 +549,7 @@ mod tests {
     #[test]
     fn a_recording_cut_by_a_crash_is_recovered() {
         let root = tempfile::tempdir().unwrap();
-        let session = Session::create(&root.path().join("p"), RATE).unwrap();
+        let session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
         let take = Take {
             file: session.free_audio_name("grabacion"),
             track: 1,
@@ -591,7 +582,7 @@ mod tests {
     #[test]
     fn a_take_shorter_than_its_alignment_is_discarded() {
         let root = tempfile::tempdir().unwrap();
-        let mut session = Session::create(&root.path().join("p"), RATE).unwrap();
+        let mut session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
         let take = Take {
             file: "grabacion-001.wav".into(),
             track: 1,
@@ -610,7 +601,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let external = root.path().join("voz.wav");
         write_tone(&external, 44_100, 44_100);
-        let mut session = Session::create(&root.path().join("p"), 48_000).unwrap();
+        let mut session = Session::create(&root.path().join("p"), 48_000, "Voz").unwrap();
         let imported = import_file(&external, &session.audio_folder(), 48_000).unwrap();
         session.add_import(imported, None, 0).unwrap();
 
@@ -822,7 +813,9 @@ mod tests {
         let saved = serde_json::to_string(session.project()).unwrap();
         assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
 
-        session.edit(&Edit::AddGuitarTrack).unwrap();
+        session
+            .edit(&testing::new_track(NewInstrument::Guitar))
+            .unwrap();
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
@@ -841,7 +834,9 @@ mod tests {
         let saved = serde_json::to_string(session.project()).unwrap();
         assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
 
-        session.edit(&Edit::AddChordTrack).unwrap();
+        session
+            .edit(&testing::new_track(NewInstrument::Chords))
+            .unwrap();
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
@@ -859,7 +854,9 @@ mod tests {
         let saved = serde_json::to_string(session.project()).unwrap();
         assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
 
-        session.edit(&Edit::AddDrumTrack).unwrap();
+        session
+            .edit(&testing::new_track(NewInstrument::Drums))
+            .unwrap();
         let track = session.project().tracks.last().unwrap().id;
         let preset = DrumPreset::Jazz;
         session
@@ -979,13 +976,13 @@ mod tests {
     #[test]
     fn drums_are_saved_undone_and_opened() {
         let root = tempfile::tempdir().unwrap();
-        let mut session = Session::create(&root.path().join("p"), RATE).unwrap();
+        let mut session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
         let before = session.project().clone();
         let steps = serde_json::from_str(
             r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"kick","step":3,"velocity":80,"hits":1}]}"#,
         );
         for edit in [
-            Edit::AddDrumTrack,
+            testing::new_track(NewInstrument::Drums),
             steps.unwrap(),
             Edit::AddPatternClip {
                 track: 2,
@@ -1010,10 +1007,10 @@ mod tests {
         assert!(Session::open(root.path()).is_err());
 
         std::fs::write(root.path().join("notas.txt"), "hola").unwrap();
-        assert!(Session::create(root.path(), RATE).is_err());
+        assert!(Session::create(root.path(), RATE, "Voz").is_err());
 
         std::fs::write(root.path().join(PROJECT_FILE), r#"{"version":99}"#).unwrap();
         let error = Session::open(root.path()).err().unwrap();
-        assert!(error.to_string().contains("más nueva"));
+        assert!(error == Error::NewerProject);
     }
 }

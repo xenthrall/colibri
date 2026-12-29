@@ -1,6 +1,7 @@
 <!-- The strip above the ruler. Drag the region to move it, its edges to resize
      it, or an empty place to mark a new one. -->
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { formatBar, TICKS_PER_STEP } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
   import type { LoopRegion, Tempo } from "$lib/types";
@@ -85,8 +86,8 @@
   bind:this={strip}
   class="absolute inset-x-0 top-0 z-1 h-2.5 touch-none"
   role="group"
-  aria-label="Bucle"
-  title="Arrastra para marcar la región que se repite"
+  aria-label={t.timeline.loop}
+  title={t.timeline.loopHint}
   onpointerdown={(event) => start(event, "new")}
   onpointermove={move}
   onpointerup={finish}
@@ -100,8 +101,8 @@
     <button
       type="button"
       class="absolute inset-0 cursor-grab"
-      title="Bucle: arrastra para moverlo, haz clic para activarlo o quitarlo"
-      aria-label="Bucle de {formatBar(shown.start, tempo)} a {formatBar(shown.end, tempo)}"
+      title={t.timeline.loopRegionHint}
+      aria-label={t.timeline.loopRange(formatBar(shown.start, tempo), formatBar(shown.end, tempo))}
       aria-pressed={shown.enabled}
       onpointerdown={(event) => start(event, "move")}
       onkeydown={(event) => onkeydown(event, "move")}
@@ -111,7 +112,7 @@
         class={["edge", edge === "start" ? "left-0" : "right-0"]}
         role="slider"
         tabindex="0"
-        aria-label={edge === "start" ? "Inicio del bucle" : "Final del bucle"}
+        aria-label={edge === "start" ? t.timeline.loopStart : t.timeline.loopEnd}
         aria-valuenow={shown[edge]}
         aria-valuetext={formatBar(shown[edge], tempo)}
         onpointerdown={(event) => start(event, edge)}

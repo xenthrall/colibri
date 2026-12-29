@@ -7,7 +7,7 @@ mod songs;
 
 use std::path::{Path, PathBuf};
 
-use colibri_audio::{Error, Result};
+use colibri_audio::{Action, Error, Result};
 use serde::Serialize;
 
 use song::Song;
@@ -15,19 +15,19 @@ use song::Song;
 pub struct Demo {
     /// Also the name of its folder.
     pub name: &'static str,
-    description: &'static str,
+    description: Description,
     compose: fn(&Path) -> Result<Song>,
 }
 
 pub const DEMOS: [Demo; 2] = [
     Demo {
         name: "Carta sin abrir",
-        description: "Base de trap triste con guitarra de nailon, 144 BPM",
+        description: Description::CartaSinAbrir,
         compose: songs::carta_sin_abrir::compose,
     },
     Demo {
         name: "Madrugada sin ti",
-        description: "Base de balada lenta con piano y batería real, 76 BPM",
+        description: Description::MadrugadaSinTi,
         compose: songs::madrugada_sin_ti::compose,
     },
 ];
@@ -36,18 +36,28 @@ pub const DEMOS: [Demo; 2] = [
 /// repository, so they can be versions of songs written by other people.
 const OWN: &str = "propias";
 
+/// What a song is like. The interface has the words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Description {
+    CartaSinAbrir,
+    MadrugadaSinTi,
+    /// Somebody left it in this computer.
+    Own,
+}
+
 /// What the application shows of a song.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Listed {
     pub name: String,
-    pub description: String,
+    pub description: Description,
 }
 
 /// The demos, and the own songs that are inside `parent`.
 pub fn list(parent: &Path) -> Vec<Listed> {
     let demos = DEMOS.iter().map(|demo| Listed {
         name: demo.name.into(),
-        description: demo.description.into(),
+        description: demo.description,
     });
     let folders = std::fs::read_dir(parent.join(OWN)).into_iter().flatten();
     let own = folders
@@ -58,7 +68,7 @@ pub fn list(parent: &Path) -> Vec<Listed> {
     own.sort();
     let own = own.into_iter().map(|name| Listed {
         name,
-        description: "Solo en este computador".into(),
+        description: Description::Own,
     });
     demos.chain(own).collect()
 }
@@ -70,7 +80,7 @@ pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
         let listed = list(parent).iter().any(|own| own.name == name);
         return match listed {
             true => Ok(parent.join(OWN).join(name)),
-            false => Err(Error::Invalid("Esa demo no existe.")),
+            false => Err(Error::UnknownDemo),
         };
     };
     let folder = parent.join(demo.name);
@@ -82,13 +92,13 @@ pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
     let unfinished = parent.join(".sin-terminar");
     if unfinished.exists() {
         std::fs::remove_dir_all(&unfinished)
-            .map_err(|error| Error::file("preparar la demo", error))?;
+            .map_err(|error| Error::failed(Action::PrepareDemo, error))?;
     }
     let draft = unfinished.join(demo.name);
     (demo.compose)(&draft)?.save()?;
     std::fs::rename(&draft, &folder)
         .and_then(|()| std::fs::remove_dir(&unfinished))
-        .map_err(|error| Error::file("guardar la demo", error))?;
+        .map_err(|error| Error::failed(Action::SaveDemo, error))?;
     Ok(folder)
 }
 

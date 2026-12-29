@@ -109,7 +109,9 @@ impl PeakPyramid {
             .iter()
             .position(|&level| level == samples_per_peak)
             .map(|index| self.levels[index].as_slice())
-            .ok_or(Error::UnknownPeakLevel(samples_per_peak))
+            .ok_or(Error::UnknownPeakLevel {
+                level: samples_per_peak,
+            })
     }
 }
 
@@ -187,7 +189,10 @@ mod tests {
     fn unknown_levels_are_an_error() {
         let pyramid = PeakPyramid::new(&[0.0; 10], 1);
 
-        assert_eq!(pyramid.level(100), Err(Error::UnknownPeakLevel(100)));
+        assert_eq!(
+            pyramid.level(100),
+            Err(Error::UnknownPeakLevel { level: 100 })
+        );
     }
 
     #[test]

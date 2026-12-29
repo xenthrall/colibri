@@ -11,11 +11,11 @@
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
   import Slider from "$lib/components/ui/Slider.svelte";
-  import { EFFECTS_PRESETS } from "$lib/mixer";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import { chosenIn, sectionId, sendsOf, stagesOf } from "$lib/track-sound";
   import type { Compressor, EffectsPreset, Key, Track } from "$lib/types";
-  import { formatPercent, formatTime } from "$lib/units";
+  import { formatDecimal, formatPercent, formatTime } from "$lib/units";
 
   let { track, songKey }: { track: Track; songKey: Key | null } = $props();
 
@@ -61,9 +61,9 @@
 
 <div class="flex flex-col gap-1.5">
   <h2 class="truncate pr-8 font-semibold">{track.name}</h2>
-  <div class="flex flex-wrap gap-1" role="group" aria-label="Qué está encendido">
+  <div class="flex flex-wrap gap-1" role="group" aria-label={t.mixer.whatIsOn}>
     {#each stagesOf(track) as { id, name, on } (id)}
-      {@render light(name, on, `${on ? "Encendido" : "Apagado"}. Clic para ir a sus ajustes`, () =>
+      {@render light(name, on, on ? t.mixer.isOn : t.mixer.isOff, () =>
         document.getElementById(sectionId(id))?.scrollIntoView({ block: "nearest" }),
       )}
     {/each}
@@ -72,7 +72,7 @@
       {@render light(
         on ? `${name} ${amount}` : name,
         on,
-        `Se manda ${amount}. Clic para ver sus ajustes, que son de toda la canción`,
+        t.mixer.sends(amount),
         () => studio.openMixer(id),
       )}
     {/each}
@@ -95,12 +95,12 @@
 {/if}
 
 <div class="flex flex-col gap-1">
-  <span class="text-label text-muted">Ecualizador y compresor para empezar</span>
+  <span class="text-label text-muted">{t.mixer.startWith}</span>
   <Choices
-    label="Puntos de partida"
-    options={EFFECTS_PRESETS}
+    label={t.mixer.startingPoints}
+    options={t.mixer.presets}
     {chosen}
-    hint={(name) => `Empezar desde «${name}»: cambia el ecualizador y el compresor`}
+    hint={t.mixer.startFrom}
     onchoose={(preset) => studio.edit({ type: "setEffectsPreset", track: track.id, preset })}
   />
 </div>
@@ -113,15 +113,15 @@
 
 <EffectSection
   stage="compressor"
-  title="Compresor"
-  name="el compresor"
+  title={t.mixer.stages.compressor}
+  name={t.mixer.theCompressor}
   on={compressor.enabled}
   ontoggle={() => change({ enabled: !compressor.enabled })}
 >
   <div class="flex items-center gap-2">
     <div class="min-w-0 flex-1">
       <Slider
-        label="Cuánto empareja el volumen"
+        label={t.mixer.threshold}
         inline
         min={0}
         max={1}
@@ -132,23 +132,23 @@
         onslide={(amount) => change({ amount })}
       />
     </div>
-    <Popover label="Ajustes finos del compresor">
+    <Popover label={t.mixer.fineTuning}>
       {#snippet trigger()}<Settings2 size={16} />{/snippet}
       <div class="grid w-56 gap-2 p-2">
         <NamedSlider
-          name="Firmeza"
-          hint="Cuántos decibeles deben entrar para que salga uno más"
+          name={t.mixer.ratio}
+          hint={t.mixer.ratioHint}
           value={compressor.ratio}
           min={1}
           max={20}
           resetTo={3}
           proportions
-          format={(ratio) => `${ratio.toFixed(1).replace(".", ",")} : 1`}
+          format={(ratio) => `${formatDecimal(ratio, 1)} : 1`}
           onslide={(ratio) => change({ ratio })}
         />
         <NamedSlider
-          name="Ataque"
-          hint="Lo que tarda en bajar un sonido fuerte. Más lento deja pasar los golpes"
+          name={t.mixer.attack}
+          hint={t.mixer.attackHint}
           value={compressor.attack}
           min={0.0005}
           max={0.2}
@@ -158,8 +158,8 @@
           onslide={(attack) => change({ attack })}
         />
         <NamedSlider
-          name="Salida"
-          hint="Lo que tarda en soltar el sonido"
+          name={t.mixer.release}
+          hint={t.mixer.releaseHint}
           value={compressor.release}
           min={0.02}
           max={2}
@@ -172,8 +172,8 @@
     </Popover>
   </div>
   <Reduction
-    label="Actuando"
-    hint="Cuánto baja ahora mismo los sonidos fuertes"
+    label={t.mixer.working}
+    hint={t.mixer.workingHint}
     value={studio.levels.tracks[track.id]?.reduction ?? 0}
   />
 </EffectSection>

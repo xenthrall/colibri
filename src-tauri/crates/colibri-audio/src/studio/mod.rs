@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use playing::PlayedTake;
 use recording::ActiveTake;
+pub use recording::RecordingNames;
 pub use state::{LiveTake, PatternStatus, PlayedNotes, State, Status, Transport};
 
 use crate::effects::equalizer;
@@ -26,14 +27,14 @@ use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
-use crate::model::edit::Edit;
+use crate::model::edit::{Edit, NewInstrument};
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
 use crate::model::key::Key;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
 use crate::settings::{Changes, Settings};
-use crate::{Error, Result};
+use crate::{Error, Notice, Result};
 
 pub struct Studio {
     settings_file: PathBuf,
@@ -54,7 +55,7 @@ pub struct Studio {
     /// Where the playhead returns when stopping.
     return_to: u64,
     /// Messages the user has not seen yet.
-    notices: Vec<String>,
+    notices: Vec<Notice>,
     /// Changes whenever the interface has to ask for the state again.
     revision: u64,
     /// How many times the interface has received the state.
@@ -159,7 +160,7 @@ impl Studio {
         let take = self.live_take(frames);
 
         if let Some(error) = reading.and_then(|reading| reading.error) {
-            self.interrupt(&error);
+            self.interrupt(error);
         }
         Status {
             transport,
@@ -221,7 +222,7 @@ impl Studio {
     fn source(&self, name: &str) -> Result<&Arc<Source>> {
         let session = self.session.as_ref().ok_or(Error::NoProject)?;
         let source = session.bank().audio.get(name);
-        source.ok_or_else(|| Error::UnknownSource(name.into()))
+        source.ok_or_else(|| Error::UnknownSource { name: name.into() })
     }
 
     /// The drawing of an equalizer: decibels at `points` frequencies.
@@ -293,9 +294,7 @@ impl Studio {
     ) -> Result<()> {
         let session = self.session_mut()?;
         if session.audio_folder() != folder {
-            return Err(Error::Invalid(
-                "Se cambió de proyecto antes de terminar de importar.",
-            ));
+            return Err(Error::ProjectChanged);
         }
         session.add_import(imported, track, at)?;
         self.refresh_plan();
@@ -308,8 +307,15 @@ impl Studio {
     /// not need the studio, so nothing else waits.
     pub fn prepare(edit: &Edit) -> Result<()> {
         match *edit {
-            Edit::AddPianoTrack | Edit::SetPianoPreset { .. } => piano::prepare(),
-            Edit::AddGuitarTrack | Edit::AddChordTrack => guitar::prepare(GuitarPreset::Steel)?,
+            Edit::AddInstrumentTrack {
+                instrument: NewInstrument::Piano,
+                ..
+            }
+            | Edit::SetPianoPreset { .. } => piano::prepare(),
+            Edit::AddInstrumentTrack {
+                instrument: NewInstrument::Guitar | NewInstrument::Chords,
+                ..
+            } => guitar::prepare(GuitarPreset::Steel)?,
             Edit::SetGuitarPreset { preset, .. } => guitar::prepare(preset)?,
             Edit::SetDrumPreset { preset, .. } => drum_kit::prepare(preset)?,
             _ => {}
@@ -341,7 +347,7 @@ impl Studio {
 
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {
         if self.is_recording() && !edit.allowed_while_recording() {
-            return Err(Error::Invalid("Termina la grabación antes de editar."));
+            return Err(Error::RecordingBlocksEditing);
         }
         self.change_project(|session| session.edit(edit))
     }
@@ -356,7 +362,7 @@ impl Studio {
 
     fn travel(&mut self, step: fn(&mut Session) -> bool) -> Result<()> {
         if self.is_recording() {
-            return Err(Error::Invalid("Termina la grabación antes de editar."));
+            return Err(Error::RecordingBlocksEditing);
         }
         self.change_project(|session| {
             step(session);
@@ -478,9 +484,7 @@ impl Studio {
         }
         let plan = self.song_plan(false)?;
         if plan.mix.length() == 0 && plan.metronome.is_none() {
-            return Err(Error::Invalid(
-                "Todavía no hay nada que escuchar. Graba, importa un audio o crea un ritmo.",
-            ));
+            return Err(Error::NothingToPlay);
         }
         match &plan.loop_region {
             Some(region) if self.position >= region.end => self.position = region.start,
@@ -494,9 +498,7 @@ impl Studio {
     /// Repeats one pattern alone, or stops it if it was already sounding.
     pub fn play_pattern(&mut self, track: TrackId, pattern: PatternId) -> Result<()> {
         if self.take.is_some() {
-            return Err(Error::Invalid(
-                "Termina la grabación antes de escuchar un patrón.",
-            ));
+            return Err(Error::RecordingBlocksPatterns);
         }
         let was_playing = self.previewing == Some((track, pattern));
         self.pause()?;
@@ -589,15 +591,15 @@ impl Studio {
         self.align_take();
         self.follow_keyboard();
         if self.input.as_ref().is_some_and(Input::has_failed) {
-            self.interrupt(&Error::Device("El micrófono se desconectó.".into()));
+            self.interrupt(Error::MicrophoneDisconnected);
             self.disarm();
         }
         if self.player.as_ref().is_some_and(Player::has_failed) {
-            self.interrupt(&Error::Device("La salida de sonido se desconectó.".into()));
+            self.interrupt(Error::OutputDisconnected);
         }
         if self.player.as_ref().is_some_and(Player::has_ended) {
             if let Err(error) = self.finish_played() {
-                self.notices.push(error.to_string());
+                self.notices.push(error.into());
             }
             self.player = None;
             self.position = self.return_to;
@@ -605,10 +607,10 @@ impl Studio {
     }
 
     /// Stops everything because of a problem, keeping what was recorded.
-    fn interrupt(&mut self, error: &Error) {
-        self.notices.push(error.to_string());
+    fn interrupt(&mut self, error: Error) {
+        self.notices.push(error.into());
         if let Err(error) = self.pause() {
-            self.notices.push(error.to_string());
+            self.notices.push(error.into());
         }
         self.revision += 1;
     }
@@ -628,9 +630,7 @@ impl Studio {
         let input_changed = settings.input_device != self.settings.input_device
             || settings.monitoring != self.settings.monitoring;
         if input_changed && self.take.is_some() {
-            return Err(Error::Invalid(
-                "Termina la grabación antes de cambiar el micrófono.",
-            ));
+            return Err(Error::RecordingBlocksMicrophone);
         }
 
         self.settings = settings;
@@ -648,7 +648,7 @@ impl Studio {
 
     fn write_settings(&mut self) {
         if let Err(error) = write_json(&self.settings_file, &self.settings) {
-            self.notices.push(error.to_string());
+            self.notices.push(error.into());
         }
     }
 
@@ -664,11 +664,13 @@ impl Studio {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::edit::NewInstrument;
     use crate::model::tempo::LoopRegion;
+    use crate::testing;
 
     fn studio(root: &Path) -> Studio {
         let mut studio = Studio::new(root.join("settings.json"));
-        let session = Session::create(&root.join("Canción"), 48_000).unwrap();
+        let session = Session::create(&root.join("Canción"), 48_000, "Voz").unwrap();
         studio.use_session(session).unwrap();
         studio
     }
@@ -679,7 +681,11 @@ mod tests {
         let mut studio = Studio::new(root.path().join("settings.json"));
 
         assert_eq!(studio.play(), Err(Error::NoProject));
-        assert_eq!(studio.record(), Err(Error::NoProject));
+        let names = RecordingNames {
+            track: "Voz".into(),
+            file: "toma".into(),
+        };
+        assert_eq!(studio.record(&names), Err(Error::NoProject));
         assert_eq!(studio.undo(), Err(Error::NoProject));
         assert_eq!(studio.status().transport, Transport::Stopped);
         assert!(studio.state().project.is_none());
@@ -706,7 +712,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut studio = studio(root.path());
         let folder = studio.state().folder.unwrap();
-        studio.edit(&Edit::AddTrack).unwrap();
+        studio
+            .edit(&Edit::AddTrack {
+                name: "Otra".into(),
+            })
+            .unwrap();
         studio.close_project().unwrap();
 
         let session = Session::open(&folder).unwrap();
@@ -730,9 +740,11 @@ mod tests {
     fn only_audio_tracks_can_be_armed() {
         let root = tempfile::tempdir().unwrap();
         let mut studio = studio(root.path());
-        studio.edit(&Edit::AddDrumTrack).unwrap();
+        studio
+            .edit(&testing::new_track(NewInstrument::Drums))
+            .unwrap();
 
-        assert!(matches!(studio.arm(Some(2)), Err(Error::Invalid(_))));
+        assert!(matches!(studio.arm(Some(2)), Err(Error::TrackIsInstrument)));
     }
 
     #[test]

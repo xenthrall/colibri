@@ -1,13 +1,7 @@
 // The notes that were sung in each recording, asked once.
 import { singing } from "./api";
 import { noteName } from "./notes";
-import type { Clip, Key, Singing, TuningPreset } from "./types";
-
-export const TUNING_PRESETS: Record<TuningPreset, string> = {
-  natural: "Natural",
-  marked: "Marcada",
-  robot: "Robótica",
-};
+import type { Clip, Key, Singing } from "./types";
 
 const cache = new Map<string, Promise<Singing>>();
 

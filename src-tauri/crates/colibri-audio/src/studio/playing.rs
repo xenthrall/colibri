@@ -10,7 +10,7 @@ use crate::model::edit::Edit;
 use crate::model::pattern::{Note, PatternId, PatternKind};
 use crate::model::project::{Project, TrackContent, TrackId};
 use crate::model::tempo::{TICKS_PER_QUARTER, TICKS_PER_STEP};
-use crate::{Error, Result};
+use crate::{Error, Notice, Result};
 
 /// Without playing for this long, the sound card is released.
 const FORGOTTEN: Duration = Duration::from_secs(120);
@@ -265,9 +265,7 @@ impl Studio {
         let is_melodic = content.kind == PatternKind::Melody;
         project.track(track)?.check_plays(content.kind)?;
         if !is_melodic {
-            return Err(Error::Invalid(
-                "Lo que tocas se graba en una melodía. Crea una en esta pista o elige otra.",
-            ));
+            return Err(Error::OnlyMelodiesAreRecorded);
         }
         let length = content.length(project.tempo);
         let take = PlayedTake::new(track, pattern, length, grid);
@@ -305,10 +303,7 @@ impl Studio {
         take.settle(now, 0);
         self.revision += 1;
         if take.lost {
-            self.notices.push(
-                "Algunas notas no se guardaron: ahí la canción no usa la melodía que está abierta."
-                    .into(),
-            );
+            self.notices.push(Notice::NotesNotKept);
         }
         if take.heard.is_empty() {
             return Ok(());

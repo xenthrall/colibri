@@ -97,7 +97,7 @@ impl Mix {
     ) -> Result<Self> {
         let track = project.track(track)?;
         let TrackContent::Instrument { instrument, .. } = &track.content else {
-            return Err(Error::Invalid("Esa pista no tiene instrumento."));
+            return Err(Error::NoInstrument);
         };
         let pattern = project.pattern(pattern)?;
         let part = match instrument {

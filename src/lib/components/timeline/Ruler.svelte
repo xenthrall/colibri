@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Mark } from "$lib/grid";
   import { formatClock } from "$lib/time";
@@ -40,12 +41,12 @@
   class="relative h-full cursor-pointer overflow-hidden outline-offset-[-2px]"
   role="slider"
   tabindex="0"
-  aria-label="Posición en la línea de tiempo"
+  aria-label={t.timeline.position}
   aria-valuemin={0}
   aria-valuemax={Math.max(studio.length, studio.cursor)}
   aria-valuenow={studio.cursor}
   aria-valuetext={formatClock(studio.cursor, sampleRate)}
-  title="Haz clic para mover el cursor"
+  title={t.timeline.rulerHint}
   {onpointerdown}
   onpointermove={(event) => dragging && seekToPointer(event)}
   onlostpointercapture={() => {

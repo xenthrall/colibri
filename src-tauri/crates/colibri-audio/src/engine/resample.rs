@@ -3,7 +3,7 @@
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler};
 
-use crate::{Error, Result};
+use crate::{Action, Error, Result};
 
 const CHUNK: usize = 1024;
 
@@ -75,7 +75,7 @@ impl StreamResampler {
 }
 
 fn conversion_error(error: impl std::fmt::Display) -> Error {
-    Error::file("convertir la frecuencia del audio", error)
+    Error::failed(Action::ConvertRate, error)
 }
 
 #[cfg(test)]

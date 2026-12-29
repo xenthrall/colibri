@@ -6,7 +6,7 @@ use std::path::Path;
 
 use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
 
-use crate::{Error, Result};
+use crate::{Action, Error, Result};
 
 /// Interleaved samples with what is needed to understand them.
 pub struct Audio {
@@ -63,16 +63,18 @@ pub fn read(path: &Path) -> Result<Audio> {
 }
 
 pub fn write_error(path: &Path, error: impl std::fmt::Display) -> Error {
-    Error::file(format!("escribir «{}»", name(path)), error)
+    failed(Action::WriteFile, path, error)
 }
 
 pub fn read_error(path: &Path, error: impl std::fmt::Display) -> Error {
-    Error::file(format!("leer «{}»", name(path)), error)
+    failed(Action::ReadFile, path, error)
 }
 
-fn name(path: &Path) -> String {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
+fn failed(action: Action, path: &Path, error: impl std::fmt::Display) -> Error {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    Error::Failed {
+        action,
+        file: Some(name.to_string_lossy().into_owned()),
+        detail: error.to_string(),
+    }
 }

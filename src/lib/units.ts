@@ -1,4 +1,5 @@
 // How quantities that are not time or notes are written and placed on a slider.
+import { t } from "./i18n/index.svelte";
 
 /**
  * We hear times and frequencies by proportions: from 1 to 2 there is as much
@@ -13,35 +14,40 @@ export function proportional(min: number, max: number) {
   };
 }
 
+/** `0,5` or `0.5`, as each language writes it. */
+export const formatDecimal = (value: number, digits: number) =>
+  value.toFixed(digits).replace(".", t.decimal);
+
 export function formatTime(seconds: number): string {
   return seconds < 1
     ? `${Math.round(seconds * 1000)} ms`
-    : `${seconds.toFixed(1).replace(".", ",")} s`;
+    : `${formatDecimal(seconds, 1)} s`;
 }
 
 export function formatFrequency(hertz: number): string {
   return hertz < 1000
     ? `${Math.round(hertz)} Hz`
-    : `${(hertz / 1000).toFixed(1).replace(".", ",")} kHz`;
+    : `${formatDecimal(hertz / 1000, 1)} kHz`;
 }
 
-export const formatPercent = (value: number) => `${Math.round(value * 100)} %`;
+export const formatPercent = (value: number) => t.percent(Math.round(value * 100));
 
 export function formatDb(db: number): string {
   const sign = db > 0 ? "+" : db < 0 ? "−" : "";
-  return `${sign}${Math.abs(db).toFixed(1).replace(".", ",")} dB`;
+  return `${sign}${formatDecimal(Math.abs(db), 1)} dB`;
 }
 
 export function formatPan(pan: number): string {
-  if (pan === 0) return "Centro";
-  return `${Math.round(Math.abs(pan) * 100)} ${pan < 0 ? "izq." : "der."}`;
+  if (pan === 0) return t.common.center;
+  const amount = Math.round(Math.abs(pan) * 100);
+  return pan < 0 ? t.common.left(amount) : t.common.right(amount);
 }
 
 export const MIN_VOLUME_DB = -60;
 export const MAX_VOLUME_DB = 6;
 
 /** The lowest volume is complete silence. */
-export const formatVolume = (db: number) => (db <= MIN_VOLUME_DB ? "Silencio" : formatDb(db));
+export const formatVolume = (db: number) => (db <= MIN_VOLUME_DB ? t.common.silence : formatDb(db));
 
 /** Height of a volume on a fader or a meter, from 0 to 1. The part near 0 dB,
  *  where songs are mixed, gets most of the space. */

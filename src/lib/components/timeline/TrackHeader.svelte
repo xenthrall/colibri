@@ -9,10 +9,11 @@
   import Piano from "@lucide/svelte/icons/piano";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { entriesOf, t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import { activeIn } from "$lib/track-sound";
   import { formatPan, formatVolume, MAX_VOLUME_DB, MIN_VOLUME_DB } from "$lib/units";
-  import { TRACK_COLORS, type Track, type TrackColor, type TrackSize } from "$lib/types";
+  import type { Track, TrackSize } from "$lib/types";
   import EditableName from "$lib/components/ui/EditableName.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
@@ -26,19 +27,19 @@
     size: TrackSize;
   }
 
-  const INSTRUMENTS = {
-    drums: { name: "la caja de ritmos", icon: Drum },
-    piano: { name: "el piano", icon: Piano },
-    guitar: { name: "la guitarra", icon: Guitar },
-    synth: { name: "el sintetizador", icon: KeyboardMusic },
+  const ICONS = {
+    drums: Drum,
+    piano: Piano,
+    guitar: Guitar,
+    synth: KeyboardMusic,
   };
 
   let { track, index, count, size }: Props = $props();
 
   const armed = $derived(studio.armedTrack === track.id);
-  const colors = Object.entries(TRACK_COLORS) as [TrackColor, string][];
+  const colors = $derived(entriesOf(t.timeline.colors));
   const instrument = $derived(
-    track.content.type === "instrument" ? INSTRUMENTS[track.content.instrument.type] : null,
+    track.content.type === "instrument" ? track.content.instrument.type : null,
   );
   const showingEditor = $derived(!studio.mixerOpen && studio.editor?.track.id === track.id);
   const active = $derived(activeIn(track));
@@ -65,25 +66,28 @@
     <h2 class="min-w-0 flex-1 font-semibold">
       <EditableName
         value={track.name}
-        label="Nombre de la pista"
+        label={t.timeline.trackName}
         onrename={(name) => studio.edit({ type: "renameTrack", track: track.id, name })}
       />
     </h2>
     <ToggleButton
-      label="Silenciar {track.name}"
+      label={t.common.mute(track.name)}
       tone="gold"
       pressed={track.muted}
       onclick={() => studio.edit({ type: "setMuted", track: track.id, muted: !track.muted })}
       >M</ToggleButton
     >
     <ToggleButton
-      label="Escuchar solo {track.name}"
+      label={t.common.solo(track.name)}
       pressed={track.soloed}
       onclick={() => studio.edit({ type: "setSoloed", track: track.id, soloed: !track.soloed })}
       >S</ToggleButton
     >
     <ToggleButton
-      label={`${instrument ? "Efectos" : "Voz y efectos"} de ${track.name}: ${active.join(", ").toLowerCase() || "nada encendido"}`}
+      label={(instrument ? t.timeline.effectsOf : t.timeline.voiceAndEffectsOf)(
+          track.name,
+          active.join(", ").toLowerCase(),
+        )}
       pressed={active.length > 0}
       onclick={() => studio.openMixer(track.id)}
     >
@@ -91,9 +95,7 @@
     </ToggleButton>
     {#if !instrument}
       <ToggleButton
-        label={armed
-          ? `${track.name} está armada: aquí se grabará. Haz clic para cerrar el micrófono`
-          : `Armar ${track.name}: abre el micrófono y graba en esta pista`}
+        label={armed ? t.timeline.armed(track.name) : t.timeline.arm(track.name)}
         pressed={armed}
         disabled={studio.isRecording}
         onclick={() => studio.arm(armed ? null : track.id)}
@@ -103,19 +105,21 @@
         ></span>
       </ToggleButton>
     {:else}
+      {const Icon = $derived(ICONS[instrument])}
+      {const name = $derived(t.timeline.instruments[instrument])}
       <ToggleButton
-        label={`${showingEditor ? "Cerrar" : "Abrir"} ${instrument.name} (E)`}
+        label={showingEditor ? t.timeline.closeInstrument(name) : t.timeline.openInstrument(name)}
         pressed={showingEditor}
         onclick={() => (showingEditor ? studio.closeEditor() : studio.openEditor(track.id))}
       >
-        <instrument.icon size={15} />
+        <Icon size={15} />
       </ToggleButton>
     {/if}
 
-    <Popover label="Opciones de {track.name}" triggerClass="{toggle} text-faint">
+    <Popover label={t.timeline.optionsOf(track.name)} triggerClass="{toggle} text-faint">
       {#snippet trigger()}<EllipsisVertical size={16} />{/snippet}
       {#snippet children(close)}
-        <div class="flex gap-1 p-1.5" role="group" aria-label="Color">
+        <div class="flex gap-1 p-1.5" role="group" aria-label={t.timeline.color}>
           {#each colors as [color, name] (color)}
             <button
               type="button"
@@ -137,11 +141,11 @@
         <hr class="my-1.5 border-line" />
         <MenuItem onclick={choose(close, () => studio.openMixer(track.id))}>
           <SlidersVertical size={16} />
-          {instrument ? "Efectos de la pista" : "Voz y efectos"}
+          {instrument ? t.timeline.trackEffects : t.timeline.voiceAndEffects}
         </MenuItem>
         {#if track.content.type === "audio"}
           <MenuItem onclick={choose(close, () => studio.importAudio(null, track.id))}>
-            <FileMusic size={16} /> Importar audio aquí…
+            <FileMusic size={16} /> {t.timeline.importHere}
           </MenuItem>
         {/if}
         <MenuItem
@@ -150,7 +154,7 @@
             studio.edit({ type: "moveTrack", track: track.id, index: index - 1 }),
           )}
         >
-          <ArrowUp size={16} /> Subir
+          <ArrowUp size={16} /> {t.timeline.moveUp}
         </MenuItem>
         <MenuItem
           disabled={index === count - 1}
@@ -158,10 +162,10 @@
             studio.edit({ type: "moveTrack", track: track.id, index: index + 1 }),
           )}
         >
-          <ArrowDown size={16} /> Bajar
+          <ArrowDown size={16} /> {t.timeline.moveDown}
         </MenuItem>
         <MenuItem onclick={choose(close, () => studio.edit({ type: "deleteTrack", track: track.id }))}>
-          <Trash2 size={16} /> Eliminar pista
+          <Trash2 size={16} /> {t.timeline.deleteTrack}
         </MenuItem>
       {/snippet}
     </Popover>
@@ -171,7 +175,7 @@
   {#if size !== "compact"}
     <div class="grid grid-cols-[1fr_4.5rem] gap-x-4 px-1">
       <Slider
-        label="Volumen de {track.name}"
+        label={t.common.volumeOf(track.name)}
         quiet={size === "normal"}
         min={MIN_VOLUME_DB}
         max={MAX_VOLUME_DB}
@@ -181,7 +185,7 @@
         onslide={(db) => studio.editContinuously({ type: "setVolume", track: track.id, db })}
       />
       <Slider
-        label="Paneo de {track.name}"
+        label={t.common.panOf(track.name)}
         quiet={size === "normal"}
         min={-1}
         max={1}

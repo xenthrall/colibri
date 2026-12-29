@@ -65,7 +65,7 @@ impl Tempo {
         if valid {
             Ok(())
         } else {
-            Err(Error::Invalid("Ese tempo o compás no es válido."))
+            Err(Error::InvalidTempo)
         }
     }
 

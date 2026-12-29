@@ -9,6 +9,7 @@
   import TrackEffects from "$lib/components/mixer/TrackEffects.svelte";
   import TrackStrip from "$lib/components/mixer/TrackStrip.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Project } from "$lib/types";
 
@@ -19,14 +20,14 @@
 </script>
 
 <div class="flex min-h-72 flex-1 gap-3">
-  <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label="Pistas">
+  <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label={t.mixer.tracks}>
     {#each project.tracks as track (track.id)}<TrackStrip {track} />{/each}
   </div>
 
-  <div class="flex shrink-0 gap-1.5" role="group" aria-label="Efectos compartidos y general">
+  <div class="flex shrink-0 gap-1.5" role="group" aria-label={t.mixer.shared}>
     <Strip
       channel="echo"
-      name="Eco"
+      name={t.mixer.stages.echo}
       volumeDb={mixer.echo.volumeDb}
       level={studio.levels.echo}
       onvolume={(volumeDb) =>
@@ -34,7 +35,7 @@
     />
     <Strip
       channel="reverb"
-      name="Reverb"
+      name={t.mixer.reverb}
       volumeDb={mixer.reverb.volumeDb}
       level={studio.levels.reverb}
       onvolume={(volumeDb) =>
@@ -42,7 +43,7 @@
     />
     <Strip
       channel="master"
-      name="General"
+      name={t.mixer.master}
       volumeDb={mixer.volumeDb}
       level={studio.levels.master}
       onvolume={(db) => studio.editContinuously({ type: "setMasterVolume", db })}
@@ -51,7 +52,7 @@
 
   <div class="relative flex w-96 shrink-0 flex-col gap-2.5">
     <div class="absolute -top-1 right-0">
-      <IconButton label="Cerrar el mezclador (X)" onclick={studio.toggleMixer}
+      <IconButton label={t.mixer.close} onclick={studio.toggleMixer}
         ><X size={18} /></IconButton
       >
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   interface Props {
     /** Loudest recent sample, from 0 (silence) to 1 (maximum). */
     level: number;
@@ -17,19 +18,19 @@
     <span
       class="text-label font-semibold text-rec"
       role="status"
-      title="El sonido llega demasiado fuerte y se distorsiona. Baja la ganancia o aléjate."
+      title={t.transport.clippingHint}
     >
-      Satura
+      {t.transport.clipping}
     </span>
   {/if}
   <div
     class="relative h-1.5 w-24 max-[1240px]:w-12 overflow-hidden rounded-full bg-line"
     role="meter"
-    aria-label="Nivel del micrófono"
+    aria-label={t.transport.inputLevel}
     aria-valuemin={FLOOR_DB}
     aria-valuemax={0}
     aria-valuenow={Math.round(db)}
-    aria-valuetext={`${Math.round(db)} decibelios`}
+    aria-valuetext={t.transport.decibels(Math.round(db))}
   >
     <div
       class="level absolute inset-0"

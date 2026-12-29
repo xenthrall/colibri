@@ -4,7 +4,7 @@ use super::{audio_clips, patterns};
 use crate::model::project::{Clip, ClipId, PatternClip, Project};
 use crate::{Error, Result};
 
-const OUTSIDE: Error = Error::Invalid("Pon el cursor dentro del clip para dividirlo.");
+const OUTSIDE: Error = Error::CursorOutsideClip;
 
 /// Both halves together sound exactly like the original, even when the cut
 /// falls inside a fade or in the middle of a pattern.

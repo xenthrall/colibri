@@ -1,5 +1,6 @@
 <script lang="ts">
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { formatPercent, formatTime } from "$lib/units";
   import type { Envelope } from "$lib/types";
 
@@ -14,8 +15,8 @@
 </script>
 
 <NamedSlider
-  name="Ataque"
-  hint="Lo que tarda {subject} en llegar a su punto más alto"
+  name={t.synth.attack}
+  hint={t.synth.attackHint(subject)}
   value={envelope.attack}
   min={0.002}
   max={4}
@@ -25,8 +26,8 @@
   onslide={(attack) => onchange({ ...envelope, attack })}
 />
 <NamedSlider
-  name="Caída"
-  hint="Lo que tarda {subject} en bajar hasta el nivel sostenido"
+  name={t.synth.decay}
+  hint={t.synth.decayHint(subject)}
   value={envelope.decay}
   min={0.01}
   max={8}
@@ -36,8 +37,8 @@
   onslide={(decay) => onchange({ ...envelope, decay })}
 />
 <NamedSlider
-  name="Sostenido"
-  hint="Nivel en que se queda {subject} mientras dura la nota"
+  name={t.synth.sustain}
+  hint={t.synth.sustainHint(subject)}
   value={envelope.sustain}
   min={0}
   max={1}
@@ -46,8 +47,8 @@
   onslide={(sustain) => onchange({ ...envelope, sustain })}
 />
 <NamedSlider
-  name="Salida"
-  hint="Lo que tarda {subject} en apagarse al soltar la nota"
+  name={t.synth.release}
+  hint={t.synth.releaseHint(subject)}
   value={envelope.release}
   min={0.01}
   max={6}

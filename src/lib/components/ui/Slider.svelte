@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   interface Props {
     value: number;
     min: number;
@@ -30,7 +31,7 @@
 </script>
 
 <label class={["relative flex min-w-0", { quiet }, inline ? "items-center gap-2" : "flex-col gap-0.5"]}
-  title="{label}. Doble clic para volver a {resetTo}">
+  title={t.common.resetTo(label, resetTo)}>
   <input
     type="range"
     {min}

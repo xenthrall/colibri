@@ -3,6 +3,7 @@
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import mark from "$lib/assets/colibri-mark.svg";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import EditableName from "$lib/components/ui/EditableName.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
@@ -22,7 +23,7 @@
         {#if studio.project}
           <EditableName
             value={studio.project.name}
-            label="Nombre del proyecto"
+            label={t.shell.projectName}
             onrename={(name) => studio.edit({ type: "renameProject", name })}
           />
         {:else}
@@ -31,23 +32,23 @@
       </h1>
       <p class="truncate px-1 text-[0.6875rem] leading-4 text-faint">
         {#if !studio.project}
-          Ningún proyecto abierto
+          {t.shell.noProject}
         {:else if studio.dirty}
-          Cambios sin guardar
+          {t.shell.unsaved}
         {:else}
-          Guardado
+          {t.shell.saved}
         {/if}
       </p>
     </div>
     <div class="flex shrink-0">
       <ProjectMenu />
       <IconButton
-        label="Deshacer (Ctrl+Z)"
+        label={t.shell.undo}
         disabled={!studio.canUndo || studio.isRecording}
         onclick={studio.undo}><Undo2 size={18} /></IconButton
       >
       <IconButton
-        label="Rehacer (Ctrl+Mayús+Z)"
+        label={t.shell.redo}
         disabled={!studio.canRedo || studio.isRecording}
         onclick={studio.redo}><Redo2 size={18} /></IconButton
       >
@@ -66,11 +67,11 @@
     <button
       type="button"
       class="flex h-8 shrink-0 items-center gap-2 rounded-control bg-raised px-3 font-semibold transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
-      title="Exportar la mezcla a un archivo WAV"
+      title={t.shell.exportHint}
       disabled={studio.length === 0 || studio.isRecording || studio.busy !== ""}
       onclick={studio.exportMix}
     >
-      <Download size={16} /> <span class="max-[1150px]:sr-only">Exportar</span>
+      <Download size={16} /> <span class="max-[1150px]:sr-only">{t.shell.export}</span>
     </button>
   </div>
 </header>

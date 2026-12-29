@@ -22,7 +22,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use crate::engine::devices::{self, device_error, with_sample_type};
 use crate::engine::keys::{KeyEvent, Keys, Sound};
 use crate::engine::player::write_frame;
-use crate::{Error, Result};
+use crate::{Action, Error, Result};
 
 const BLOCK_FRAMES: usize = 64;
 /// What is asked to the sound card each time, if it accepts it. With this and
@@ -85,10 +85,8 @@ impl Keyboard {
                     };
                 }
             })
-            .map_err(|error| Error::file("abrir el teclado", error))?;
-        let sample_rate = is_ready
-            .recv()
-            .map_err(|_| Error::Device("El teclado se detuvo al empezar.".into()))??;
+            .map_err(|error| Error::failed(Action::OpenKeyboard, error))?;
+        let sample_rate = is_ready.recv().map_err(|_| Error::KeyboardStopped)??;
         Ok(Self {
             shared,
             messages,
@@ -151,7 +149,7 @@ fn prepare(
         )?;
         stream
             .play()
-            .map_err(|error| device_error("reproducir", &error))?;
+            .map_err(|error| device_error(Action::Play, &error))?;
         Ok::<_, Error>((producer, stream))
     };
     let short = match supported.buffer_size() {
@@ -217,7 +215,7 @@ fn open_output<T: SizedSample + FromSample<f32> + 'static>(
             },
             None,
         )
-        .map_err(|error| device_error("abrir la salida de sonido", &error))
+        .map_err(|error| device_error(Action::OpenOutput, &error))
 }
 
 /// What the thread owns.

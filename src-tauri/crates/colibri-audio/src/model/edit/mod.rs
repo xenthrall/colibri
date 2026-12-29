@@ -8,6 +8,8 @@ mod clips;
 mod patterns;
 mod tracks;
 
+pub use patterns::NewInstrument;
+
 use serde::Deserialize;
 
 use crate::files::source::Sources;
@@ -57,17 +59,17 @@ pub enum Edit {
         region: LoopRegion,
     },
 
-    AddTrack,
-    /// A drum machine track, with a first pattern if there was none.
-    AddDrumTrack,
-    /// A synthesizer track, with a first melody if there was none.
-    AddSynthTrack,
-    /// The same with a piano.
-    AddPianoTrack,
-    /// The same with a guitar.
-    AddGuitarTrack,
-    /// A guitar with a first pattern of chords.
-    AddChordTrack,
+    AddTrack {
+        name: String,
+    },
+    /// With a first pattern of its kind. Only a drum machine shares the ones
+    /// that already exist: writing a melody must not change another track.
+    AddInstrumentTrack {
+        instrument: NewInstrument,
+        name: String,
+        /// Name of the pattern.
+        pattern: String,
+    },
     DeleteTrack {
         track: TrackId,
     },
@@ -161,12 +163,16 @@ pub enum Edit {
 
     AddPattern {
         kind: PatternKind,
+        name: String,
     },
     AddExamplePattern {
         example: ExamplePattern,
+        name: String,
     },
     DuplicatePattern {
         pattern: PatternId,
+        /// Name of the copy.
+        name: String,
     },
     RenamePattern {
         pattern: PatternId,
@@ -408,19 +414,22 @@ impl Edit {
             }
             Edit::SetLoop { region } => {
                 if region.end < region.start + LoopRegion::MIN_LENGTH {
-                    return Err(Error::Invalid("El bucle es demasiado corto."));
+                    return Err(Error::LoopTooShort);
                 }
                 project.loop_region = region;
             }
 
-            Edit::AddTrack => {
-                project.add_track(None);
+            Edit::AddTrack { ref name } => {
+                project.add_track(clean_name(name)?);
             }
-            Edit::AddDrumTrack => patterns::add_drum_track(project),
-            Edit::AddSynthTrack => patterns::add_synth_track(project),
-            Edit::AddPianoTrack => patterns::add_piano_track(project),
-            Edit::AddGuitarTrack => patterns::add_guitar_track(project, PatternKind::Melody),
-            Edit::AddChordTrack => patterns::add_guitar_track(project, PatternKind::Chords),
+            Edit::AddInstrumentTrack {
+                instrument,
+                ref name,
+                ref pattern,
+            } => {
+                let (name, pattern) = (clean_name(name)?, clean_name(pattern)?);
+                patterns::add_track(project, instrument, name, pattern);
+            }
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
                 project.tracks.retain(|other| other.id != track);
@@ -468,9 +477,13 @@ impl Edit {
             Edit::DuplicateClip { clip } => clips::duplicate(project, clip)?,
             Edit::DeleteClip { clip } => clips::delete(project, clip)?,
 
-            Edit::AddPattern { kind } => patterns::add(project, kind),
-            Edit::AddExamplePattern { example } => patterns::add_example(project, example),
-            Edit::DuplicatePattern { pattern } => patterns::duplicate(project, pattern)?,
+            Edit::AddPattern { kind, ref name } => patterns::add(project, kind, clean_name(name)?),
+            Edit::AddExamplePattern { example, ref name } => {
+                patterns::add_example(project, example, clean_name(name)?);
+            }
+            Edit::DuplicatePattern { pattern, ref name } => {
+                patterns::duplicate(project, pattern, clean_name(name)?)?;
+            }
             Edit::RenamePattern { pattern, ref name } => {
                 project.pattern_mut(pattern)?.name = clean_name(name)?;
             }
@@ -587,7 +600,7 @@ fn volume(db: f32) -> f32 {
 
 fn clean_name(name: &str) -> Result<String> {
     match name.trim() {
-        "" => Err(Error::Invalid("El nombre no puede quedar vacío.")),
+        "" => Err(Error::EmptyName),
         name => Ok(name.to_string()),
     }
 }
@@ -764,7 +777,9 @@ mod tests {
     #[test]
     fn tracks_are_reordered_and_limited() {
         let project = edited(&[
-            Edit::AddTrack,
+            Edit::AddTrack {
+                name: "Otra".into(),
+            },
             Edit::MoveTrack { track: 3, index: 0 },
             Edit::SetVolume {
                 track: 1,
@@ -789,7 +804,8 @@ mod tests {
             let edit: Edit = serde_json::from_str(json).unwrap();
             edit.apply(&mut project, &Sources::default())
         };
-        edit(r#"{"type":"addSynthTrack"}"#).unwrap();
+        edit(r#"{"type":"addInstrumentTrack","instrument":"synth","name":"Synth","pattern":"A"}"#)
+            .unwrap();
         edit(r#"{"type":"setSend","track":1,"send":"echo","amount":7}"#).unwrap();
         edit(r#"{"type":"setEffectsPreset","track":1,"preset":"voice"}"#).unwrap();
         edit(r#"{"type":"setMasterVolume","db":40}"#).unwrap();
@@ -813,11 +829,12 @@ mod tests {
             let edit: Edit = serde_json::from_str(json).unwrap();
             edit.apply(&mut project, &Sources::default())
         };
-        edit(r#"{"type":"addSynthTrack"}"#).unwrap();
+        edit(r#"{"type":"addInstrumentTrack","instrument":"synth","name":"Synth","pattern":"A"}"#)
+            .unwrap();
         assert!(edit(r#"{"type":"improveVoice","track":1}"#).is_err());
         assert!(edit(r#"{"type":"setVoicePreset","track":1,"preset":"deep"}"#).is_err());
 
-        edit(r#"{"type":"addTrack"}"#).unwrap();
+        edit(r#"{"type":"addTrack","name":"Voice"}"#).unwrap();
         edit(r#"{"type":"improveVoice","track":2}"#).unwrap();
         edit(
             r#"{"type":"setCleaning","track":2,"cleaning":

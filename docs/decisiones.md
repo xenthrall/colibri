@@ -108,6 +108,12 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 
 - **El tema es una preferencia de la app**, y empieza en oscuro. También puede
   seguir al sistema.
+- **Las frases viven solo en la interfaz.** Rust manda códigos, así que otro idioma no
+  toca el audio, y las frases no se repiten en dos lugares.
+- **Los nombres de las notas son otra preferencia**: hay quien usa la app en español y
+  lee los acordes como Am o C.
+- **Sin una biblioteca de traducción**: dos archivos con el mismo tipo bastan, y el
+  compilador avisa de lo que falta.
 - **Las pistas tienen otro tono en el tema claro**, más oscuro, porque los del
   tema oscuro no se distinguen sobre un fondo claro. Por eso el nombre del clip
   se mezcla ahí con el color del texto.

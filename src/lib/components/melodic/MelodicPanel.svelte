@@ -8,8 +8,9 @@
   import PianoRoll from "$lib/components/piano/PianoRoll.svelte";
   import SynthSound from "$lib/components/synth/SynthSound.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
-  import { GUITAR_PRESETS, MELODIES, PIANO_PRESETS, PRESETS } from "$lib/melodic";
+  import { MELODIES } from "$lib/melodic";
   import { studio } from "$lib/studio.svelte";
   import type { Melodic, Pattern, Project, Track } from "$lib/types";
 
@@ -26,11 +27,10 @@
 
   const views = $derived([
     pattern.strumming
-      ? (["notes", "Acordes", "Escribir los acordes y el rasgueo"] as const)
-      : (["notes", "Notas", "Escribir la melodía"] as const),
-    ["sound", "Sonido", "Elegir y ajustar cómo suena"] as const,
+      ? (["notes", t.melodic.chords, t.melodic.chordsHint] as const)
+      : (["notes", t.melodic.notes, t.melodic.notesHint] as const),
+    ["sound", t.melodic.sound, t.melodic.soundHint] as const,
   ]);
-  const hint = (name: string) => `Usar el sonido ${name}. Los ajustes de abajo vuelven a los suyos`;
 
   // The same track is another object after each edit; its number is not.
   const id = $derived(track.id);
@@ -46,11 +46,11 @@
   });
 </script>
 
-<PatternBar {pattern} {project} examples={MELODIES} closeLabel="Cerrar el instrumento">
+<PatternBar {pattern} {project} examples={MELODIES} closeLabel={t.melodic.close}>
   <div
     class="ml-3 flex shrink-0 rounded-control bg-raised p-0.5"
     role="group"
-    aria-label="Qué editar"
+    aria-label={t.melodic.whatToEdit}
   >
     {#each views as [value, name, hint] (value)}
       <button
@@ -71,12 +71,12 @@
       keyboard.on ? "bg-violet text-on-violet" : "bg-raised text-muted hover:text-ink",
     ]}
     title={keyboard.on
-      ? "Las letras son notas. Clic para que vuelvan a ser atajos (P o Esc)"
-      : "Tocar con las letras del teclado (P)"}
+      ? t.melodic.playingHint
+      : t.melodic.playHint}
     aria-pressed={keyboard.on}
     onclick={keyboard.toggle}
   >
-    <Piano size={16} /> Tocar
+    <Piano size={16} /> {t.melodic.play}
   </button>
 </PatternBar>
 
@@ -91,24 +91,24 @@
 {:else}
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
     <Choices
-      label="Piano"
-      options={PIANO_PRESETS}
+      label={t.melodic.piano}
+      options={t.melodic.pianos}
       chosen={instrument.type === "piano" ? instrument.preset : null}
-      {hint}
+      hint={t.melodic.chooseSound}
       onchoose={(preset) => studio.choosePiano(track.id, preset)}
     />
     <Choices
-      label="Guitarra"
-      options={GUITAR_PRESETS}
+      label={t.melodic.guitar}
+      options={t.melodic.guitars}
       chosen={instrument.type === "guitar" ? instrument.preset : null}
-      {hint}
+      hint={t.melodic.chooseSound}
       onchoose={(preset) => studio.chooseGuitar(track.id, preset)}
     />
     <Choices
-      label="Sintetizador"
-      options={PRESETS}
+      label={t.melodic.synth}
+      options={t.melodic.synths}
       chosen={instrument.type === "synth" ? instrument.preset : null}
-      {hint}
+      hint={t.melodic.chooseSound}
       onchoose={(preset) => studio.edit({ type: "setSynthPreset", track: track.id, preset })}
     />
   </div>

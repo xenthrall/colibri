@@ -21,7 +21,7 @@ use crate::engine::devices::{self, device_error, now_ns, with_sample_type};
 use crate::engine::metronome::Metronome;
 use crate::engine::resample::StreamResampler;
 use crate::engine::sequencer::{Jump, Plan, Sequencer, count_in_frames};
-use crate::{Error, Result};
+use crate::{Action, Error, Result};
 
 const BLOCK_FRAMES: usize = 512;
 /// Sound prepared in advance. More is safer; less makes the mixer respond
@@ -97,11 +97,9 @@ impl Player {
                 let shared = Arc::clone(&shared);
                 move || playback_thread(plan, start, &shared, new_plans, &ready)
             })
-            .map_err(|error| Error::file("iniciar la reproducción", error))?;
+            .map_err(|error| Error::failed(Action::StartPlayback, error))?;
 
-        let device_rate = is_ready
-            .recv()
-            .map_err(|_| Error::Device("La reproducción se detuvo al empezar.".into()))??;
+        let device_rate = is_ready.recv().map_err(|_| Error::PlaybackStopped)??;
         Ok(Self {
             shared,
             plans,
@@ -267,7 +265,7 @@ fn prepare(plan: Plan, start: Start, shared: &Arc<Shared>) -> Result<(Renderer, 
     )?;
     stream
         .play()
-        .map_err(|error| device_error("reproducir", &error))?;
+        .map_err(|error| device_error(Action::Play, &error))?;
     Ok((renderer, stream, rate))
 }
 
@@ -330,7 +328,7 @@ fn open_output<T: SizedSample + FromSample<f32> + 'static>(
             },
             None,
         )
-        .map_err(|error| device_error("abrir la salida de sonido", &error))
+        .map_err(|error| device_error(Action::OpenOutput, &error))
 }
 
 /// Puts a stereo frame in a device with any number of channels.

@@ -1,6 +1,8 @@
 //! Patterns, their clips and the instruments that play them. Everything in
 //! ticks.
 
+use serde::Deserialize;
+
 use super::Step;
 use crate::model::guitar::{Guitar, GuitarPreset};
 use crate::model::instrument::{DrumKit, Instrument};
@@ -15,55 +17,63 @@ use crate::{Error, Result};
 /// A pattern clip always has room for at least one step.
 const MIN_LENGTH: u64 = TICKS_PER_STEP;
 
-pub fn add_drum_track(project: &mut Project) {
-    let instrument = Instrument::Drums(DrumKit::default());
-    project.add_instrument_track("Batería".into(), instrument);
-    let has_one = |pattern: &Pattern| pattern.kind == PatternKind::Drums;
-    if !project.patterns.iter().any(has_one) {
-        add(project, PatternKind::Drums);
+/// What a new instrument track plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NewInstrument {
+    Drums,
+    Synth,
+    Piano,
+    Guitar,
+    /// The same guitar, ready to write chords instead of a melody.
+    Chords,
+}
+
+impl NewInstrument {
+    fn instrument(self) -> Instrument {
+        match self {
+            NewInstrument::Drums => Instrument::Drums(DrumKit::default()),
+            NewInstrument::Synth => Instrument::Synth(SynthPreset::ElectricPiano.synth()),
+            NewInstrument::Piano => Instrument::Piano(PianoPreset::Concert.piano()),
+            NewInstrument::Guitar | NewInstrument::Chords => {
+                Instrument::Guitar(GuitarPreset::Steel.guitar())
+            }
+        }
+    }
+
+    fn pattern_kind(self) -> PatternKind {
+        match self {
+            NewInstrument::Drums => PatternKind::Drums,
+            NewInstrument::Chords => PatternKind::Chords,
+            _ => PatternKind::Melody,
+        }
     }
 }
 
-/// Each one brings its own melody: writing in it must not change another track.
-pub fn add_synth_track(project: &mut Project) {
-    let instrument = Instrument::Synth(SynthPreset::ElectricPiano.synth());
-    project.add_instrument_track("Sintetizador".into(), instrument);
-    add(project, PatternKind::Melody);
+pub fn add_track(project: &mut Project, new: NewInstrument, name: String, pattern: String) {
+    project.add_instrument_track(name, new.instrument());
+    let kind = new.pattern_kind();
+    let has_one = project.patterns.iter().any(|other| other.kind == kind);
+    if kind != PatternKind::Drums || !has_one {
+        add(project, kind, pattern);
+    }
 }
 
-pub fn add_piano_track(project: &mut Project) {
-    let instrument = Instrument::Piano(PianoPreset::Concert.piano());
-    project.add_instrument_track("Piano".into(), instrument);
-    add(project, PatternKind::Melody);
-}
-
-/// The same guitar, ready to write a melody or chords.
-pub fn add_guitar_track(project: &mut Project, first: PatternKind) {
-    let instrument = Instrument::Guitar(GuitarPreset::Steel.guitar());
-    project.add_instrument_track("Guitarra".into(), instrument);
-    add(project, first);
-}
-
-pub fn add(project: &mut Project, kind: PatternKind) {
+pub fn add(project: &mut Project, kind: PatternKind, name: String) {
     let id = project.next_pattern_id();
-    let name = match kind {
-        PatternKind::Drums => format!("Patrón {id}"),
-        PatternKind::Melody => format!("Melodía {id}"),
-        PatternKind::Chords => format!("Acordes {id}"),
-    };
     project.patterns.push(Pattern::new(id, name, kind));
 }
 
-pub fn add_example(project: &mut Project, example: ExamplePattern) {
+pub fn add_example(project: &mut Project, example: ExamplePattern, name: String) {
     let id = project.next_pattern_id();
-    project.patterns.push(example.create(id));
+    project.patterns.push(example.create(id, name));
 }
 
-pub fn duplicate(project: &mut Project, id: PatternId) -> Result<()> {
+pub fn duplicate(project: &mut Project, id: PatternId, name: String) -> Result<()> {
     let original = project.pattern(id)?.clone();
     let copy = Pattern {
         id: project.next_pattern_id(),
-        name: format!("{} (copia)", original.name),
+        name,
         ..original
     };
     // Next to the original, where it is easy to find.
@@ -88,12 +98,12 @@ pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result
     let tempo = project.tempo;
     let pattern = project.pattern_mut(id)?;
     if pattern.kind != PatternKind::Drums {
-        return Err(Error::Invalid("Los pasos son de los patrones de batería."));
+        return Err(Error::StepsNeedDrums);
     }
     let count = pattern.length(tempo) / TICKS_PER_STEP;
     for step in steps {
         if u64::from(step.step) >= count {
-            return Err(Error::Invalid("Ese paso queda fuera del patrón."));
+            return Err(Error::StepOutside);
         }
         pattern.set_roll(step.sound, step.step, step.velocity, step.hits);
     }
@@ -103,7 +113,7 @@ pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result
 pub fn set_notes(project: &mut Project, id: PatternId, notes: &[Note]) -> Result<()> {
     let pattern = project.pattern_mut(id)?;
     if pattern.kind != PatternKind::Melody {
-        return Err(Error::Invalid("Las notas son de las melodías."));
+        return Err(Error::NotesNeedMelody);
     }
     pattern.set_notes(notes)
 }
@@ -111,7 +121,7 @@ pub fn set_notes(project: &mut Project, id: PatternId, notes: &[Note]) -> Result
 pub fn set_strumming(project: &mut Project, id: PatternId, strumming: Strumming) -> Result<()> {
     let pattern = project.pattern_mut(id)?;
     if pattern.kind != PatternKind::Chords {
-        return Err(Error::Invalid("Los acordes van en un patrón de acordes."));
+        return Err(Error::ChordsNeedTheirPattern);
     }
     pattern.strumming = Some(strumming.tidy()?);
     Ok(())
@@ -120,35 +130,35 @@ pub fn set_strumming(project: &mut Project, id: PatternId, strumming: Strumming)
 pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Drums(kit) => Ok(kit),
-        _ => Err(Error::Invalid("Esa pista no es una caja de ritmos.")),
+        _ => Err(Error::NotDrums),
     }
 }
 
 pub fn synth(project: &mut Project, track: TrackId) -> Result<&mut Synth> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Synth(synth) => Ok(synth),
-        _ => Err(Error::Invalid("Esa pista no es un sintetizador.")),
+        _ => Err(Error::NotSynth),
     }
 }
 
 pub fn piano(project: &mut Project, track: TrackId) -> Result<&mut Piano> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Piano(piano) => Ok(piano),
-        _ => Err(Error::Invalid("Esa pista no es un piano.")),
+        _ => Err(Error::NotPiano),
     }
 }
 
 pub fn guitar(project: &mut Project, track: TrackId) -> Result<&mut Guitar> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Guitar(guitar) => Ok(guitar),
-        _ => Err(Error::Invalid("Esa pista no es una guitarra.")),
+        _ => Err(Error::NotGuitar),
     }
 }
 
 /// An instrument that plays melodies, whichever it is.
 pub fn melodic(project: &mut Project, track: TrackId) -> Result<&mut Instrument> {
     match project.track_mut(track)?.instrument_mut()? {
-        Instrument::Drums(_) => Err(Error::Invalid("Esa pista no toca melodías.")),
+        Instrument::Drums(_) => Err(Error::NotMelodic),
         instrument => Ok(instrument),
     }
 }
@@ -224,7 +234,7 @@ pub fn trim_end(project: &mut Project, id: ClipId, to: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use crate::files::source::Sources;
-    use crate::model::edit::Edit;
+    use crate::model::edit::{Edit, NewInstrument};
     use crate::model::project::Project;
     use crate::model::synth::SynthPreset;
     use crate::{Error, testing};
@@ -276,7 +286,7 @@ mod tests {
     #[test]
     fn audio_and_patterns_never_share_a_track() {
         let mut project = testing::drum_project();
-        project.add_track(None);
+        project.add_track("Voz".into());
         let edit = Edit::MovePatternClip {
             clip: 1,
             track: 2,
@@ -285,14 +295,14 @@ mod tests {
 
         assert!(matches!(
             edit.apply(&mut project, &Sources::new()),
-            Err(Error::Invalid(_))
+            Err(Error::TrackIsAudio | Error::TrackIsInstrument)
         ));
         assert_eq!(project.pattern_clips().count(), 1);
     }
 
     #[test]
     fn drums_and_melodies_never_share_an_instrument() {
-        let mut project = edited(&[Edit::AddSynthTrack]);
+        let mut project = edited(&[testing::new_track(NewInstrument::Synth)]);
         let melody = project.patterns[1].id;
         let before = project.clone();
         for edit in [
@@ -317,8 +327,36 @@ mod tests {
     }
 
     #[test]
+    fn new_things_have_the_name_that_the_interface_gives() {
+        let edit = |edit: serde_json::Value| -> Edit { serde_json::from_value(edit).unwrap() };
+        let project = edited(&[
+            edit(serde_json::json!({ "type": "addTrack", "name": " Track 2 " })),
+            edit(serde_json::json!({
+                "type": "addInstrumentTrack", "instrument": "chords",
+                "name": "Guitar", "pattern": "Chords 2",
+            })),
+            edit(serde_json::json!({
+                "type": "addExamplePattern", "example": "tomFill", "name": "Tom fill",
+            })),
+        ]);
+        let tracks: Vec<_> = project.tracks.iter().map(|track| &track.name).collect();
+        assert_eq!(tracks[1..], ["Track 2", "Guitar"]);
+        let patterns: Vec<_> = project.patterns.iter().map(|one| &one.name).collect();
+        assert_eq!(patterns[1..], ["Chords 2", "Tom fill"]);
+        assert_eq!(
+            project.patterns[1].kind,
+            crate::model::pattern::PatternKind::Chords
+        );
+
+        let nameless = Edit::AddTrack { name: " ".into() };
+        let mut same = project.clone();
+        assert!(nameless.apply(&mut same, &Sources::new()).is_err());
+        assert_eq!(same, project);
+    }
+
+    #[test]
     fn notes_only_go_in_melodies() {
-        let mut project = edited(&[Edit::AddSynthTrack]);
+        let mut project = edited(&[testing::new_track(NewInstrument::Synth)]);
         let notes = |pattern: u64| -> Edit {
             let note =
                 serde_json::json!({ "start": 0, "length": 960, "pitch": 60, "velocity": 90 });
@@ -333,7 +371,10 @@ mod tests {
 
     #[test]
     fn chords_go_in_their_own_patterns_and_in_any_melodic_track() {
-        let mut project = edited(&[Edit::AddChordTrack, Edit::AddSynthTrack]);
+        let mut project = edited(&[
+            testing::new_track(NewInstrument::Chords),
+            testing::new_track(NewInstrument::Synth),
+        ]);
         let (chords, melody) = (project.patterns[1].id, project.patterns[2].id);
         let edit = |pattern: u64, root: u8| -> Edit {
             let chord = serde_json::json!({ "root": root, "kind": "minorSeventh" });
@@ -369,7 +410,7 @@ mod tests {
 
     #[test]
     fn synth_settings_arrive_as_json_and_are_limited() {
-        let mut project = edited(&[Edit::AddSynthTrack]);
+        let mut project = edited(&[testing::new_track(NewInstrument::Synth)]);
         let mut synth = serde_json::to_value(SynthPreset::Pad.synth()).unwrap();
         synth["cutoff"] = 1e9.into();
         synth["volume"]["attack"] = 0.into();
@@ -385,7 +426,10 @@ mod tests {
     #[test]
     fn deleting_a_pattern_takes_its_clips() {
         let project = edited(&[
-            Edit::DuplicatePattern { pattern: 1 },
+            Edit::DuplicatePattern {
+                pattern: 1,
+                name: "Copia".into(),
+            },
             Edit::AddPatternClip {
                 track: 1,
                 pattern: 2,
@@ -395,7 +439,7 @@ mod tests {
         ]);
 
         assert_eq!(project.patterns.len(), 1);
-        assert_eq!(project.patterns[0].name, "Prueba (copia)");
+        assert_eq!(project.patterns[0].name, "Copia");
         assert_eq!(project.pattern_clips().count(), 1);
     }
 
@@ -404,7 +448,7 @@ mod tests {
         let mut project = testing::project();
         let audio: Vec<_> = project.audio_clips().cloned().collect();
         for edit in [
-            Edit::AddDrumTrack,
+            testing::new_track(NewInstrument::Drums),
             Edit::AddPatternClip {
                 track: 3,
                 pattern: 1,

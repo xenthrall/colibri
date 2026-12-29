@@ -9,9 +9,9 @@
 
 use std::sync::OnceLock;
 
-use crate::Result;
 use crate::instruments::recording::{Note, Recording, Set, fade};
 use crate::model::guitar::{Guitar, GuitarPreset};
+use crate::{Error, Result};
 
 /// Leaves room for several notes at once.
 const GAIN: f32 = 0.5;
@@ -21,8 +21,6 @@ const NEIGHBOR: u8 = 2;
 const REACH: f64 = 2.0;
 /// The strength that sounds as it was recorded.
 const NATURAL: f32 = 0.7;
-
-const MISSING: &str = "Faltan las grabaciones de una guitarra, que no puede sonar. Vuelve a instalar Colibrí para recuperarlas.";
 
 static SETS: [OnceLock<Set>; GuitarPreset::ALL.len()] =
     [const { OnceLock::new() }; GuitarPreset::ALL.len()];
@@ -38,7 +36,7 @@ pub fn prepare(preset: GuitarPreset) -> Result<()> {
             GuitarPreset::Jazz => "guitars/jazz",
         };
         // If someone else finished before, theirs is the same.
-        let _ = set.set(Set::read(folder, MISSING)?);
+        let _ = set.set(Set::read(folder, &Error::GuitarRecordingsMissing)?);
     }
     Ok(())
 }

@@ -25,6 +25,7 @@ cuando una función real la necesita.
   `demos/README.md`).
 - `src/`: interfaz.
   - `lib/api.ts`: único archivo que llama a Rust.
+  - `lib/i18n/`: todos los textos, en español e inglés.
   - `lib/studio.svelte.ts`: estado de la interfaz.
   - `lib/components/`: `ui`, `shell`, `transport`, `timeline`, `pattern`,
     `drums`, `piano`, `chords`, `melodic`, `synth`, `mixer` y
@@ -70,8 +71,9 @@ Modelo:
 
 Código:
 
-- Textos para el usuario en español; código y comentarios en inglés.
-- Errores con `Result` y mensajes claros. Sin `unwrap()` fuera de las pruebas.
+- Los textos para el usuario viven en `src/lib/i18n/`, en español y en inglés; ninguno
+  se escribe en un componente ni en Rust. Código y comentarios en inglés.
+- Errores con `Result`: Rust manda un código y la interfaz pone una frase clara. Sin `unwrap()` fuera de las pruebas.
 - Los colores salen de `tokens.css`, con un valor para cada tema. Violeta es
   acción, magenta es selección y rojo es grabar o saturación, nada más (la
   ilustración es la excepción).

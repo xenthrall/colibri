@@ -4,6 +4,7 @@
 <script lang="ts">
   import { equalizerCurve } from "$lib/api";
   import EffectSection from "$lib/components/mixer/EffectSection.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { audible, MAX_BAND_DB, MAX_LOW_CUT } from "$lib/mixer";
   import { studio } from "$lib/studio.svelte";
   import type { Equalizer } from "$lib/types";
@@ -17,12 +18,7 @@
   let { equalizer, onslide }: Props = $props();
 
   type Point = "lowCut" | "low" | "mid" | "high";
-  const POINTS: [Point, letter: string, name: string][] = [
-    ["lowCut", "C", "Corte de graves"],
-    ["low", "G", "Graves"],
-    ["mid", "M", "Medios"],
-    ["high", "A", "Agudos"],
-  ];
+  const POINTS: Point[] = ["lowCut", "low", "mid", "high"];
   const FREQUENCIES: [number, string][] = [
     [50, "50"],
     [100, "100"],
@@ -109,8 +105,8 @@
 
 <EffectSection
   stage="equalizer"
-  title="Ecualizador"
-  name="el ecualizador"
+  title={t.mixer.stages.equalizer}
+  name={t.mixer.theEqualizer}
   on={shown.enabled}
   ontoggle={() => slide({ ...shown, enabled: !shown.enabled })}
   class="min-h-44 flex-1"
@@ -148,14 +144,16 @@
         style:left={`${audible.place(frequency) * 100}%`}>{name}</span
       >
     {/each}
-    {#each POINTS as [point, letter, name] (point)}
+    {#each POINTS as point (point)}
+      {const [letter, name] = $derived(t.mixer.bands[point])}
+      {const description = $derived(`${name}: ${text(point)}`)}
       <button
         type="button"
         class="point"
         style:left={`${audible.place(frequencyOf(point)) * 100}%`}
         style:top={`${height(gainOf(point))}%`}
-        title={`${name}: ${text(point)}. ${point === "lowCut" ? "Arrastra a los lados" : "Arrastra en cualquier dirección"}. Doble clic para quitarlo`}
-        aria-label={`${name}: ${text(point)}. Flechas para moverlo`}
+        title={point === "lowCut" ? t.mixer.lowCutHint(description) : t.mixer.bandHint(description)}
+        aria-label={t.mixer.bandLabel(description)}
         onfocus={() => (active = point)}
         onpointerenter={() => {
           if (!dragging) active = point;

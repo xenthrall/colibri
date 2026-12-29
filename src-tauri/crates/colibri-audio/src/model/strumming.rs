@@ -107,7 +107,7 @@ impl Strumming {
         if valid {
             Ok(())
         } else {
-            Err(Error::Invalid("Esos acordes no son válidos."))
+            Err(Error::InvalidChords)
         }
     }
 

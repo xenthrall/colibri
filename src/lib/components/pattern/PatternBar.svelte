@@ -15,14 +15,15 @@
   import Popover from "$lib/components/ui/Popover.svelte";
   import Slider from "$lib/components/ui/Slider.svelte";
   import TextButton from "$lib/components/ui/TextButton.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { ExamplePattern, Pattern, Project } from "$lib/types";
 
   interface Props {
     pattern: Pattern;
     project: Project;
-    /** Patterns to start from, with their names. */
-    examples: Partial<Record<ExamplePattern, string>>;
+    /** Patterns to start from. */
+    examples: ExamplePattern[];
     closeLabel: string;
     /** Controls that only one editor has. */
     children?: Snippet;
@@ -40,16 +41,16 @@
   <button
     type="button"
     class="mr-1 flex h-8 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold text-on-violet hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
-    title="Repetir solo este patrón (Mayús + Espacio)"
+    title={t.pattern.playHint}
     aria-pressed={alone}
     disabled={blocked}
     onclick={studio.togglePattern}
   >
-    {#if alone}<Square size={15} fill="currentColor" /> Detener
-    {:else}<Play size={15} fill="currentColor" /> Patrón{/if}
+    {#if alone}<Square size={15} fill="currentColor" /> {t.pattern.stop}
+    {:else}<Play size={15} fill="currentColor" /> {t.pattern.play}{/if}
   </button>
 
-  <Popover label="Elegir patrón">
+  <Popover label={t.pattern.choose}>
     {#snippet trigger()}<ListMusic size={18} />{/snippet}
     {#snippet children(close)}
       {const choose = (action: () => unknown) => () => {
@@ -67,10 +68,10 @@
         {/each}
         {#if pattern.kind !== "drums"}
           <hr class="my-1.5 border-line" />
-          {#each [["melody", "Melodía nueva"], ["chords", "Acordes nuevos"]] as const as [kind, name] (kind)}
+          {#each [["melody", t.pattern.newMelody], ["chords", t.pattern.newChords]] as const as [kind, name] (kind)}
             <MenuItem
               disabled={blocked}
-              onclick={choose(() => studio.createPattern({ type: "addPattern", kind }))}
+              onclick={choose(() => studio.addPattern(kind))}
             >
               <Plus size={14} />
               {name}
@@ -78,17 +79,14 @@
           {/each}
         {/if}
         <hr class="my-1.5 border-line" />
-        <p class="px-2.5 py-1 text-label text-faint">Empezar desde un ejemplo</p>
-        {#each Object.entries(examples) as [example, name] (example)}
+        <p class="px-2.5 py-1 text-label text-faint">{t.pattern.startFromExample}</p>
+        {#each examples as example (example)}
           <MenuItem
             disabled={blocked}
-            onclick={choose(() => studio.createPattern({
-                type: "addExamplePattern",
-                example: example as ExamplePattern,
-              }))}
+            onclick={choose(() => studio.addExample(example))}
           >
             <Plus size={14} />
-            {name}
+            {t.pattern.examples[example]}
           </MenuItem>
         {/each}
       </div>
@@ -97,26 +95,26 @@
   <h2 class="w-44 min-w-20 shrink font-semibold">
     <EditableName
       value={pattern.name}
-      label="Nombre del patrón"
+      label={t.pattern.name}
       onrename={(name) => studio.edit({ type: "renamePattern", pattern: pattern.id, name })}
     />
   </h2>
   <IconButton
-    label="Patrón nuevo"
+    label={t.pattern.new}
     disabled={blocked}
-    onclick={() => studio.createPattern({ type: "addPattern", kind: pattern.kind })}
+    onclick={() => studio.addPattern(pattern.kind)}
   >
     <Plus size={17} />
   </IconButton>
   <IconButton
-    label="Duplicar el patrón para hacer una variación"
+    label={t.pattern.duplicate}
     disabled={blocked}
-    onclick={() => studio.createPattern({ type: "duplicatePattern", pattern: pattern.id })}
+    onclick={() => studio.duplicatePattern(pattern)}
   >
     <Copy size={16} />
   </IconButton>
   <IconButton
-    label="Eliminar el patrón y sus clips"
+    label={t.pattern.delete}
     disabled={blocked || patterns.length < 2}
     onclick={() => studio.edit({ type: "deletePattern", pattern: pattern.id })}
   >
@@ -126,7 +124,7 @@
   <div
     class="ml-2 flex shrink-0 rounded-control bg-raised p-0.5"
     role="group"
-    aria-label="Compases del patrón"
+    aria-label={t.pattern.bars}
   >
     {#each [1, 2, 4, 8] as bars (bars)}
       <button
@@ -134,7 +132,7 @@
         class="digits h-7 min-w-8 rounded-[6px] px-2 {bars === pattern.bars
           ? 'bg-violet text-on-violet'
           : 'text-muted hover:text-ink'}"
-        title={bars === 1 ? "1 compás" : `${bars} compases`}
+        title={t.pattern.barCount(bars)}
         aria-pressed={bars === pattern.bars}
         disabled={blocked}
         onclick={() => studio.edit({ type: "setPatternBars", pattern: pattern.id, bars })}
@@ -145,12 +143,12 @@
 
   <div class="ml-3 w-26 min-w-16">
     <Slider
-      label="Swing: retrasa las semicorcheas pares"
+      label={t.pattern.swingHint}
       min={0}
       max={100}
       step={1}
       value={pattern.swing}
-      format={(swing) => `Swing ${swing} %`}
+      format={(swing) => t.pattern.swing(t.percent(swing))}
       onslide={(swing) =>
         studio.editContinuously({ type: "setSwing", pattern: pattern.id, swing })}
     />
@@ -159,9 +157,9 @@
 
   <div class="ml-auto flex shrink-0 items-center gap-1">
     <TextButton
-      title="Coloca el patrón en la línea de tiempo, en el compás del cursor"
+      title={t.pattern.placeHint}
       disabled={blocked}
-      onclick={() => studio.placePattern()}><Plus size={16} /> Poner en la pista</TextButton
+      onclick={() => studio.placePattern()}><Plus size={16} /> {t.pattern.place}</TextButton
     >
     <IconButton label={closeLabel} onclick={studio.closeEditor}>
       <X size={18} />

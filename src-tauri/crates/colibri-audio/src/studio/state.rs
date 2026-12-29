@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::Notice;
 use crate::engine::desk::Levels;
 use crate::model::pattern::{Note, PatternId};
 use crate::model::project::{Project, TrackId};
@@ -23,7 +24,7 @@ pub struct State {
     /// Length of each audio file, to limit how far a clip can be extended.
     pub source_lengths: HashMap<String, u64>,
     pub settings: Settings,
-    pub notices: Vec<String>,
+    pub notices: Vec<Notice>,
     pub revision: u64,
     /// Grows with every answer. They may arrive out of order, and an old one
     /// must not replace a newer one.

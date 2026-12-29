@@ -2,6 +2,7 @@
   import Info from "@lucide/svelte/icons/info";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import X from "@lucide/svelte/icons/x";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
 </script>
@@ -20,7 +21,7 @@
         <Info size={18} class="shrink-0 text-violet-bright" />
       {/if}
       <p class="py-1 whitespace-pre-line select-text">{toast.text}</p>
-      <IconButton label="Cerrar este mensaje" onclick={() => studio.dismiss(toast.id)}>
+      <IconButton label={t.shell.closeMessage} onclick={() => studio.dismiss(toast.id)}>
         <X size={16} />
       </IconButton>
     </div>

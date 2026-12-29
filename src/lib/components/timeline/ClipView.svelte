@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
   import { createMagnet, dragClip, editFor, visibleLength, type DragMode } from "$lib/dragging";
   import { getPeaks, levelFor } from "$lib/peaks";
@@ -127,7 +128,11 @@
   role="button"
   tabindex="0"
   aria-pressed={selected}
-  aria-label={`${name}, en ${track.name}, ${formatLength(clip.length, project.sampleRate)}`}
+  aria-label={t.timeline.clipLabel(
+    name,
+    track.name,
+    formatLength(clip.length, project.sampleRate),
+  )}
   onfocus={() => (studio.selectedClipId = savedClip.id)}
   onpointerdown={(event) => drag.start(event, "move")}
   onpointermove={(event) => drag.move(event)}
@@ -168,22 +173,22 @@
     <path d={`M0 0 1 ${fadeLine(clip.fadeOut)}`} />
   </svg>
   <span class="clip-name">
-    {failed ? `Falta el audio: ${name}` : name}
+    {failed ? t.timeline.missingAudio(name) : name}
   </span>
 
-  {@render handle("trimStart", "clip-edge left-0", "Arrastra para recortar el inicio", "")}
-  {@render handle("trimEnd", "clip-edge right-0", "Arrastra para recortar el final", "")}
+  {@render handle("trimStart", "clip-edge left-0", t.timeline.trimStart, "")}
+  {@render handle("trimEnd", "clip-edge right-0", t.timeline.trimEnd, "")}
   {#if selected && width > 40}
     {@render handle(
       "fadeIn",
       "knob",
-      "Arrastra para cambiar el fundido de entrada",
+      t.timeline.dragFadeIn,
       `left: ${Math.min(width - 14, visibleLength(clip.fadeIn) * pixelsPerSample)}px`,
     )}
     {@render handle(
       "fadeOut",
       "knob",
-      "Arrastra para cambiar el fundido de salida",
+      t.timeline.dragFadeOut,
       `right: ${Math.min(width - 14, visibleLength(clip.fadeOut) * pixelsPerSample)}px`,
     )}
   {/if}

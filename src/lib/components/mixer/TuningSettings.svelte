@@ -4,7 +4,8 @@
   import KeyPicker from "$lib/components/pattern/KeyPicker.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
-  import { getSinging, sungAt, TUNING_PRESETS } from "$lib/singing";
+  import { t } from "$lib/i18n/index.svelte";
+  import { getSinging, sungAt } from "$lib/singing";
   import { studio } from "$lib/studio.svelte";
   import { chosenIn } from "$lib/track-sound";
   import type { Clip, Key, Singing, Tuning } from "$lib/types";
@@ -50,25 +51,25 @@
 
 <EffectSection
   stage="tuning"
-  title="Afinar"
-  name="la afinación"
+  title={t.voice.tune}
+  name={t.voice.theTuning}
   on={tuning.enabled}
   ontoggle={() => change({ enabled: !tuning.enabled })}
 >
   {#snippet starts()}
     <Choices
-      label="Afinaciones para empezar"
-      options={TUNING_PRESETS}
+      label={t.voice.tunings}
+      options={t.voice.tuningPresets}
       chosen={chosenIn(studio.presets?.tuning, tuning)}
-      hint={(name) => `Afinar de forma «${name}»`}
+      hint={t.voice.tuneWith}
       onchoose={(preset) => studio.edit({ type: "setTuningPreset", track, preset })}
     />
   {/snippet}
 
   <div class="grid grid-cols-2 gap-3">
     <NamedSlider
-      name="Cuánto"
-      hint="Qué tan cerca queda cada nota de la correcta"
+      name={t.voice.amount}
+      hint={t.voice.amountHint}
       value={tuning.amount}
       min={0}
       max={1}
@@ -78,8 +79,8 @@
       onslide={(amount) => change({ amount })}
     />
     <NamedSlider
-      name="Rapidez"
-      hint="Despacio conserva el vibrato y las subidas; al máximo suena a robot"
+      name={t.voice.quickness}
+      hint={t.voice.quicknessHint}
       value={tuning.quickness}
       min={0}
       max={1}
@@ -93,7 +94,7 @@
     <KeyPicker {songKey} />
     <span
       class="digits ml-auto truncate text-[0.6875rem] text-faint"
-      title="Lo que cantaste donde está el cursor: la nota de la canción más cercana y a cuántas centésimas de semitono quedaste"
+      title={t.voice.sungHint}
     >
       {#if sung}
         {sung.note}
@@ -103,7 +104,7 @@
   </div>
   {#if !songKey}
     <p class="text-label text-muted">
-      Sin tonalidad, cada nota va al semitono más cercano. Elígela para que quede en la canción.
+      {t.voice.noKey}
     </p>
   {/if}
 </EffectSection>

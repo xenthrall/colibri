@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Fader from "$lib/components/mixer/Fader.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio, type Channel } from "$lib/studio.svelte";
   import type { Level } from "$lib/types";
 
@@ -32,7 +33,7 @@
   <button
     type="button"
     class="flex flex-col gap-1 rounded-[4px] text-label font-semibold"
-    title="Ver los ajustes de {name}"
+    title={t.mixer.seeSettings(name)}
     aria-pressed={selected}
     onclick={() => studio.openMixer(channel)}
   >
@@ -40,5 +41,5 @@
     <span class="w-full truncate">{name}</span>
   </button>
   {@render children?.()}
-  <Fader label="Volumen de {name}" value={volumeDb} {level} onslide={onvolume} />
+  <Fader label={t.common.volumeOf(name)} value={volumeDb} {level} onslide={onvolume} />
 </section>

@@ -4,10 +4,14 @@
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import Switch from "$lib/components/ui/Switch.svelte";
   import { inputDevices } from "$lib/api";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { InputDevice, Settings } from "$lib/types";
 
   let { settings }: { settings: Settings } = $props();
+
+  const nameOf = ({ name, input }: InputDevice) =>
+    input === null ? name : t.settings.microphoneInput(name, input);
 
   let devices = $state.raw<InputDevice[]>([]);
   const connected = $derived(devices.some((device) => device.id === settings.inputDevice));
@@ -20,31 +24,31 @@
   });
 </script>
 
-<SettingRow name="Micrófono">
+<SettingRow name={t.settings.microphone}>
   <select
     class="h-9 w-72 max-w-full rounded-control border border-line bg-panel px-2"
-    aria-label="Micrófono"
+    aria-label={t.settings.microphone}
     value={settings.inputDevice ?? ""}
     disabled={studio.isRecording}
     onchange={(event) => studio.changeSettings({ inputDevice: event.currentTarget.value || null })}
   >
-    <option value="">El predeterminado del sistema</option>
+    <option value="">{t.settings.defaultMicrophone}</option>
     {#each devices as device (device.id)}
-      <option value={device.id}>{device.name}</option>
+      <option value={device.id}>{nameOf(device)}</option>
     {/each}
     {#if settings.inputDevice && !connected}
-      <option value={settings.inputDevice}>El elegido antes (no está conectado)</option>
+      <option value={settings.inputDevice}>{t.settings.missingMicrophone}</option>
     {/if}
   </select>
 </SettingRow>
 
 <SettingRow
   small
-  name="Contar antes de grabar"
-  hint="Un compás de clics, al tempo del proyecto."
+  name={t.settings.countIn}
+  hint={t.settings.countInHint}
 >
   <Switch
-    label="Contar antes de grabar"
+    label={t.settings.countIn}
     on={settings.countIn}
     onclick={() => studio.changeSettings({ countIn: !settings.countIn })}
   />
@@ -52,11 +56,11 @@
 
 <SettingRow
   small
-  name="Escucharme mientras grabo"
-  hint="Úsalo solo con audífonos: con parlantes se produce un pitido."
+  name={t.settings.monitoring}
+  hint={t.settings.monitoringHint}
 >
   <Switch
-    label="Escucharme mientras grabo"
+    label={t.settings.monitoring}
     on={settings.monitoring}
     disabled={studio.isRecording}
     onclick={() => studio.changeSettings({ monitoring: !settings.monitoring })}
@@ -64,8 +68,8 @@
 </SettingRow>
 
 <SettingRow
-  name="Corrección de latencia"
-  hint="Si lo que grabas suena tarde, sube el número. Se aplica a las próximas grabaciones."
+  name={t.settings.latency}
+  hint={t.settings.latencyHint}
 >
   <span class="flex items-center gap-2">
     <input
@@ -73,7 +77,7 @@
       min="-500"
       max="500"
       step="1"
-      aria-label="Corrección de latencia, en milisegundos"
+      aria-label={t.settings.latencyLabel}
       class="digits h-9 w-24 rounded-control border border-line bg-panel px-2"
       value={settings.latencyMs}
       onchange={(event) =>

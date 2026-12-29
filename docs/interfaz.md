@@ -9,20 +9,36 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | --- | --- |
 | `src/lib/api.ts` | El único que llama a Rust |
 | `src/lib/types.ts` | Reflejo de los tipos de Rust |
+| `src/lib/i18n/` | Todos los textos, en español (`es.ts`) y en inglés (`en.ts`) |
+| `src/lib/problems.ts` | De los códigos de error y de aviso de Rust a frases |
 | `src/lib/studio.svelte.ts` | Estado de la pantalla y acciones |
-| `src/lib/music.ts`, `grid.ts`, `time.ts` | Tiempo musical, líneas de la regla y textos |
+| `src/lib/music.ts`, `grid.ts`, `time.ts` | Tiempo musical, líneas de la regla y cómo se escribe |
 | `src/lib/clip-drag.svelte.ts` | Seguir el puntero al arrastrar cualquier clip |
 | `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
-| `src/lib/notes.ts` | Nombres, escalas y cómo se mueve un grupo de notas |
+| `src/lib/notes.ts` | Escalas y cómo se mueve un grupo de notas |
 | `src/lib/note-editor.svelte.ts` | Selección y acciones del piano roll |
 | `src/lib/pen.svelte.ts` | Cuadrícula, duración e intensidad de las notas nuevas |
 | `src/lib/keyboard.svelte.ts` | Tocar con el ratón o con las letras |
 | `src/lib/chords.ts` | Nombre de un acorde |
-| `src/lib/melodic.ts` | Nombres de los sonidos y de las melodías de ejemplo |
+| `src/lib/melodic.ts`, `drums.ts` | Ejemplos para empezar, y las piezas de la batería |
 | `src/lib/units.ts` | Volumen, frecuencia y otras cantidades: cómo se escriben y su lugar en un control |
-| `src/lib/mixer.ts` | Nombres y límites de los efectos |
-| `src/lib/settings.ts` | Secciones de la configuración y nombres de sus opciones |
-| `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
+| `src/lib/mixer.ts`, `voice.ts` | Límites de los efectos |
+| `src/lib/shortcuts.ts` | Atajos. La lista de ayuda está en `i18n`, en `shortcuts` |
+
+## Idiomas
+
+- Un texto se escribe `t.sección.clave`, y cambia solo al cambiar de idioma. Por eso
+  se lee en la plantilla, en un `$derived` o dentro de una función; guardado en una
+  constante se quedaría en el idioma anterior.
+- Una frase con datos es una función: `t.common.mute(track.name)`. Así cada idioma
+  ordena sus palabras y forma sus plurales.
+- `en.ts` tiene el tipo de `es.ts`: si falta una traducción, `npm run check` falla.
+- Rust no tiene frases: manda un código (`{ code: "device", … }`) y `problems.ts` lo
+  convierte. Una prueba (`src-tauri/tests/phrases.rs`) comprueba que ninguno quede sin
+  frase.
+- Lo que se crea nace con un nombre en el idioma actual, que la interfaz manda en la
+  edición. Desde entonces es del usuario y no se traduce.
+- Las notas se escriben con `language.notes`: Do Re Mi o C D E, según la preferencia.
 
 ## Componentes
 

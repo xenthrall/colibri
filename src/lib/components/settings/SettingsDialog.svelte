@@ -1,5 +1,5 @@
 <!-- The preferences of this computer. Every change is applied and saved at
-     once. A new section is a component and a line in `SECTIONS`. -->
+     once. A new section is a component and a line in `sections`. -->
 <script lang="ts">
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Info from "@lucide/svelte/icons/info";
@@ -13,21 +13,23 @@
   import GeneralSettings from "$lib/components/settings/GeneralSettings.svelte";
   import Toasts from "$lib/components/shell/Toasts.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
-  import type { SettingsSection } from "$lib/settings";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Settings } from "$lib/types";
 
   let { settings }: { settings: Settings } = $props();
 
-  const SECTIONS: [SettingsSection, string, typeof Info][] = [
-    ["general", "General", SlidersHorizontal],
-    ["audio", "Audio", AudioLines],
-    ["editing", "Edición", Magnet],
-    ["about", "Acerca de", Info],
-  ];
+  type SettingsSection = "general" | "audio" | "editing" | "about";
+
+  const sections = $derived<[SettingsSection, string, typeof Info][]>([
+    ["general", t.settings.general, SlidersHorizontal],
+    ["audio", t.settings.audio, AudioLines],
+    ["editing", t.settings.editing, Magnet],
+    ["about", t.settings.about, Info],
+  ]);
 
   let section = $state<SettingsSection>("general");
-  const title = $derived(SECTIONS.find(([id]) => id === section)?.[1]);
+  const title = $derived(sections.find(([id]) => id === section)?.[1]);
 
   let dialog: HTMLDialogElement;
   onMount(() => dialog.showModal());
@@ -36,7 +38,7 @@
 <dialog
   bind:this={dialog}
   class="m-auto h-120 w-180 overflow-hidden rounded-panel border border-line bg-panel text-ink shadow-2xl backdrop:bg-canvas/70"
-  aria-label="Configuración"
+  aria-label={t.settings.title}
   onclose={() => (studio.settingsOpen = false)}
   onpointerdown={(event) => {
     // What is around it belongs to the dialog itself.
@@ -44,9 +46,9 @@
   }}
 >
   <div class="grid h-full grid-cols-[11rem_1fr]">
-    <nav class="flex flex-col gap-0.5 border-r border-line bg-canvas p-2.5" aria-label="Secciones">
-      <h2 class="px-2.5 pt-1 pb-3 font-display text-base font-semibold">Configuración</h2>
-      {#each SECTIONS as [id, name, Icon] (id)}
+    <nav class="flex flex-col gap-0.5 border-r border-line bg-canvas p-2.5" aria-label={t.settings.sections}>
+      <h2 class="px-2.5 pt-1 pb-3 font-display text-base font-semibold">{t.settings.title}</h2>
+      {#each sections as [id, name, Icon] (id)}
         <button
           type="button"
           class={[
@@ -67,7 +69,7 @@
     <div class="flex min-h-0 flex-col">
       <header class="flex items-center justify-between py-3 pr-3 pl-6">
         <h3 class="font-display text-base font-semibold">{title}</h3>
-        <IconButton label="Cerrar la configuración (Esc)" onclick={() => dialog.close()}>
+        <IconButton label={t.settings.close} onclick={() => dialog.close()}>
           <X size={18} />
         </IconButton>
       </header>

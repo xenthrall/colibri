@@ -1,4 +1,5 @@
 // What changes the sound of a track, in the order in which it goes through.
+import { t } from "./i18n/index.svelte";
 import type { Track } from "./types";
 
 export type Stage = "cleaning" | "tuning" | "voice" | "equalizer" | "compressor";
@@ -16,21 +17,21 @@ export function stagesOf({ content, effects }: Track): Active<Stage>[] {
   const ofVoice: Active<Stage>[] =
     content.type === "audio"
       ? [
-          { id: "cleaning", name: "Limpieza", on: content.cleaning.enabled },
-          { id: "tuning", name: "Afinación", on: content.tuning.enabled },
-          { id: "voice", name: "Cambio de voz", on: content.voice.enabled },
+          { id: "cleaning", name: t.mixer.stages.cleaning, on: content.cleaning.enabled },
+          { id: "tuning", name: t.mixer.stages.tuning, on: content.tuning.enabled },
+          { id: "voice", name: t.mixer.stages.voice, on: content.voice.enabled },
         ]
       : [];
   return [
     ...ofVoice,
-    { id: "equalizer", name: "Ecualizador", on: effects.equalizer.enabled },
-    { id: "compressor", name: "Compresor", on: effects.compressor.enabled },
+    { id: "equalizer", name: t.mixer.stages.equalizer, on: effects.equalizer.enabled },
+    { id: "compressor", name: t.mixer.stages.compressor, on: effects.compressor.enabled },
   ];
 }
 
 export const sendsOf = ({ effects }: Track): Active<Send>[] => [
-  { id: "echo", name: "Eco", on: effects.echo > 0 },
-  { id: "reverb", name: "Reverb", on: effects.reverb > 0 },
+  { id: "echo", name: t.mixer.stages.echo, on: effects.echo > 0 },
+  { id: "reverb", name: t.mixer.stages.reverb, on: effects.reverb > 0 },
 ];
 
 /** The names of everything that is on. */

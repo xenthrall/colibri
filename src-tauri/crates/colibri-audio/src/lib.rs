@@ -19,4 +19,4 @@ pub mod studio;
 #[cfg(test)]
 mod testing;
 
-pub use error::{Error, Result};
+pub use error::{Action, DeviceProblem, Error, FailedImport, Notice, Result};

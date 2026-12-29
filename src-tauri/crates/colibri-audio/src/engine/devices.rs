@@ -7,19 +7,21 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, ErrorKind, SupportedStreamConfig, SupportedStreamConfigRange};
 use serde::Serialize;
 
-use crate::{Error, Result};
+use crate::{Action, DeviceProblem, Error, Result};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InputDevice {
     pub id: String,
     pub name: String,
+    /// Which one of its inputs, when the system says it.
+    pub input: Option<String>,
 }
 
 /// Microphones the user can choose, besides the system's default.
 pub fn input_devices() -> Result<Vec<InputDevice>> {
     let devices = cpal::default_host()
         .input_devices()
-        .map_err(|error| device_error("buscar micrófonos", &error))?;
+        .map_err(|error| device_error(Action::FindMicrophones, &error))?;
 
     let mut found: Vec<InputDevice> = Vec::new();
     for device in devices {
@@ -31,11 +33,8 @@ pub fn input_devices() -> Result<Vec<InputDevice>> {
             continue;
         }
         let name = description.name().trim_end_matches([',', ' ']).to_string();
-        let name = match id.rsplit_once("DEV=") {
-            Some((_, number)) => format!("{name} (entrada {number})"),
-            None => name,
-        };
-        found.push(InputDevice { id, name });
+        let input = id.rsplit_once("DEV=").map(|(_, number)| number.to_string());
+        found.push(InputDevice { id, name, input });
     }
     Ok(found)
 }
@@ -58,23 +57,15 @@ pub fn input(id: Option<&str>) -> Result<Device> {
             .parse()
             .ok()
             .and_then(|id| host.device_by_id(&id))
-            .ok_or_else(|| {
-                Error::Device(
-                    "El micrófono elegido no está conectado. Conéctalo o elige otro.".into(),
-                )
-            }),
-        None => host.default_input_device().ok_or_else(|| {
-            Error::Device(
-                "No se encontró ningún micrófono. Conecta uno y vuelve a intentar.".into(),
-            )
-        }),
+            .ok_or(Error::MicrophoneMissing),
+        None => host.default_input_device().ok_or(Error::NoMicrophone),
     }
 }
 
 pub fn output() -> Result<Device> {
     cpal::default_host()
         .default_output_device()
-        .ok_or_else(|| Error::Device("No se encontró ninguna salida de sonido.".into()))
+        .ok_or(Error::NoOutput)
 }
 
 /// Rate for new projects: the one this computer already works with.
@@ -87,7 +78,7 @@ pub fn natural_sample_rate() -> u32 {
 }
 
 pub fn input_config(device: &Device, wanted_rate: u32) -> Result<SupportedStreamConfig> {
-    let action = "usar el micrófono";
+    let action = Action::UseMicrophone;
     let default = device
         .default_input_config()
         .map_err(|error| device_error(action, &error))?;
@@ -98,7 +89,7 @@ pub fn input_config(device: &Device, wanted_rate: u32) -> Result<SupportedStream
 }
 
 pub fn output_config(device: &Device, wanted_rate: u32) -> Result<SupportedStreamConfig> {
-    let action = "usar la salida de sonido";
+    let action = Action::UseOutput;
     let default = device
         .default_output_config()
         .map_err(|error| device_error(action, &error))?;
@@ -124,18 +115,16 @@ fn with_rate(
         .unwrap_or(default)
 }
 
-pub fn device_error(action: &str, error: &cpal::Error) -> Error {
+pub fn device_error(action: Action, error: &cpal::Error) -> Error {
     let reason = match error.kind() {
-        ErrorKind::DeviceBusy => "Otro programa lo está usando.",
-        ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => {
-            "El dispositivo no está disponible o se desconectó."
-        }
-        ErrorKind::PermissionDenied => "El sistema no dio permiso.",
-        ErrorKind::UnsupportedConfig => "El dispositivo no acepta un formato compatible.",
-        ErrorKind::HostUnavailable => "El sistema de sonido no está funcionando.",
-        _ => return Error::file(action, error),
+        ErrorKind::DeviceBusy => DeviceProblem::Busy,
+        ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => DeviceProblem::NotAvailable,
+        ErrorKind::PermissionDenied => DeviceProblem::PermissionDenied,
+        ErrorKind::UnsupportedConfig => DeviceProblem::UnsupportedFormat,
+        ErrorKind::HostUnavailable => DeviceProblem::NoSoundSystem,
+        _ => return Error::failed(action, error),
     };
-    Error::Device(format!("No se pudo {action}. {reason}"))
+    Error::Device { action, reason }
 }
 
 /// Problems the stream recovers from by itself.
@@ -165,9 +154,9 @@ macro_rules! with_sample_type {
             cpal::SampleFormat::I32 => $function::<i32>($($argument),*),
             cpal::SampleFormat::U8 => $function::<u8>($($argument),*),
             cpal::SampleFormat::U16 => $function::<u16>($($argument),*),
-            other => Err($crate::Error::Device(format!(
-                "El dispositivo usa un formato que Colibrí no entiende ({other})."
-            ))),
+            other => Err($crate::Error::UnknownFormat {
+                format: other.to_string(),
+            }),
         }
     };
 }

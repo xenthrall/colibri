@@ -25,7 +25,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use crate::engine::devices::{self, device_error, now_ns, with_sample_type};
 use crate::engine::player::write_frame;
 use crate::files::peaks::{LivePeaks, Peak};
-use crate::{Error, Result, files::wav};
+use crate::{Action, Error, Result, files::wav};
 
 /// The disk can be this late before anything is lost.
 const BUFFER_SECONDS: usize = 4;
@@ -113,7 +113,7 @@ impl Input {
         )?;
         stream
             .play()
-            .map_err(|error| device_error("abrir el micrófono", &error))?;
+            .map_err(|error| device_error(Action::OpenMicrophone, &error))?;
 
         let (commands, received) = mpsc::channel();
         let thread = std::thread::Builder::new()
@@ -126,7 +126,7 @@ impl Input {
                     Writer::new(consumer, shared, channels, sample_rate).run(&received);
                 }
             })
-            .map_err(|error| Error::file("iniciar la grabación", error))?;
+            .map_err(|error| Error::failed(Action::StartRecording, error))?;
 
         Ok(Self {
             shared,
@@ -179,7 +179,7 @@ impl Input {
     }
 
     fn ask(&self, command: impl FnOnce(mpsc::Sender<Result<()>>) -> Command) -> Result<()> {
-        let closed = || Error::Device("El micrófono se cerró de forma inesperada.".into());
+        let closed = || Error::MicrophoneStopped;
         let (reply, answer) = mpsc::channel();
         self.commands.send(command(reply)).map_err(|_| closed())?;
         answer.recv().map_err(|_| closed())?
@@ -259,7 +259,7 @@ where
             },
             None,
         )
-        .map_err(|error| device_error("abrir el micrófono", &error))
+        .map_err(|error| device_error(Action::OpenMicrophone, &error))
 }
 
 /// A direct path from the microphone to the headphones, as short as possible.
@@ -267,10 +267,7 @@ fn open_monitor(sample_rate: u32, channels: usize) -> Result<(Stream, Producer<f
     let device = devices::output()?;
     let config = devices::output_config(&device, sample_rate)?;
     if config.sample_rate() != sample_rate {
-        return Err(Error::Device(
-            "Este micrófono y la salida de sonido no pueden trabajar juntos. Apaga «Escucharme»."
-                .into(),
-        ));
+        return Err(Error::IncompatibleDevices);
     }
     let (producer, consumer) = RingBuffer::new(sample_rate as usize / 5 * channels);
     let stream = with_sample_type!(
@@ -279,7 +276,7 @@ fn open_monitor(sample_rate: u32, channels: usize) -> Result<(Stream, Producer<f
     )?;
     stream
         .play()
-        .map_err(|error| device_error("escuchar el micrófono", &error))?;
+        .map_err(|error| device_error(Action::ListenToMicrophone, &error))?;
     Ok((stream, producer))
 }
 
@@ -309,7 +306,7 @@ fn open_monitor_output<T: SizedSample + FromSample<f32> + 'static>(
     };
     device
         .build_output_stream(config, callback, |_| {}, None)
-        .map_err(|error| device_error("escuchar el micrófono", &error))
+        .map_err(|error| device_error(Action::ListenToMicrophone, &error))
 }
 
 /// Empties the ring buffer, away from the audio callback.

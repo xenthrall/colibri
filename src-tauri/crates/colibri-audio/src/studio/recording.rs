@@ -3,6 +3,8 @@
 
 use std::path::PathBuf;
 
+use serde::Deserialize;
+
 use super::Studio;
 use super::state::LiveTake;
 use crate::engine::input::Input;
@@ -10,7 +12,7 @@ use crate::engine::player::{Player, Start};
 use crate::files::peaks::LIVE_LEVEL;
 use crate::files::session::Take;
 use crate::model::project::TrackId;
-use crate::{Error, Result};
+use crate::{Error, Notice, Result};
 
 pub(super) struct ActiveTake {
     take: Take,
@@ -18,18 +20,23 @@ pub(super) struct ActiveTake {
     aligned: bool,
 }
 
+/// The names of what a recording creates, in the language of the user.
+#[derive(Debug, Clone, Deserialize)]
+pub struct RecordingNames {
+    pub track: String,
+    pub file: String,
+}
+
 impl Studio {
     /// Prepares a track to record and opens the microphone, or closes it.
     pub fn arm(&mut self, track: Option<TrackId>) -> Result<()> {
         if self.is_recording() {
-            return Err(Error::Invalid(
-                "Termina la grabación antes de cambiar de pista.",
-            ));
+            return Err(Error::RecordingBlocksTracks);
         }
         let session = self.session_mut()?;
         match track {
             Some(track) => {
-                session.track_for_recording(Some(track))?;
+                session.check_can_record(track)?;
                 self.open_input()?;
                 self.armed = Some(track);
             }
@@ -39,8 +46,8 @@ impl Studio {
     }
 
     /// Records from the playhead in the armed track. If there is none, a new
-    /// track is created.
-    pub fn record(&mut self) -> Result<()> {
+    /// track is created. `names` are for that track and for the file.
+    pub fn record(&mut self, names: &RecordingNames) -> Result<()> {
         if self.take.is_some() {
             return self.finish_take();
         }
@@ -52,11 +59,15 @@ impl Studio {
         self.open_input()?;
 
         let armed = self.armed;
-        let track = self.session_mut()?.track_for_recording(armed)?;
+        let session = self.session_mut()?;
+        let track = match armed {
+            Some(track) => session.check_can_record(track).map(|()| track)?,
+            None => session.add_track(&names.track),
+        };
         self.armed = Some(track);
         let session = self.session()?;
         let take = Take {
-            file: session.free_audio_name("grabacion"),
+            file: session.free_audio_name(&names.file),
             track,
             timeline_start: self.position,
             source_start: 0,
@@ -105,15 +116,11 @@ impl Studio {
 
         let finished = self.input.as_ref().map_or(Ok(()), Input::finish);
         if self.input.as_ref().is_some_and(Input::lost_sound) {
-            self.notices.push(
-                "El equipo no alcanzó a seguir el micrófono y se perdió un trozo. Revisa la toma."
-                    .into(),
-            );
+            self.notices.push(Notice::SoundLost);
         }
         // Even if closing the file failed, what was flushed can be used.
         if !self.session_mut()?.add_take(&take)? {
-            self.notices
-                .push("La grabación fue tan corta que no quedó nada.".into());
+            self.notices.push(Notice::TakeTooShort);
         }
         finished
     }
@@ -144,7 +151,7 @@ impl Studio {
         active.take.source_start = source_start;
         active.aligned = true;
         if let Err(error) = session.write_take(&active.take) {
-            self.notices.push(error.to_string());
+            self.notices.push(error.into());
             self.revision += 1;
         }
     }
@@ -184,7 +191,7 @@ impl Studio {
 }
 
 fn no_microphone() -> Error {
-    Error::Device("El micrófono no está abierto.".into())
+    Error::MicrophoneClosed
 }
 
 /// Places a recording so that what the musician played over a beat lands on

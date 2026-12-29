@@ -9,8 +9,7 @@
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
-  import { KEYBOARD_SHORTCUTS, NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
-  import { entriesOf, SNAP_STEPS, TIMELINE_UNITS, TRACK_SIZES } from "$lib/settings";
+  import { entriesOf, t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { SnapStep, TimelineUnit } from "$lib/types";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
@@ -35,15 +34,15 @@
 >
   <IconButton
     label={studio.settings?.snap
-      ? "Los clips se ajustan a la cuadrícula. Clic para moverlos libres"
-      : "Los clips se mueven libres. Clic para ajustarlos a la cuadrícula"}
+      ? t.shell.snapOn
+      : t.shell.snapOff}
     pressed={studio.settings?.snap ?? false}
     onclick={() => studio.changeSettings({ snap: !studio.settings?.snap })}
   >
     <Magnet size={16} />
   </IconButton>
   <IconButton
-    label={studio.showGrid ? "Ocultar la cuadrícula" : "Mostrar la cuadrícula"}
+    label={studio.showGrid ? t.shell.hideGrid : t.shell.showGrid}
     pressed={studio.showGrid}
     onclick={() => (studio.showGrid = !studio.showGrid)}
   >
@@ -53,39 +52,39 @@
     {const { snapTo, timelineUnit } = $derived(studio.settings)}
     <select
       class="h-5.5 rounded-[5px] bg-raised px-1.5"
-      title="A qué se ajusta lo que mueves. En la vista de segundos, los audios se ajustan a los segundos"
-      aria-label="Ajustar a"
+      title={t.shell.snapToHint}
+      aria-label={t.shell.snapTo}
       value={snapTo}
       onchange={(event) =>
         studio.changeSettings({ snapTo: event.currentTarget.value as SnapStep })}
     >
-      {#each entriesOf(SNAP_STEPS) as [step, name] (step)}<option value={step}>{name}</option>{/each}
+      {#each entriesOf(t.settings.snapSteps) as [step, name] (step)}<option value={step}>{name}</option>{/each}
     </select>
     <select
       class="mx-1 h-5.5 rounded-[5px] bg-raised px-1.5"
-      title="Unidad de la línea de tiempo"
-      aria-label="Unidad de la línea de tiempo"
+      title={t.shell.timelineUnit}
+      aria-label={t.shell.timelineUnit}
       value={timelineUnit}
       onchange={(event) =>
         studio.changeSettings({ timelineUnit: event.currentTarget.value as TimelineUnit })}
     >
-      {#each entriesOf(TIMELINE_UNITS) as [unit, name] (unit)}<option value={unit}>{name}</option
+      {#each entriesOf(t.settings.timelineUnits) as [unit, name] (unit)}<option value={unit}>{name}</option
         >{/each}
     </select>
   {/if}
-  <Popover label="Atajos de teclado">
+  <Popover label={t.shell.shortcuts}>
     {#snippet trigger()}<Keyboard size={17} />{/snippet}
     <div class="flex max-h-[70vh] gap-4 overflow-y-auto p-3">
-      {@render shortcuts("En toda la app", SHORTCUTS)}
+      {@render shortcuts(t.shell.shortcutsAnywhere, t.shortcuts.anywhere)}
       <div class="flex flex-col gap-4">
-        {@render shortcuts("Al escribir notas", NOTE_SHORTCUTS)}
-        {@render shortcuts("Al tocar", KEYBOARD_SHORTCUTS)}
+        {@render shortcuts(t.shell.shortcutsNotes, t.shortcuts.notes)}
+        {@render shortcuts(t.shell.shortcutsPlaying, t.shortcuts.keyboard)}
       </div>
     </div>
   </Popover>
 
   <ThemeMenu />
-  <IconButton label="Configuración (Ctrl+,)" onclick={() => (studio.settingsOpen = true)}>
+  <IconButton label={t.shell.openSettings} onclick={() => (studio.settingsOpen = true)}>
     <SettingsIcon size={16} />
   </IconButton>
 
@@ -99,8 +98,8 @@
   </div>
 
   {#if studio.project}
-    <span class="digits px-2 text-faint max-[1240px]:hidden" title="Frecuencia de muestreo del proyecto">
-      {studio.project.sampleRate.toLocaleString("es-CO")} Hz
+    <span class="digits px-2 text-faint max-[1240px]:hidden" title={t.shell.sampleRate}>
+      {studio.project.sampleRate.toLocaleString(t.locale)} Hz
     </span>
   {/if}
   {#if studio.project}
@@ -110,17 +109,17 @@
         "mr-1 flex h-5.5 shrink-0 items-center gap-1.5 rounded-[5px] px-2 transition-colors duration-(--duration-quick) hover:bg-hover",
         studio.mixerOpen ? "bg-raised text-violet-bright" : "text-muted",
       ]}
-      title="Mostrar u ocultar el mezclador (X)"
+      title={t.shell.toggleMixer}
       aria-pressed={studio.mixerOpen}
       onclick={studio.toggleMixer}
     >
-      <SlidersVertical size={15} /> Mezclador
+      <SlidersVertical size={15} /> {t.shell.mixer}
     </button>
   {/if}
-  <Popover label="Altura de las pistas">
+  <Popover label={t.shell.trackHeight}>
     {#snippet trigger()}<Rows3 size={16} />{/snippet}
     {#snippet children(close)}
-      {#each entriesOf(TRACK_SIZES) as [trackSize, name] (trackSize)}
+      {#each entriesOf(t.settings.trackSizes) as [trackSize, name] (trackSize)}
         <MenuItem
           chosen={studio.settings?.trackSize === trackSize}
           onclick={() => {
@@ -132,13 +131,13 @@
     {/snippet}
   </Popover>
   <IconButton
-    label="Alejar (Ctrl+rueda)"
+    label={t.shell.zoomOut}
     onclick={() => studio.zoomTo(studio.pixelsPerSecond / 1.5)}
   >
     <ZoomOut size={16} />
   </IconButton>
   <IconButton
-    label="Acercar (Ctrl+rueda)"
+    label={t.shell.zoomIn}
     onclick={() => studio.zoomTo(studio.pixelsPerSecond * 1.5)}
   >
     <ZoomIn size={16} />

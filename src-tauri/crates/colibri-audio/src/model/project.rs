@@ -19,8 +19,7 @@ use crate::model::tuning::Tuning;
 use crate::model::voice::VoiceChange;
 use crate::{Error, Result};
 
-const NOT_AN_INSTRUMENT: Error =
-    Error::Invalid("Esa pista es de audio. Los patrones van en una pista de instrumento.");
+const NOT_AN_INSTRUMENT: Error = Error::TrackIsAudio;
 
 pub type ClipId = u64;
 pub type TrackId = u64;
@@ -93,9 +92,7 @@ impl Track {
     pub fn audio_clips_mut(&mut self) -> Result<&mut Vec<Clip>> {
         match &mut self.content {
             TrackContent::Audio { clips, .. } => Ok(clips),
-            TrackContent::Instrument { .. } => Err(Error::Invalid(
-                "Esa pista es de instrumento. El audio va en una pista de audio.",
-            )),
+            TrackContent::Instrument { .. } => Err(Error::TrackIsInstrument),
         }
     }
 
@@ -120,9 +117,7 @@ impl Track {
     pub fn cleaning_mut(&mut self) -> Result<&mut Cleaning> {
         match &mut self.content {
             TrackContent::Audio { cleaning, .. } => Ok(cleaning),
-            TrackContent::Instrument { .. } => {
-                Err(Error::Invalid("Solo se puede limpiar una pista de audio."))
-            }
+            TrackContent::Instrument { .. } => Err(Error::OnlyAudioIsCleaned),
         }
     }
 
@@ -137,9 +132,7 @@ impl Track {
     pub fn tuning_mut(&mut self) -> Result<&mut Tuning> {
         match &mut self.content {
             TrackContent::Audio { tuning, .. } => Ok(tuning),
-            TrackContent::Instrument { .. } => {
-                Err(Error::Invalid("Solo se puede afinar una pista de audio."))
-            }
+            TrackContent::Instrument { .. } => Err(Error::OnlyAudioIsTuned),
         }
     }
 
@@ -154,9 +147,7 @@ impl Track {
     pub fn voice_mut(&mut self) -> Result<&mut VoiceChange> {
         match &mut self.content {
             TrackContent::Audio { voice, .. } => Ok(voice),
-            TrackContent::Instrument { .. } => Err(Error::Invalid(
-                "Solo se puede cambiar la voz de una pista de audio.",
-            )),
+            TrackContent::Instrument { .. } => Err(Error::OnlyAudioChangesVoice),
         }
     }
 
@@ -173,22 +164,16 @@ impl Track {
         match (&self.content, kind) {
             (TrackContent::Audio { .. }, _) => Err(NOT_AN_INSTRUMENT),
             (TrackContent::Instrument { instrument, .. }, _) if instrument.plays(kind) => Ok(()),
-            (_, PatternKind::Drums) => Err(Error::Invalid(
-                "Ese patrón es de batería. Ponlo en una caja de ritmos.",
-            )),
-            (_, PatternKind::Melody) => Err(Error::Invalid(
-                "Ese patrón es una melodía. Ponlo en un sintetizador.",
-            )),
-            (_, PatternKind::Chords) => Err(Error::Invalid(
-                "Ese patrón es de acordes. Ponlo en una guitarra.",
-            )),
+            (_, PatternKind::Drums) => Err(Error::PatternNeedsDrums),
+            (_, PatternKind::Melody) => Err(Error::PatternNeedsMelodicTrack),
+            (_, PatternKind::Chords) => Err(Error::PatternNeedsChordTrack),
         }
     }
 
     pub fn instrument_mut(&mut self) -> Result<&mut Instrument> {
         match &mut self.content {
             TrackContent::Instrument { instrument, .. } => Ok(instrument),
-            TrackContent::Audio { .. } => Err(Error::Invalid("Esa pista no tiene instrumento.")),
+            TrackContent::Audio { .. } => Err(Error::NoInstrument),
         }
     }
 }
@@ -329,9 +314,7 @@ impl Project {
     /// Refuses values that the rest of the engine takes for granted.
     pub fn check(&self) -> Result<()> {
         if self.sample_rate == 0 {
-            return Err(Error::Invalid(
-                "El archivo del proyecto está dañado: no indica una frecuencia válida.",
-            ));
+            return Err(Error::DamagedProject);
         }
         self.tempo.check()?;
         self.key.map_or(Ok(()), Key::check)?;
@@ -414,7 +397,7 @@ impl Project {
     }
 
     /// Adds an empty audio track with the next color and returns its id.
-    pub fn add_track(&mut self, name: Option<String>) -> TrackId {
+    pub fn add_track(&mut self, name: String) -> TrackId {
         self.insert_track(
             name,
             TrackContent::Audio {
@@ -431,14 +414,14 @@ impl Project {
             instrument,
             clips: Vec::new(),
         };
-        self.insert_track(Some(name), content)
+        self.insert_track(name, content)
     }
 
-    fn insert_track(&mut self, name: Option<String>, content: TrackContent) -> TrackId {
+    fn insert_track(&mut self, name: String, content: TrackContent) -> TrackId {
         let id = self.tracks.iter().map(|track| track.id).max().unwrap_or(0) + 1;
         self.tracks.push(Track {
             id,
-            name: name.unwrap_or_else(|| format!("Pista {id}")),
+            name,
             color: TrackColor::ALL[(id as usize - 1) % TrackColor::ALL.len()],
             volume_db: 0.0,
             pan: 0.0,

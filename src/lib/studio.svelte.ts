@@ -1,19 +1,25 @@
 import * as api from "./api";
+import { language, t } from "./i18n/index.svelte";
 import { patternLength, samplesPerTick, TapTempo, ticksPerBar, tickInPattern } from "./music";
 import { forgetPeaks, LivePeaks } from "./peaks";
+import { errorText, noticeText } from "./problems";
 import { forgetSinging } from "./singing";
 import type {
   Clip,
   Demo,
   DrumPreset,
   Edit,
+  ExamplePattern,
+  Exported,
   GuitarPreset,
   Instrument,
   Level,
   Levels,
   LiveTake,
+  NewInstrument,
   Pattern,
   PatternClip,
+  PatternKind,
   PatternStatus,
   PianoPreset,
   PlayedNotes,
@@ -31,6 +37,8 @@ export const MAX_ZOOM = 1200;
 const CLIP_WARNING_MS = 2000;
 const NOTICE_MS = 7000;
 const IDLE_POLL_MS = 500;
+/** Beyond this, the limiter can be noticed. */
+const TOO_MUCH_DB = 4;
 
 export interface Toast {
   id: number;
@@ -74,6 +82,15 @@ function fallAll(before: Levels, now: Levels): Levels {
     master: fall(before.master, now.master),
   };
 }
+
+function exportedText({ name, reduction }: Exported): string {
+  return reduction > TOO_MUCH_DB
+    ? t.messages.exportedTooLoud(name, Math.round(reduction))
+    : t.messages.exported(name);
+}
+
+/** The number that Rust will give to the next track or pattern. */
+const nextId = (list: { id: number }[] = []) => Math.max(0, ...list.map(({ id }) => id)) + 1;
 
 /**
  * What the interface is showing. Rust owns the project: this class asks for
@@ -251,7 +268,8 @@ class Studio {
   }
 
   private receive(state: StudioState) {
-    state.notices.forEach((notice) => this.notify(notice));
+    language.follow(state.settings);
+    state.notices.forEach((notice) => this.notify(noticeText(notice)));
     // Commands run at the same time, so an old answer can arrive late.
     if (this.state && state.answer < this.state.answer) return;
     if (state.folder !== this.folder) {
@@ -305,26 +323,26 @@ class Studio {
   }
 
   fail(error: unknown) {
-    this.notify(error instanceof Error ? error.message : String(error), "error");
+    this.notify(errorText(error), "error");
   }
 
   // ----- Projects
 
   newProject = () => this.run(api.newProject);
   openProject = (folder: string | null = null) =>
-    this.runSlowly("Abriendo proyecto…", () => api.openProject(folder));
+    this.runSlowly(t.messages.openingProject, () => api.openProject(folder));
   openDemo = (name: string) =>
-    this.runSlowly("Preparando la demo…", () => api.openDemo(name));
+    this.runSlowly(t.messages.preparingDemo, () => api.openDemo(name));
   save = () => (this.project ? this.run(api.save) : Promise.resolve(false));
 
   importAudio = (paths: string[] | null = null, track: number | null = null, at = this.cursor) =>
-    this.runSlowly("Importando audio…", () => api.importAudio(paths, track, at));
+    this.runSlowly(t.messages.importing, () => api.importAudio(paths, track, at));
 
   exportMix = async () => {
-    this.busy = "Exportando la mezcla…";
+    this.busy = t.messages.exporting;
     try {
-      const message = await api.exportMix();
-      if (message) this.notify(message);
+      const exported = await api.exportMix();
+      if (exported) this.notify(exportedText(exported));
     } catch (error) {
       this.fail(error);
     }
@@ -357,7 +375,7 @@ class Studio {
   }
 
   splitSelected = () => {
-    if (!this.selection) return this.notify("Selecciona un clip para dividirlo en el cursor.");
+    if (!this.selection) return this.notify(t.messages.selectToSplit);
     return this.edit({ type: "splitClip", clip: this.selection.clip.id, at: this.cursor });
   };
 
@@ -420,7 +438,7 @@ class Studio {
     const last = tracks?.find(({ id }) => id === this.lastIds?.track);
     const track = last ?? tracks?.[0];
     if (track) this.openEditor(track.id, last && this.lastIds?.pattern);
-    else this.notify("Agrega una caja de ritmos o un instrumento para editar sus notas.");
+    else this.notify(t.messages.nothingToEdit);
   };
 
   closeEditor = () => {
@@ -437,17 +455,29 @@ class Studio {
     this.mixerOpen = true;
   }
 
-  addInstrument = async (
-    type:
-      | "addDrumTrack"
-      | "addSynthTrack"
-      | "addPianoTrack"
-      | "addGuitarTrack"
-      | "addChordTrack",
-  ) => {
+  // New things are born with a name in the language of the user.
+
+  addTrack = () => this.edit({ type: "addTrack", name: this.nextTrackName });
+
+  private get nextTrackName() {
+    return t.names.track(nextId(this.project?.tracks));
+  }
+
+  private nextPatternName(kind: PatternKind) {
+    return t.names.patterns[kind](nextId(this.project?.patterns));
+  }
+
+  addInstrument = async (instrument: NewInstrument) => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
-    const recorded = ["addPianoTrack", "addGuitarTrack", "addChordTrack"].includes(type);
-    if (!(await (recorded ? this.editSlowly({ type }) : this.edit({ type })))) return;
+    const kind = instrument === "drums" || instrument === "chords" ? instrument : "melody";
+    const edit: Edit = {
+      type: "addInstrumentTrack",
+      instrument,
+      name: t.names.instruments[instrument],
+      pattern: this.nextPatternName(kind),
+    };
+    const recorded = ["piano", "guitar", "chords"].includes(instrument);
+    if (!(await (recorded ? this.editSlowly(edit) : this.edit(edit)))) return;
     const track = this.project?.tracks.at(-1);
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
     if (track) this.openEditor(track.id, created?.id);
@@ -463,14 +493,14 @@ class Studio {
 
   /** The first time in the session an instrument reads its recordings. */
   private async editSlowly(edit: Edit) {
-    this.busy = "Preparando el instrumento…";
+    this.busy = t.messages.preparingInstrument;
     const done = await this.edit(edit);
     this.busy = "";
     return done;
   }
 
   /** Runs an edit that creates a pattern, and shows it. */
-  createPattern = async (edit: Edit) => {
+  private createPattern = async (edit: Edit) => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
     if (!(await this.edit(edit)) || !this.openIds) return;
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
@@ -480,6 +510,19 @@ class Studio {
     this.openEditor(track, created.id);
     if (sounding) await this.run(() => api.playPattern(track, created.id));
   };
+
+  addPattern = (kind: PatternKind) =>
+    this.createPattern({ type: "addPattern", kind, name: this.nextPatternName(kind) });
+
+  addExample = (example: ExamplePattern) =>
+    this.createPattern({
+      type: "addExamplePattern",
+      example,
+      name: t.pattern.examples[example],
+    });
+
+  duplicatePattern = ({ id, name }: Pattern) =>
+    this.createPattern({ type: "duplicatePattern", pattern: id, name: t.names.copy(name) });
 
   /** Shows another pattern. If one was sounding alone, the new one follows. */
   showPattern = async (pattern: number) => {
@@ -491,7 +534,7 @@ class Studio {
 
   togglePattern = () => {
     const editor = this.editor;
-    if (!editor) return this.notify("Abre un instrumento para escuchar su patrón.");
+    if (!editor) return this.notify(t.messages.noPatternToPlay);
     return this.run(() => api.playPattern(editor.track.id, editor.pattern.id));
   };
 
@@ -518,7 +561,7 @@ class Studio {
 
   togglePlay = () => this.run(this.transport === "playing" ? api.pause : api.play);
   stop = () => this.run(api.stop);
-  record = () => this.run(api.record);
+  record = () => this.run(() => api.record(this.nextTrackName));
   recordKeys = (track: number, pattern: number, grid: number | null) =>
     this.run(() => api.recordKeys(track, pattern, grid));
   arm = (track: number | null) => this.run(() => api.arm(track));

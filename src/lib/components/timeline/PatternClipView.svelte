@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte";
   import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
   import { dragPatternClip, patternEditFor, type DragMode } from "$lib/dragging";
   import { DRUM_SOUNDS } from "$lib/drums";
@@ -160,8 +161,12 @@
   role="button"
   tabindex="0"
   aria-pressed={selected}
-  aria-label="{pattern.name}, en {track.name}, compás {formatBar(clip.start, project.tempo)}"
-  title="Doble clic para editar el patrón"
+  aria-label={t.timeline.patternClipLabel(
+    pattern.name,
+    track.name,
+    formatBar(clip.start, project.tempo),
+  )}
+  title={t.timeline.patternClipHint}
   onfocus={() => (studio.selectedClipId = savedClip.id)}
   ondblclick={(event) => {
     event.stopPropagation();
@@ -182,6 +187,6 @@
     <canvas bind:this={canvas} class="block size-full" aria-hidden="true"></canvas>
   </span>
   <span class="clip-name">{pattern.name}</span>
-  {@render edge("trimStart", "left-0", "Arrastra para recortar el inicio")}
-  {@render edge("trimEnd", "right-0", "Arrastra para repetir o recortar")}
+  {@render edge("trimStart", "left-0", t.timeline.trimStart)}
+  {@render edge("trimEnd", "right-0", t.timeline.trimPatternEnd)}
 </div>

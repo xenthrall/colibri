@@ -12,6 +12,7 @@
   import Toasts from "$lib/components/shell/Toasts.svelte";
   import TopBar from "$lib/components/shell/TopBar.svelte";
   import Welcome from "$lib/components/shell/Welcome.svelte";
+  import { language, t } from "$lib/i18n/index.svelte";
   import { keyboard } from "$lib/keyboard.svelte";
   import { handleShortcut } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
@@ -20,6 +21,10 @@
   // Before anything is drawn, because the canvases read their color from it.
   $effect.pre(() => {
     document.documentElement.dataset.theme = theme.current;
+  });
+
+  $effect(() => {
+    document.documentElement.lang = language.current;
   });
 
   let hoveringFiles = $state(false);
@@ -33,7 +38,7 @@
   /** Files land on the track and the instant where they were dropped. */
   function dropFiles(paths: string[], x: number, y: number) {
     if (!studio.project) {
-      studio.notify("Primero crea o abre un proyecto. Luego suelta aquí tus audios.");
+      studio.notify(t.messages.dropWithoutProject);
       return;
     }
     const lane = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-track]");
@@ -61,18 +66,18 @@
 
   <main class="relative flex min-h-0 flex-1 flex-col">
     {#if studio.loading}
-      <p class="m-auto text-muted" role="status">Abriendo el estudio…</p>
+      <p class="m-auto text-muted" role="status">{t.shell.opening}</p>
     {:else if studio.project}
       {#if studio.settings}
         <Timeline project={studio.project} settings={studio.settings} />
       {/if}
       {#if studio.mixerOpen && studio.settings}
-        <BottomPanel label="Mezclador" height={studio.settings.panelHeight}>
+        <BottomPanel label={t.shell.mixer} height={studio.settings.panelHeight}>
           <Mixer project={studio.project} />
         </BottomPanel>
       {:else if studio.editor && studio.settings}
         {const { track, pattern, instrument } = $derived(studio.editor)}
-        <BottomPanel label="Instrumento de {track.name}" height={studio.settings.panelHeight}>
+        <BottomPanel label={t.shell.instrumentOf(track.name)} height={studio.settings.panelHeight}>
           <div class="contents" style:--track={`var(--color-track-${track.color})`}>
             {#if instrument.type === "drums"}
               <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
@@ -89,7 +94,7 @@
       <p
         class="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-panel border-2 border-dashed border-violet-bright bg-canvas/75 font-display text-title font-semibold"
       >
-        Suelta para importar
+        {t.shell.dropToImport}
       </p>
     {/if}
   </main>

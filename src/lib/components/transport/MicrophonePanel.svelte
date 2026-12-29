@@ -4,6 +4,7 @@
   import MicOff from "@lucide/svelte/icons/mic-off";
   import AudioSettings from "$lib/components/settings/AudioSettings.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
+  import { t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Settings } from "$lib/types";
 
@@ -16,8 +17,8 @@
 
 <Popover
   label={armed
-    ? "Micrófono encendido. Opciones de grabación"
-    : "Micrófono apagado: arma una pista para usarlo. Opciones de grabación"}
+    ? t.transport.microphoneOn
+    : t.transport.microphoneOff}
   onopen={() => opened++}
 >
   {#snippet trigger()}
@@ -29,7 +30,7 @@
       {#key opened}<AudioSettings {settings} />{/key}
     {/if}
     <p class="border-t border-line pt-3 text-label text-muted">
-      Graba con audífonos para que el micrófono no recoja las otras pistas.
+      {t.transport.headphones}
     </p>
   </div>
 </Popover>
