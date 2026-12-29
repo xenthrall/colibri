@@ -14,6 +14,8 @@ pub type PatternId = u64;
 pub const MAX_SWING: u8 = 100;
 pub const MAX_VELOCITY: u8 = 127;
 pub const MAX_PITCH: u8 = 127;
+/// Hits in one step.
+pub const MAX_HITS: u8 = 4;
 /// Far beyond what a person writes; it protects from a damaged file.
 const MAX_NOTES: usize = 5_000;
 /// Eight of the longest bars.
@@ -78,17 +80,26 @@ impl Pattern {
 
     /// Turns a step on with some velocity, or off with 0.
     pub fn set_step(&mut self, sound: DrumSound, step: u32, velocity: u8) {
+        self.set_roll(sound, step, velocity, 1);
+    }
+
+    /// A step with several hits, equally spaced.
+    pub fn set_roll(&mut self, sound: DrumSound, step: u32, velocity: u8, hits: u8) {
         let start = u64::from(step) * TICKS_PER_STEP;
+        let inside = start..start + TICKS_PER_STEP;
         let pitch = sound.pitch();
         self.notes
-            .retain(|note| note.start != start || note.pitch != pitch);
+            .retain(|note| !inside.contains(&note.start) || note.pitch != pitch);
         if velocity > 0 {
-            self.notes.push(Note {
-                start,
-                length: TICKS_PER_STEP,
-                pitch,
-                velocity: velocity.min(MAX_VELOCITY),
-            });
+            let length = TICKS_PER_STEP / u64::from(hits.clamp(1, MAX_HITS));
+            for start in inside.step_by(length as usize) {
+                self.notes.push(Note {
+                    start,
+                    length,
+                    pitch,
+                    velocity: velocity.min(MAX_VELOCITY),
+                });
+            }
             self.notes.sort_by_key(|note| (note.start, note.pitch));
         }
     }

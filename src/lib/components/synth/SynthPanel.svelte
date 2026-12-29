@@ -7,8 +7,8 @@
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import { studio } from "$lib/studio.svelte";
   import { MELODIES, PRESETS, WAVES } from "$lib/synth";
-  import { formatFrequency, formatPercent } from "$lib/units";
-  import type { Pattern, Project, Synth, Track, Wave } from "$lib/types";
+  import { formatFrequency, formatPercent, formatTime } from "$lib/units";
+  import type { Pattern, Project, Synth, Track, Vowel, Wave } from "$lib/types";
 
   interface Props {
     track: Track;
@@ -25,6 +25,7 @@
     ["notes", "Notas", "Escribir la melodía"],
     ["sound", "Sonido", "Elegir y ajustar cómo suena"],
   ] as const;
+  const vowels: Vowel[] = ["a", "e", "i", "o", "u"];
   const waves = Object.entries(WAVES) as [Wave, string][];
 
   const change = (changes: Partial<Synth>) =>
@@ -80,7 +81,7 @@
     onchoose={(preset) => studio.edit({ type: "setSynthPreset", track: track.id, preset })}
   />
 
-  <div class="grid grid-cols-4 gap-x-8">
+  <div class="grid grid-cols-5 gap-x-6">
     <Knobs title="Osciladores" hint="De dónde sale el sonido">
       {@render waveField("Onda 1", synth.first, (first) => change({ first }))}
       {@render waveField("Onda 2", synth.second, (second) => change({ second }))}
@@ -160,6 +161,63 @@
         resetTo={0}
         format={(octaves) => `${octaves.toFixed(1).replace(".", ",")} oct`}
         onslide={(sweep) => change({ sweep })}
+      />
+      <label class="min-w-0">
+        <span class="mb-0.5 block text-label text-muted">Vocal</span>
+        <select
+          class="h-7 w-full rounded-control bg-raised px-1.5 text-label"
+          title="Le da al sonido la forma de una boca"
+          value={synth.vowel ?? ""}
+          onchange={(event) => change({ vowel: (event.currentTarget.value || null) as Vowel | null })}
+        >
+          <option value="">Ninguna</option>
+          {#each vowels as vowel (vowel)}<option value={vowel}>{vowel.toUpperCase()}</option>{/each}
+        </select>
+      </label>
+      <NamedSlider
+        name="Saturación"
+        hint="Ensucia el sonido: le agrega fuerza y brillo"
+        value={synth.drive}
+        min={0}
+        max={1}
+        resetTo={0}
+        format={formatPercent}
+        onslide={(drive) => change({ drive })}
+      />
+    </Knobs>
+
+    <Knobs title="Altura" hint="Cómo se mueve la nota mientras suena">
+      <NamedSlider
+        name="Golpe"
+        hint="La nota empieza más aguda y cae de golpe, como un tambor"
+        value={synth.punch}
+        min={0}
+        max={36}
+        step={1}
+        resetTo={0}
+        format={(semitones) => `${semitones} st`}
+        onslide={(punch) => change({ punch })}
+      />
+      <NamedSlider
+        name="Deslizar"
+        hint="Lo que tarda en llegar desde la nota anterior si se tocan. Encendido, suena una nota a la vez"
+        value={synth.glide}
+        min={0}
+        max={1}
+        step={0.01}
+        resetTo={0}
+        format={formatTime}
+        onslide={(glide) => change({ glide })}
+      />
+      <NamedSlider
+        name="Vibrato"
+        hint="Cuánto tiembla la nota cuando dura"
+        value={synth.vibrato}
+        min={0}
+        max={1}
+        resetTo={0}
+        format={formatPercent}
+        onslide={(vibrato) => change({ vibrato })}
       />
     </Knobs>
 

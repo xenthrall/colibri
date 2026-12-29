@@ -129,6 +129,7 @@ impl NotePart {
     fn new(mut notes: Vec<Note>, cycle: Option<u64>, clock: Clock) -> Self {
         notes.sort_by_key(|note| note.ticks.start);
         release_repeated(&mut notes, cycle);
+        glide(&mut notes, cycle);
         let longest = notes.iter().map(|note| {
             // One more on each side, for the rounding of a repetition.
             let held = clock.samples(note.ticks.end - note.ticks.start) + 2;
@@ -267,6 +268,44 @@ fn release_repeated(notes: &mut [Note], cycle: Option<u64>) {
     }
 }
 
+/// In an instrument that glides, a note that touches the next one becomes it.
+fn glide(notes: &mut [Note], cycle: Option<u64>) {
+    if !notes.first().is_some_and(|note| note.tone.glides()) {
+        return;
+    }
+    let mut previous: Option<Range<usize>> = None;
+    // The first ones come after the last ones when everything repeats.
+    if let (Some(cycle), Some(last)) = (cycle, notes.last()) {
+        let touches = last.ticks.end >= cycle + notes[0].ticks.start;
+        if touches && last.ticks.start > notes[0].ticks.start {
+            let origin = f32::from(last.pitch) - f32::from(notes[0].pitch);
+            notes[0].tone = notes[0].tone.coming_from(origin);
+        }
+    }
+    let mut index = 0;
+    while index < notes.len() {
+        // Those that begin together do not come from each other.
+        let start = notes[index].ticks.start;
+        let count = notes[index..]
+            .iter()
+            .take_while(|note| note.ticks.start == start)
+            .count();
+        let group = index..index + count;
+        for before in previous.into_iter().flatten() {
+            if notes[before].ticks.end < start {
+                continue;
+            }
+            notes[before].ticks.end = start;
+            let from = f32::from(notes[before].pitch);
+            for note in &mut notes[group.clone()] {
+                note.tone = note.tone.coming_from(from - f32::from(note.pitch));
+            }
+        }
+        index = group.end;
+        previous = Some(group);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +369,32 @@ mod tests {
             .map(|n| n.ticks.clone())
             .collect();
         assert_eq!(ticks, [480..960, 960..1440]);
+    }
+
+    #[test]
+    fn notes_that_touch_become_the_next_one() {
+        let mut project = testing::synth_project(SynthPreset::Voice);
+        let note = |start, length, pitch| pattern::Note {
+            start,
+            length,
+            pitch,
+            velocity: 100,
+        };
+        // The second begins inside the first; the third, after a silence.
+        project.patterns[0].notes =
+            vec![note(0, 960, 59), note(480, 480, 66), note(1_440, 480, 61)];
+        let part = |synth| NotePart::from_clips(&project, project.tracks[0].pattern_clips(), synth);
+
+        let tone = |pitch| Tone::new(SynthPreset::Voice.synth(), pitch, 100.0 / 127.0, 48_000);
+        let voice = part(SynthPreset::Voice.synth());
+        assert_eq!(voice.notes[0].ticks, 0..480);
+        assert!(voice.notes[0].tone == tone(59));
+        assert!(voice.notes[1].tone == tone(66).coming_from(-7.0));
+        assert!(voice.notes[2].tone == tone(61));
+
+        // Without it, notes can sound together.
+        let organ = part(SynthPreset::Organ.synth());
+        assert_eq!(organ.notes[0].ticks, 0..960);
     }
 
     #[test]

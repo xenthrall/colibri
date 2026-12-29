@@ -3,12 +3,14 @@ import type { ExamplePattern, SynthPreset, Wave } from "./types";
 export const PRESETS: Record<SynthPreset, string> = {
   bass: "Bajo",
   subBass: "Bajo profundo",
+  bass808: "808",
   electricPiano: "Piano eléctrico",
   organ: "Órgano",
   pad: "Colchón",
   bell: "Campana",
   pluck: "Cuerda pulsada",
   lead: "Solista",
+  voice: "Voz",
 };
 
 export const WAVES: Record<Wave, string> = {

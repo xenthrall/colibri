@@ -149,8 +149,8 @@ impl Song {
         Ok(())
     }
 
-    /// One character per sixteenth: `X` strong, `x` normal, `o` soft. Spaces
-    /// only help to count.
+    /// One character per sixteenth: `X` strong, `x` normal, `o` soft, and from
+    /// `2` to `4` a roll of that many hits. Spaces only help to count.
     pub fn pattern(
         &mut self,
         name: &str,
@@ -169,6 +169,7 @@ impl Song {
             );
             for (step, mark) in (0..).zip(marks) {
                 let velocity = match mark {
+                    '2'..='4' => 92,
                     'X' => 120,
                     'x' => 92,
                     'o' => 50,
@@ -178,6 +179,7 @@ impl Song {
                     sound,
                     step,
                     velocity,
+                    hits: mark.to_digit(10).unwrap_or(1) as u8,
                 });
             }
         }

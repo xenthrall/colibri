@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 4;
+pub const FORMAT_VERSION: u64 = 5;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -31,6 +31,9 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     }
     if version < 4 {
         add_effects(&mut file);
+    }
+    if version < 5 {
+        add_movement(&mut file);
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)
@@ -55,6 +58,22 @@ fn add_pattern_kinds(file: &mut Value) {
     let patterns = file.get_mut("patterns").and_then(Value::as_array_mut);
     for pattern in patterns.into_iter().flatten() {
         pattern["kind"] = json!("drums");
+    }
+}
+
+/// Version 5: pitch that moves, saturation and vowels, all turned off.
+fn add_movement(file: &mut Value) {
+    let tracks = file.get_mut("tracks").and_then(Value::as_array_mut);
+    for track in tracks.into_iter().flatten() {
+        let Some(instrument) = track.pointer_mut("/content/instrument") else {
+            continue;
+        };
+        if instrument["type"] == "synth" {
+            for name in ["punch", "glide", "vibrato", "drive"] {
+                instrument[name] = json!(0.0);
+            }
+            instrument["vowel"] = json!(null);
+        }
     }
 }
 

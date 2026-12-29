@@ -102,6 +102,6 @@ una por una.
 - Todo botón tiene `title` con su función y su atajo, y foco visible.
 - Los atajos no actúan mientras se escribe.
 - La cuadrícula de pasos es un solo punto de tabulación: flechas para moverse,
-  Enter para activar, `+` y `−` para la intensidad.
+  Enter para activar, `+` y `−` para la intensidad, 1 a 4 para los redobles.
 - Con movimiento reducido no hay transiciones.
 - Tamaño mínimo de la ventana: el de `tauri.conf.json`. Nada debe cortarse ahí.

@@ -28,6 +28,18 @@ pub struct Synth {
     pub resonance: f32,
     /// Octaves that the tone envelope opens the filter.
     pub sweep: f32,
+    /// Semitones above the note where it begins. It falls at once, like the
+    /// skin of a drum.
+    pub punch: f32,
+    /// Seconds to arrive from the previous note when both touch. Above 0 only
+    /// one note sounds at a time.
+    pub glide: f32,
+    /// Semitones that the note trembles once it has been held for a while.
+    pub vibrato: f32,
+    /// Saturation, from 0 to 1. The louder part of the note is the dirtiest.
+    pub drive: f32,
+    /// Shapes the sound like a mouth.
+    pub vowel: Option<Vowel>,
     pub volume: Envelope,
     pub tone: Envelope,
 }
@@ -39,6 +51,16 @@ pub enum Wave {
     Triangle,
     Saw,
     Square,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Vowel {
+    A,
+    E,
+    I,
+    O,
+    U,
 }
 
 /// Times in seconds. `sustain` is the level while the note is held.
@@ -55,12 +77,14 @@ pub struct Envelope {
 pub enum SynthPreset {
     Bass,
     SubBass,
+    Bass808,
     ElectricPiano,
     Organ,
     Pad,
     Bell,
     Pluck,
     Lead,
+    Voice,
 }
 
 impl Envelope {
@@ -95,6 +119,10 @@ impl Synth {
             cutoff: limit(self.cutoff, 40.0..=16_000.0),
             resonance: limit(self.resonance, 0.0..=1.0),
             sweep: limit(self.sweep, 0.0..=6.0),
+            punch: limit(self.punch, 0.0..=36.0),
+            glide: limit(self.glide, 0.0..=1.0),
+            vibrato: limit(self.vibrato, 0.0..=1.0),
+            drive: limit(self.drive, 0.0..=1.0),
             volume: self.volume.limited(),
             tone: self.tone.limited(),
             ..self
@@ -107,15 +135,17 @@ fn limit(value: f32, range: RangeInclusive<f32>) -> f32 {
 }
 
 impl SynthPreset {
-    pub const ALL: [SynthPreset; 8] = [
+    pub const ALL: [SynthPreset; 10] = [
         SynthPreset::Bass,
         SynthPreset::SubBass,
+        SynthPreset::Bass808,
         SynthPreset::ElectricPiano,
         SynthPreset::Organ,
         SynthPreset::Pad,
         SynthPreset::Bell,
         SynthPreset::Pluck,
         SynthPreset::Lead,
+        SynthPreset::Voice,
     ];
 
     pub fn synth(self) -> Synth {
@@ -133,6 +163,11 @@ impl SynthPreset {
             cutoff: 2_000.0,
             resonance: 0.1,
             sweep: 0.0,
+            punch: 0.0,
+            glide: 0.0,
+            vibrato: 0.0,
+            drive: 0.0,
+            vowel: None,
             volume: Envelope::new(0.005, 0.5, 0.7, 0.15),
             tone: Envelope::new(0.002, 0.3, 0.0, 0.2),
         };
@@ -155,6 +190,16 @@ impl SynthPreset {
                 cutoff: 900.0,
                 resonance: 0.0,
                 volume: Envelope::new(0.006, 0.8, 0.85, 0.09),
+                ..plain
+            },
+            SynthPreset::Bass808 => Synth {
+                first: Sine,
+                blend: 0.12,
+                cutoff: 700.0,
+                resonance: 0.0,
+                punch: 24.0,
+                drive: 0.45,
+                volume: Envelope::new(0.002, 6.0, 0.0, 0.08),
                 ..plain
             },
             SynthPreset::ElectricPiano => Synth {
@@ -220,6 +265,16 @@ impl SynthPreset {
                 sweep: 1.0,
                 volume: Envelope::new(0.01, 0.4, 0.8, 0.18),
                 tone: Envelope::new(0.01, 0.5, 0.3, 0.2),
+                ..plain
+            },
+            SynthPreset::Voice => Synth {
+                detune: 7.0,
+                cutoff: 5_000.0,
+                resonance: 0.0,
+                glide: 0.14,
+                vibrato: 0.3,
+                vowel: Some(Vowel::A),
+                volume: Envelope::new(0.06, 0.6, 0.8, 0.25),
                 ..plain
             },
         }

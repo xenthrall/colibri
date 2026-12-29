@@ -19,6 +19,7 @@
   let { track, pattern, kit, project }: Props = $props();
 
   let brush = $state(100);
+  let hits = $state(1);
   const stepsPerBar = $derived(ticksPerBar(project.tempo) / TICKS_PER_STEP);
   const anySolo = $derived(kit.pads.some((pad) => pad.soloed));
 
@@ -48,6 +49,16 @@
       }}
     />
   </div>
+  <select
+    class="ml-1 h-7 shrink-0 rounded-control bg-raised px-1.5 text-label"
+    aria-label="Golpes de los pasos nuevos"
+    title="Golpes de los pasos nuevos: más de uno es un redoble. En un paso, también con las teclas 1 a 4"
+    value={hits}
+    onchange={(event) => (hits = Number(event.currentTarget.value))}
+  >
+    <option value={1}>1 golpe</option>
+    {#each [2, 3, 4] as count (count)}<option value={count}>Redoble de {count}</option>{/each}
+  </select>
 </PatternBar>
 
 <!-- Both sides share their rows, which grow with the panel. -->
@@ -91,5 +102,5 @@
       </div>
     {/each}
   </div>
-  <StepGrid {pattern} steps={pattern.bars * stepsPerBar} {stepsPerBar} {brush} {isHeard} />
+  <StepGrid {pattern} steps={pattern.bars * stepsPerBar} {stepsPerBar} {brush} {hits} {isHeard} />
 </div>

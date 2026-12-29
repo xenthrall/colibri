@@ -86,12 +86,15 @@ export type Wave = "sine" | "triangle" | "saw" | "square";
 export type SynthPreset =
   | "bass"
   | "subBass"
+  | "bass808"
   | "electricPiano"
   | "organ"
   | "pad"
   | "bell"
   | "pluck"
-  | "lead";
+  | "lead"
+  | "voice";
+export type Vowel = "a" | "e" | "i" | "o" | "u";
 
 /** Times in seconds. `sustain` is a level, from 0 to 1. */
 export interface Envelope {
@@ -113,6 +116,11 @@ export interface Synth {
   cutoff: number;
   resonance: number;
   sweep: number;
+  punch: number;
+  glide: number;
+  vibrato: number;
+  drive: number;
+  vowel: Vowel | null;
   volume: Envelope;
   tone: Envelope;
 }
@@ -375,9 +383,11 @@ export type Edit =
   | { type: "setReverb"; reverb: Reverb }
   | { type: "setSpace"; space: Space };
 
-/** A cell of the drum machine. Velocity 0 turns it off. */
+/** A cell of the drum machine. Velocity 0 turns it off, and more than one hit
+ *  is a roll. */
 export interface Step {
   sound: DrumSound;
   step: number;
   velocity: number;
+  hits: number;
 }

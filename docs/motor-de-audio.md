@@ -128,7 +128,7 @@ tresillo.
 ## Sintetizador
 
 `model/synth.rs` tiene los ajustes y los sonidos de fábrica; `instruments/synth.rs`,
-cómo suena una nota: dos osciladores, filtro y volumen. `engine/note_part.rs` decide
+cómo suena una nota: dos osciladores, filtro, vocal, volumen y saturación. `engine/note_part.rs` decide
 cuándo empieza y se suelta cada una.
 
 - `Tone` es lo que no cambia durante la nota y `Voice`, lo que recuerda.
@@ -136,6 +136,10 @@ cuándo empieza y se suelta cada una.
   nota, nunca desde el inicio del bloque.
 - Las esquinas de las ondas se redondean y la modulación se limita según la nota,
   para que los agudos no traigan notas falsas.
+- `Tone::bend` es la altura en cada instante: golpe, deslizamiento y vibrato.
+- El deslizamiento lo prepara `glide` (`note_part.rs`): si una nota toca a la
+  siguiente, termina ahí y la otra sale desde su altura (`Tone::coming_from`).
+- Una vocal son tres resonancias fijas, como las de una boca. No imita a nadie.
 
 `Studio::preview_note` toca la nota que se está escribiendo con un `Player` propio,
 de una sola nota. Abrir la salida toma unos 40 ms. Si algo suena, no hace nada.

@@ -1,5 +1,6 @@
 <!-- One row per sound and one column per sixteenth. Click turns a step on or
-     off and dragging paints. With the keyboard: arrows, Enter and + or −. -->
+     off and dragging paints. With the keyboard: arrows, Enter + or − and, for
+     rolls, the numbers from 1 to 4. -->
 <script lang="ts">
   import { DRUM_SOUNDS } from "$lib/drums";
   import { TICKS_PER_STEP } from "$lib/music";
@@ -12,10 +13,12 @@
     stepsPerBar: number;
     /** Intensity of the steps that are turned on. */
     brush: number;
+    /** Hits of the steps that are turned on. */
+    hits: number;
     isHeard: (sound: DrumSound) => boolean;
   }
 
-  let { pattern, steps, stepsPerBar, brush, isHeard }: Props = $props();
+  let { pattern, steps, stepsPerBar, brush, hits, isHeard }: Props = $props();
 
   const KEY_CHANGE = 10;
   let grid: HTMLDivElement;
@@ -25,16 +28,21 @@
   let painting: { velocity: number; row: number; step: number } | null = null;
 
   const key = (sound: DrumSound, step: number) => `${sound} ${step}`;
-  const velocities = $derived.by(() => {
-    const found = new Map<string, number>();
+  const written = $derived.by(() => {
+    const found = new Map<string, Step>();
     for (const note of pattern.notes) {
       const row = DRUM_SOUNDS.find(({ pitch }) => pitch === note.pitch);
-      if (row) found.set(key(row.sound, note.start / TICKS_PER_STEP), note.velocity);
+      if (!row) continue;
+      const step = Math.floor(note.start / TICKS_PER_STEP);
+      const at = key(row.sound, step);
+      const hits = (found.get(at)?.hits ?? 0) + 1;
+      found.set(at, { sound: row.sound, step, velocity: note.velocity, hits });
     }
     return found;
   });
-  const velocityOf = (sound: DrumSound, step: number) =>
-    stroke?.get(key(sound, step))?.velocity ?? velocities.get(key(sound, step)) ?? 0;
+  const stepOf = (sound: DrumSound, step: number): Step =>
+    stroke?.get(key(sound, step)) ??
+    written.get(key(sound, step)) ?? { sound, step, velocity: 0, hits: 1 };
 
   const playing = $derived(
     studio.patternTick === null ? -1 : Math.floor(studio.patternTick / TICKS_PER_STEP),
@@ -50,15 +58,15 @@
 
   function paint(row: number, step: number, velocity: number) {
     const { sound } = DRUM_SOUNDS[row];
-    stroke = new Map(stroke).set(key(sound, step), { sound, step, velocity });
+    stroke = new Map(stroke).set(key(sound, step), { sound, step, velocity, hits });
   }
 
   function onpointerdown(event: PointerEvent) {
     const cell = cellAt(event.clientX, event.clientY);
     if (event.button !== 0 || !cell || studio.isRecording) return;
     // The first step decides: the stroke turns on or erases. Shift always
-    // paints, to change the intensity of what is already there.
-    const isOn = velocityOf(DRUM_SOUNDS[cell.row].sound, cell.step) > 0;
+    // paints, to change the intensity and the hits of what is already there.
+    const isOn = stepOf(DRUM_SOUNDS[cell.row].sound, cell.step).velocity > 0;
     painting = { velocity: isOn && !event.shiftKey ? 0 : brush, ...cell };
     focused = cell;
     grid.setPointerCapture(event.pointerId);
@@ -91,12 +99,13 @@
     const { row } = focused;
     const step = focusStep;
     const { sound } = DRUM_SOUNDS[row];
-    const velocity = velocityOf(sound, step);
-    const change = (velocity: number) =>
+    const current = stepOf(sound, step);
+    const { velocity } = current;
+    const change = (changes: Partial<Step>) =>
       studio.edit({
         type: "setSteps",
         pattern: pattern.id,
-        steps: [{ sound, step, velocity }],
+        steps: [{ ...current, ...changes }],
       });
 
     switch (event.key) {
@@ -119,13 +128,19 @@
         focus(row, steps - 1);
         break;
       case "Enter":
-        void change(velocity > 0 ? 0 : brush);
+        void change(velocity > 0 ? { velocity: 0 } : { velocity: brush, hits });
         break;
       case "+":
-        void change(Math.min(127, velocity + KEY_CHANGE));
+        void change({ velocity: Math.min(127, velocity + KEY_CHANGE) });
         break;
       case "-":
-        if (velocity > 0) void change(Math.max(1, velocity - KEY_CHANGE));
+        if (velocity > 0) void change({ velocity: Math.max(1, velocity - KEY_CHANGE) });
+        break;
+      case "1":
+      case "2":
+      case "3":
+      case "4":
+        void change({ velocity: velocity || brush, hits: Number(event.key) });
         break;
       default:
         return;
@@ -167,7 +182,7 @@
   {#each DRUM_SOUNDS as { sound, name }, row (sound)}
     <div class={["flex", { unheard: !isHeard(sound) }]} role="row" aria-label={name}>
       {#each { length: steps }, step}
-        {const velocity = $derived(velocityOf(sound, step))}
+        {const { velocity, hits } = $derived(stepOf(sound, step))}
         <div
           class={[
             "cell",
@@ -185,11 +200,15 @@
           role="gridcell"
           tabindex={focused.row === row && focusStep === step ? 0 : -1}
           aria-selected={velocity > 0}
-          aria-label="{name}, paso {step + 1}{velocity ? `, intensidad ${velocity}` : ''}"
+          aria-label="{name}, paso {step + 1}{velocity ? `, intensidad ${velocity}${hits > 1 ? `, redoble de ${hits}` : ''}` : ''}"
           title={velocity
-            ? `Intensidad ${velocity}. Mayús + clic le pone la intensidad elegida`
+            ? `Intensidad ${velocity}${hits > 1 ? `, redoble de ${hits}` : ""}. Mayús + clic le pone lo elegido arriba`
             : undefined}
-        ></div>
+        >
+          {#if velocity > 0 && hits > 1}
+            {#each { length: hits }, hit (hit)}<span></span>{/each}
+          {/if}
+        </div>
       {/each}
     </div>
   {/each}
@@ -197,12 +216,24 @@
 
 <style>
   .cell {
+    display: flex;
+    gap: 2px;
+    padding: 4px 3px;
     flex: 1 0 1.375rem;
     max-width: 4rem;
     margin-right: 3px;
     border-radius: 5px;
     background: var(--color-raised);
     cursor: pointer;
+  }
+
+  /* One mark for each hit of a roll. */
+  .cell span {
+    flex: 1;
+    border-radius: 2px;
+    background: var(--color-canvas);
+    opacity: 0.55;
+    pointer-events: none;
   }
 
   .cell.alternate {

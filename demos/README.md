@@ -48,7 +48,7 @@ A3:4 -:2 C4+E4:10 | …      nota:duración, - es silencio, + junta notas
 Las baterías, con un carácter por paso:
 
 ```text
-X... x... ..o. ....        X fuerte, x normal, o suave
+X... x... ..o. 22x.        X fuerte, x normal, o suave, 2 a 4 un redoble
 ```
 
 Si una frase o un patrón no completa sus compases, el generador se detiene y dice

@@ -252,6 +252,8 @@ pub struct Step {
     pub sound: DrumSound,
     pub step: u32,
     pub velocity: u8,
+    /// From 1 to 4. More than one is a roll.
+    pub hits: u8,
 }
 
 impl Edit {

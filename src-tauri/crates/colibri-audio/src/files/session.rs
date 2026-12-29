@@ -624,7 +624,7 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 4"));
+        assert!(read().contains("\"version\": 5"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -688,12 +688,39 @@ mod tests {
     }
 
     #[test]
+    fn a_project_from_before_the_moving_pitch_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v4.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let project = Session::open(root.path()).unwrap().project().clone();
+        let saved = serde_json::to_string(&project).unwrap();
+        let mut saved: Value = serde_json::from_str(&saved).unwrap();
+        let mut synths = 0;
+        for track in saved["tracks"].as_array_mut().unwrap() {
+            let instrument = track.pointer_mut("/content/instrument").unwrap();
+            if instrument["type"] == "synth" {
+                synths += 1;
+                let instrument = instrument.as_object_mut().unwrap();
+                for name in ["punch", "glide", "vibrato", "drive"] {
+                    assert_eq!(instrument.remove(name).unwrap(), 0.0);
+                }
+                assert!(instrument.remove("vowel").unwrap().is_null());
+            }
+        }
+        assert_eq!(synths, 5);
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        assert!(saved == old);
+    }
+
+    #[test]
     fn drums_are_saved_undone_and_opened() {
         let root = tempfile::tempdir().unwrap();
         let mut session = Session::create(&root.path().join("p"), RATE).unwrap();
         let before = session.project().clone();
         let steps = serde_json::from_str(
-            r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"kick","step":3,"velocity":80}]}"#,
+            r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"kick","step":3,"velocity":80,"hits":1}]}"#,
         );
         for edit in [
             Edit::AddDrumTrack,

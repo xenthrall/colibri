@@ -1,7 +1,7 @@
 //! The sound of one note of the synthesizer:
 //!
 //! ```text
-//! two oscillators -> filter -> volume
+//! two oscillators -> filter -> vowel -> volume -> saturation
 //! ```
 //!
 //! A [`Tone`] is everything that does not change during the note, and a
@@ -11,7 +11,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use crate::model::synth::{Envelope, Synth, Wave};
+use crate::model::synth::{Envelope, Synth, Vowel, Wave};
 
 /// Envelopes and filter are calculated once every this many samples and move
 /// in straight lines in between.
@@ -21,6 +21,11 @@ const VOICE_GAIN: f32 = 0.2;
 /// Turns of the first oscillator, at most, that the second one shakes it.
 const MAX_MODULATION: f32 = 1.3;
 const MIDDLE_C: f32 = 60.0;
+/// Time constant of the fall of `punch`.
+const PUNCH_SECONDS: f32 = 0.03;
+/// Trembles per second, and when they begin and are complete.
+const VIBRATO_RATE: f32 = 5.4;
+const VIBRATO_SECONDS: [f32; 2] = [0.2, 0.6];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tone {
@@ -28,6 +33,8 @@ pub struct Tone {
     rate: f32,
     /// Fraction of a turn that each oscillator advances per sample.
     steps: [f64; 2],
+    /// Semitones from this note to the one it comes from.
+    origin: f32,
     /// Filter frequency before the envelope.
     cutoff: f32,
     sweep: f32,
@@ -40,7 +47,10 @@ pub struct Voice {
     /// Samples since the note began.
     age: u64,
     phases: [f64; 2],
+    /// Speed of the oscillators: 1 is the pitch of the note.
+    bend: Line,
     filter: Filter,
+    mouth: [Filter; 3],
     volume: Line,
     modulation: Line,
 }
@@ -57,6 +67,7 @@ struct Line {
 struct Filter {
     memory: [f32; 2],
     a: [f32; 3],
+    damping: f32,
 }
 
 impl Tone {
@@ -79,12 +90,43 @@ impl Tone {
         Self {
             rate,
             steps,
+            origin: 0.0,
             cutoff: synth.cutoff * 2.0_f32.powf((pitch - MIDDLE_C) / 24.0),
             sweep: synth.sweep * touch,
             modulation: modulation.min((room as f32 / TAU).max(0.0)),
             gain: VOICE_GAIN * velocity.powf(1.5),
             synth,
         }
+    }
+
+    pub fn glides(&self) -> bool {
+        self.synth.glide > 0.0
+    }
+
+    /// The same note, arriving from another one.
+    pub fn coming_from(self, semitones: f32) -> Self {
+        Self {
+            origin: semitones,
+            ..self
+        }
+    }
+
+    /// Speed of the oscillators at an instant.
+    fn bend(&self, now: f32) -> f32 {
+        let synth = &self.synth;
+        let mut semitones = synth.punch * (-now / PUNCH_SECONDS).exp();
+        if now < synth.glide {
+            let x = now / synth.glide;
+            semitones += self.origin * (1.0 - x * x * (3.0 - 2.0 * x));
+        }
+        let [begins, complete] = VIBRATO_SECONDS;
+        let depth = ((now - begins) / (complete - begins)).clamp(0.0, 1.0);
+        semitones += synth.vibrato * depth * (TAU * VIBRATO_RATE * now).sin();
+        // No oscillator may go beyond what fits in the sample rate.
+        let fastest = self.steps[0].max(self.steps[1]) as f32;
+        2.0_f32
+            .powf(semitones / 12.0)
+            .min((0.45 / fastest).max(1.0))
     }
 
     /// Until it is silent, for a note held during `held` samples.
@@ -108,14 +150,24 @@ impl Voice {
             }
             self.age += 1;
 
+            let bend = self.bend.next();
+            let steps = tone.steps.map(|step| step * f64::from(bend));
             let [first, second] = self.phases;
-            let second = wave(synth.second, second as f32, tone.steps[1] as f32);
+            let second = wave(synth.second, second as f32, steps[1] as f32);
             let shaken = first as f32 + self.modulation.next() * second;
-            let first = wave(synth.first, shaken - shaken.floor(), tone.steps[0] as f32);
+            let first = wave(synth.first, shaken - shaken.floor(), steps[0] as f32);
             let mixed = first + (second - first) * synth.blend;
-            *sample = self.filter.process(mixed) * self.volume.next() * tone.gain;
+            let mut sound = self.filter.process(mixed);
+            if synth.vowel.is_some() {
+                sound = self.speak(sound);
+            }
+            sound *= self.volume.next();
+            if synth.drive > 0.0 {
+                sound = saturate(sound, synth.drive);
+            }
+            *sample = sound * tone.gain;
 
-            for (phase, step) in self.phases.iter_mut().zip(tone.steps) {
+            for (phase, step) in self.phases.iter_mut().zip(steps) {
                 *phase += step;
                 *phase -= phase.floor();
             }
@@ -138,6 +190,12 @@ impl Voice {
         let now = self.age as f32 / tone.rate;
         let next = (self.age + CONTROL_FRAMES) as f32 / tone.rate;
 
+        self.bend = Line::between(tone.bend(now), tone.bend(next));
+        if let (0, Some(vowel)) = (self.age, synth.vowel) {
+            for (filter, [frequency, width]) in self.mouth.iter_mut().zip(formants(vowel)) {
+                filter.tune_band(frequency / tone.rate, width / frequency);
+            }
+        }
         let bright = level(synth.tone, now, held);
         self.volume = Line::between(
             level(synth.volume, now, held),
@@ -150,6 +208,34 @@ impl Voice {
         let cutoff = tone.cutoff * 2.0_f32.powf(tone.sweep * bright);
         self.filter.tune(cutoff / tone.rate, synth.resonance);
     }
+}
+
+impl Voice {
+    fn speak(&mut self, input: f32) -> f32 {
+        /// The low resonances of a mouth are the strongest.
+        const LEVELS: [f32; 3] = [4.0, 2.8, 2.4];
+        let resonances = self.mouth.iter_mut().zip(LEVELS);
+        resonances
+            .map(|(filter, level)| filter.band(input) * level)
+            .sum()
+    }
+}
+
+/// Resonances of the mouth for each vowel, with their width, in Hz.
+fn formants(vowel: Vowel) -> [[f32; 2]; 3] {
+    match vowel {
+        Vowel::A => [[750.0, 110.0], [1_200.0, 130.0], [2_600.0, 220.0]],
+        Vowel::E => [[450.0, 90.0], [1_850.0, 150.0], [2_550.0, 220.0]],
+        Vowel::I => [[300.0, 80.0], [2_100.0, 160.0], [2_950.0, 240.0]],
+        Vowel::O => [[450.0, 90.0], [850.0, 110.0], [2_600.0, 220.0]],
+        Vowel::U => [[330.0, 80.0], [720.0, 100.0], [2_500.0, 220.0]],
+    }
+}
+
+/// Rounds the peaks. Full scale stays where it was.
+fn saturate(input: f32, drive: f32) -> f32 {
+    let push = 1.0 + 9.0 * drive;
+    (input * push).tanh() / push.tanh()
 }
 
 impl Line {
@@ -170,10 +256,27 @@ impl Line {
 impl Filter {
     /// `frequency` is a fraction of the sample rate.
     fn tune(&mut self, frequency: f32, resonance: f32) {
+        self.set(frequency, 1.41 - 1.25 * resonance);
+    }
+
+    /// To be used with `band`. `width` is a fraction of the frequency.
+    fn tune_band(&mut self, frequency: f32, width: f32) {
+        self.set(frequency, width);
+        self.damping = width;
+    }
+
+    fn set(&mut self, frequency: f32, damping: f32) {
         let g = (PI * frequency.clamp(0.0004, 0.45)).tan();
-        let damping = 1.41 - 1.25 * resonance;
         let a = 1.0 / (1.0 + g * (g + damping));
         self.a = [a, g * a, g * g * a];
+    }
+
+    /// Only what is around the frequency, which keeps its level.
+    fn band(&mut self, input: f32) -> f32 {
+        let before = self.memory[0];
+        self.process(input);
+        // The memory holds twice the new value minus the old one.
+        (self.memory[0] + before) * 0.5 * self.damping
     }
 
     fn process(&mut self, input: f32) -> f32 {
@@ -314,6 +417,73 @@ mod tests {
                 assert!((low / high - 1.0).abs() < 0.02, "{pitch} {wave:?}");
             }
         }
+    }
+
+    /// Which of the notes around is the strongest, in a part of the sound.
+    fn heard(sound: &[f32], pitches: std::ops::RangeInclusive<u8>) -> u8 {
+        let strength = |pitch: &u8| strength(sound, f64::from(frequency(f32::from(*pitch))));
+        pitches
+            .max_by(|a, b| strength(a).total_cmp(&strength(b)))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_punch_falls_to_the_note() {
+        let synth = Synth {
+            punch: 24.0,
+            ..only(Wave::Sine)
+        };
+        let sound = play(synth, 45, 48_000);
+        assert!(heard(&sound[..2_400], 36..=75) > 48);
+        assert_eq!(heard(&sound[14_400..38_400], 36..=75), 45);
+    }
+
+    #[test]
+    fn a_glide_arrives_from_the_other_note() {
+        let synth = Synth {
+            glide: 0.5,
+            ..only(Wave::Sine)
+        };
+        let tone = Tone::new(synth, 66, 0.8, RATE).coming_from(-7.0);
+        let mut sound = vec![0.0; 48_000];
+        Voice::default().render(&tone, 48_000, &mut sound);
+        assert_eq!(heard(&sound[..3_000], 55..=70), 59);
+        assert_eq!(heard(&sound[26_000..], 55..=70), 66);
+    }
+
+    #[test]
+    fn vowels_are_different_and_the_strongest_part_is_their_resonance() {
+        // A low note, so its harmonics draw the shape of the mouth.
+        let synth = |vowel| Synth {
+            vowel: Some(vowel),
+            ..only(Wave::Saw)
+        };
+        for (vowel, expected) in [(Vowel::A, 750.0), (Vowel::I, 300.0), (Vowel::O, 450.0)] {
+            let sound = play(synth(vowel), 33, 48_000);
+            let harmonics = (1..40).map(|n| f64::from(n) * 55.0);
+            let loudest = harmonics
+                .max_by(|a, b| {
+                    let level = |hz: &f64| strength(&sound[4_800..48_000], *hz);
+                    level(a).total_cmp(&level(b))
+                })
+                .unwrap();
+            assert!((loudest - expected).abs() < 60.0, "{vowel:?}: {loudest}");
+        }
+    }
+
+    #[test]
+    fn saturation_adds_harmonics_and_never_more_than_full_scale() {
+        let dirty = |drive| Synth {
+            drive,
+            ..only(Wave::Sine)
+        };
+        let third = |synth| {
+            let sound = play(synth, 45, 48_000);
+            assert!(sound.iter().all(|sample| sample.abs() <= VOICE_GAIN));
+            strength(&sound[4_800..48_000], 330.0) / strength(&sound[4_800..48_000], 110.0)
+        };
+        assert!(third(dirty(0.0)) < 0.001);
+        assert!(third(dirty(0.6)) > 0.1);
     }
 
     #[test]

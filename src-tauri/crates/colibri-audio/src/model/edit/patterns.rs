@@ -78,7 +78,7 @@ pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result
         if u64::from(step.step) >= count {
             return Err(Error::Invalid("Ese paso queda fuera del patrón."));
         }
-        pattern.set_step(step.sound, step.step, step.velocity);
+        pattern.set_roll(step.sound, step.step, step.velocity, step.hits);
     }
     Ok(())
 }
@@ -339,9 +339,32 @@ mod tests {
     }
 
     #[test]
+    fn a_roll_fills_one_step_and_is_replaced_whole() {
+        let mut project = testing::drum_project();
+        project.patterns[0].notes.clear();
+        let mut set = |step, velocity, hits| {
+            let sound = crate::model::instrument::DrumSound::ClosedHat;
+            let steps = [super::Step {
+                sound,
+                step,
+                velocity,
+                hits,
+            }];
+            super::set_steps(&mut project, 1, &steps).unwrap();
+            let starts = project.patterns[0].notes.iter().map(|note| note.start);
+            starts.collect::<Vec<_>>()
+        };
+        assert_eq!(set(1, 90, 3), [240, 320, 400]);
+        assert_eq!(set(2, 90, 1), [240, 320, 400, 480]);
+        assert_eq!(set(1, 90, 2), [240, 360, 480]);
+        assert_eq!(set(1, 0, 4), [480]);
+        assert_eq!(set(3, 90, 200).len(), 5);
+    }
+
+    #[test]
     fn steps_outside_the_pattern_are_refused() {
         let edit: Edit = serde_json::from_str(
-            r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"openHat","step":16,"velocity":9}]}"#,
+            r#"{"type":"setSteps","pattern":1,"steps":[{"sound":"openHat","step":16,"velocity":9,"hits":1}]}"#,
         )
         .unwrap();
 

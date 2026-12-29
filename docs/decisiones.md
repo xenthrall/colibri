@@ -36,7 +36,8 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   variación se duplica.
 - **El swing es del patrón; volumen, silencio y solo de cada sonido son de la
   pista.** El mismo patrón puede sonar distinto en dos pistas.
-- **Un paso es siempre una semicorchea.** Un compás de 3/4 tiene 12 pasos.
+- **Un paso es siempre una semicorchea.** Un compás de 3/4 tiene 12 pasos. Lo más
+  rápido se escribe como redoble: hasta 4 golpes dentro de un paso.
 - **El tempo se guarda en centésimas de BPM**, como entero, para que las cuentas
   sean exactas.
 - **BPM son negras por minuto**, también en 6/8.
@@ -54,6 +55,8 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Al escribir se oye cada nota solo si nada más suena.** Si suena la canción, la
   nota se oye en su lugar.
 - **Repetir una tecla suelta la anterior**, como en un piano.
+- **Con deslizamiento suena una nota a la vez.** Entre dos acordes no se sabría qué
+  nota viene de cuál.
 - **Los sonidos se generan con código.** No hay muestras que descargar ni
   licencias que cuidar.
 
