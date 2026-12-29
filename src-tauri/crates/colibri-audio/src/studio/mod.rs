@@ -7,6 +7,7 @@ mod state;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use playing::PlayedTake;
 use recording::ActiveTake;
@@ -22,6 +23,7 @@ use crate::engine::player::{Player, Start};
 use crate::engine::sequencer::Plan;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
+use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
@@ -274,6 +276,22 @@ impl Studio {
             _ => {}
         }
         Ok(())
+    }
+
+    /// The recordings that have to be analyzed before an edit changes their
+    /// voice. Doing it apart avoids that everything else waits.
+    pub fn voices_of(&self, edit: &Edit) -> Vec<Arc<Source>> {
+        let track = match *edit {
+            Edit::SetVoice { track, voice } if voice.is_heard() => track,
+            Edit::SetVoicePreset { track, .. } => track,
+            _ => return Vec::new(),
+        };
+        let session = self.session.as_ref();
+        let sources = session.and_then(|session| {
+            let track = session.project().track(track).ok()?;
+            Some(session.sources_of(track).cloned().collect())
+        });
+        sources.unwrap_or_default()
     }
 
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {

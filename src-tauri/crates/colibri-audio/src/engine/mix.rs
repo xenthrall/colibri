@@ -2,6 +2,7 @@
 //! the only place where clips, fades, mute and solo become sound, both to
 //! listen and to export.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::engine::desk::{Channel, Desk, Memory};
@@ -9,6 +10,7 @@ use crate::engine::drum_part::DrumPart;
 use crate::engine::head::Head;
 use crate::engine::note_part::NotePart;
 use crate::engine::span::Span;
+use crate::engine::voice::ChangedVoice;
 use crate::files::source::{Source, Sources};
 use crate::instruments::drums::DrumSounds;
 use crate::instruments::melodic::Melodic;
@@ -53,9 +55,25 @@ struct MixTrack {
 
 /// What a track plays.
 enum Part {
-    Audio(Vec<(Clip, Arc<Source>)>),
+    Audio(Vec<(Clip, Recorded)>),
     Drums(DrumPart),
     Notes(NotePart),
+}
+
+/// What a clip points at.
+#[derive(Clone)]
+enum Recorded {
+    AsItWas(Arc<Source>),
+    Changed(Arc<ChangedVoice>),
+}
+
+impl Recorded {
+    fn frame(&self, position: u64) -> (f32, f32) {
+        match self {
+            Recorded::AsItWas(source) => source.frame(position),
+            Recorded::Changed(voice) => voice.frame(position),
+        }
+    }
 }
 
 impl Mix {
@@ -176,13 +194,7 @@ impl Mix {
         self.desk.finish(memory, out);
     }
 
-    fn render_audio(
-        &self,
-        clips: &[(Clip, Arc<Source>)],
-        position: u64,
-        span: Span,
-        out: &mut [f32],
-    ) {
+    fn render_audio(&self, clips: &[(Clip, Recorded)], position: u64, span: Span, out: &mut [f32]) {
         let end = position + (out.len() / 2) as u64;
         for (clip, source) in clips {
             if clip.timeline_start >= span.until {
@@ -210,14 +222,23 @@ impl Mix {
 impl Part {
     fn new(project: &Project, track: &Track, bank: &SoundBank) -> Self {
         match &track.content {
-            TrackContent::Audio { clips } => Part::Audio(
-                clips
-                    .iter()
-                    .filter_map(|clip| {
-                        Some((clip.clone(), Arc::clone(bank.audio.get(&clip.source)?)))
-                    })
-                    .collect(),
-            ),
+            TrackContent::Audio { voice, clips } => {
+                // A recording may be divided into many clips.
+                let mut recorded = HashMap::new();
+                let clips = clips.iter().filter_map(|clip| {
+                    let source = bank.audio.get(&clip.source)?;
+                    let sound = recorded.entry(&clip.source).or_insert_with(|| {
+                        let source = Arc::clone(source);
+                        if voice.is_heard() {
+                            Recorded::Changed(Arc::new(ChangedVoice::new(source, *voice)))
+                        } else {
+                            Recorded::AsItWas(source)
+                        }
+                    });
+                    Some((clip.clone(), sound.clone()))
+                });
+                Part::Audio(clips.collect())
+            }
             TrackContent::Instrument { instrument, clips } => match instrument {
                 Instrument::Drums(kit) => Part::Drums(DrumPart::from_clips(
                     project,
@@ -256,6 +277,7 @@ mod tests {
     use super::*;
     use crate::engine::note_part::Voices;
     use crate::model::project::Fade;
+    use crate::model::voice::VoicePreset;
     use crate::testing;
 
     fn at(project: &Project, position: u64) -> (f32, f32) {
@@ -327,6 +349,34 @@ mod tests {
         assert_eq!(at(&project, 0).0, 0.0);
         assert!((at(&project, 50).0 - a(100) * 0.5).abs() < 1e-6);
         assert_eq!(at(&project, 60 + 40).0, a(150) + b(50));
+    }
+
+    #[test]
+    fn a_changed_voice_is_the_same_in_any_block() {
+        let mut project = testing::project();
+        let mut bank = testing::bank();
+        let spoken = testing::spoken(110.0, 900.0, 24_000);
+        let source = Arc::new(Source::new(spoken, 1, testing::RATE));
+        bank.audio.insert("a.wav".into(), source);
+        project.tracks[0].audio_clips_mut().unwrap()[0].length = 20_000;
+        let original = Mix::new(&project, &bank);
+        *project.tracks[0].voice_mut().unwrap() = VoicePreset::Feminine.voice();
+        let mix = Mix::new(&project, &bank);
+        assert_eq!(mix.length(), original.length());
+
+        let render = |mix: &Mix, block: usize| {
+            let mut out = vec![0.0; 2 * 20_000];
+            for (index, part) in out.chunks_mut(2 * block).enumerate() {
+                let position = (index * block) as u64;
+                testing::render(mix, position, &mut Voices::default(), part);
+            }
+            out
+        };
+        let whole = render(&mix, 20_000);
+        assert!(whole != render(&original, 20_000));
+        for block in [64, 256, 1024] {
+            assert!(render(&mix, block) == whole);
+        }
     }
 
     #[test]

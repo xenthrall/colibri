@@ -118,6 +118,24 @@ oyó la posición inicial con cuándo entró la primera muestra (`align` en
 `studio/recording.rs`). El sobrante queda escondido en el clip, no se borra. La
 cuenta de entrada dura un compás y al grabar se ignora el bucle.
 
+## Cambiar la voz
+
+Una pista de audio puede sonar con otra voz (`VoiceChange`, en `model/voice.rs`). El WAV
+no cambia: la voz nueva se calcula al mezclar, en `engine/voice.rs`.
+
+- Una voz es una fila de pulsos que resuenan en la boca. La grabación se corta en granos,
+  uno por pulso. Juntarlos sube el tono; leer cada uno más rápido sube el timbre. Por eso
+  se pueden cambiar por separado (método PSOLA).
+- `Analysis` encuentra los pulsos con la altura que mide `engine/pitch.rs`. Es lo único
+  lento: se hace una vez por grabación, en varios núcleos, y queda en su `Source`.
+- `ChangedVoice` coloca los granos con cada edición, en un instante. Cada muestra se
+  calcula sola, así que es una fuente como las demás: no depende del bloque ni recuerda.
+- Las consonantes no tienen altura: conservan su tono y solo cambian de timbre.
+- `Studio::voices_of` dice qué grabaciones analizar antes de editar, para que la
+  interfaz no espere.
+- Espera una sola voz. Con música o ruido alto de fondo, el resultado se ensucia.
+- Mientras se graba, el monitoreo sigue siendo la voz original.
+
 ## Batería
 
 `instruments/drums.rs` genera cada sonido una vez, al abrir el proyecto y a su

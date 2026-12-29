@@ -13,3 +13,4 @@ pub mod project;
 pub mod strumming;
 pub mod synth;
 pub mod tempo;
+pub mod voice;

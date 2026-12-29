@@ -4,6 +4,7 @@
   import EqualizerCurve from "$lib/components/mixer/EqualizerCurve.svelte";
   import PowerButton from "$lib/components/mixer/PowerButton.svelte";
   import Reduction from "$lib/components/mixer/Reduction.svelte";
+  import VoiceSettings from "$lib/components/mixer/VoiceSettings.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
@@ -27,7 +28,12 @@
     });
 </script>
 
-<div class="pr-8">
+{#if track.content.type === "audio"}
+  <VoiceSettings track={track.id} voice={track.content.voice} />
+  <hr class="border-line" />
+{/if}
+
+<div class={track.content.type === "audio" ? "" : "pr-8"}>
   <Choices
     label="Puntos de partida"
     options={EFFECTS_PRESETS}

@@ -23,7 +23,8 @@ use crate::instruments::melodic::Melodic;
 use crate::model::edit::Edit;
 use crate::model::history::History;
 use crate::model::instrument::Instrument;
-use crate::model::project::{Clip, Fade, Project, TrackId};
+use crate::model::project::{Clip, Fade, Project, Track, TrackId};
+use crate::model::voice::VoiceChange;
 use crate::{Error, Result, files::decode, files::wav};
 
 const PROJECT_FILE: &str = "project.json";
@@ -125,6 +126,13 @@ impl Session {
 
         session.load_sources();
         session.recover_recording();
+        for track in &session.project.tracks {
+            if track.voice().is_some_and(VoiceChange::is_heard) {
+                session.sources_of(track).for_each(|source| {
+                    source.analysis();
+                });
+            }
+        }
         for instrument in session.project.instruments() {
             let ready = match instrument {
                 Instrument::Drums(kit) => drum_kit::prepare(kit.preset),
@@ -248,7 +256,16 @@ impl Session {
             return Ok(false);
         }
 
-        self.bank.audio.insert(take.file.clone(), Arc::new(source));
+        let source = Arc::new(source);
+        let track = self.project.track(take.track);
+        if track.is_ok_and(|track| track.voice().is_some_and(VoiceChange::is_heard)) {
+            // Ahead of time, so that listening to the take does not have to wait.
+            let source = Arc::clone(&source);
+            std::thread::spawn(move || {
+                source.analysis();
+            });
+        }
+        self.bank.audio.insert(take.file.clone(), source);
         self.change(None, |project, _| {
             let clip = Clip {
                 id: project.next_clip_id(),
@@ -312,6 +329,12 @@ impl Session {
             self.history.record(before, merge_key);
         }
         Ok(())
+    }
+
+    /// The recordings that a track uses.
+    pub fn sources_of(&self, track: &Track) -> impl Iterator<Item = &Arc<Source>> {
+        let clips = track.audio_clips().iter();
+        clips.filter_map(|clip| self.bank.audio.get(&clip.source))
     }
 
     fn load_sources(&mut self) {
@@ -388,7 +411,7 @@ pub fn import_file(path: &Path, audio_folder: &Path, sample_rate: u32) -> Result
     Ok(Imported {
         file,
         name,
-        source: Source::new(samples, audio.channels),
+        source: Source::new(samples, audio.channels, sample_rate),
     })
 }
 
@@ -442,7 +465,9 @@ mod tests {
     use crate::model::instrument::DrumPreset;
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::model::piano::PianoPreset;
+    use crate::model::voice::VoicePreset;
     use crate::testing::RATE;
+    use serde_json::json;
 
     fn write_tone(path: &Path, frames: usize, sample_rate: u32) {
         let audio = Audio {
@@ -682,12 +707,17 @@ mod tests {
         let mut old: Value = serde_json::from_str(old).unwrap();
         old.as_object_mut().unwrap().remove("version");
         for track in old["tracks"].as_array_mut().unwrap() {
+            if track["content"]["type"] == "audio" {
+                track["content"]["voice"] = json!({
+                    "enabled": false, "pitch": 0.0, "timbre": 1.0, "air": 0.0,
+                });
+            }
             if let Some(instrument) = track.pointer_mut("/content/instrument")
                 && instrument["type"] == "drums"
             {
                 let instrument = instrument.as_object_mut().unwrap();
                 instrument.entry("preset").or_insert("electronic".into());
-                instrument.insert("humanize".into(), 0.0.into());
+                instrument.entry("humanize").or_insert(0.0.into());
             }
         }
         old
@@ -852,6 +882,42 @@ mod tests {
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_voices_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v10.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        let before = session.project().clone();
+        let tracks = &before.tracks;
+        let of_audio = |audio| tracks.iter().find(|t| t.voice().is_some() == audio);
+        let track = of_audio(true).unwrap().id;
+        let preset = VoicePreset::Feminine;
+        session
+            .edit(&Edit::SetVoicePreset { track, preset })
+            .unwrap();
+        session.save().unwrap();
+        let mut opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        assert_eq!(
+            opened.project().track(track).unwrap().voice(),
+            Some(preset.voice())
+        );
+
+        session.undo();
+        assert_eq!(session.project(), &before);
+        let track = of_audio(false).unwrap().id;
+        assert!(
+            opened
+                .edit(&Edit::SetVoicePreset { track, preset })
+                .is_err()
+        );
     }
 
     #[test]

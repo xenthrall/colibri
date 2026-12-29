@@ -1,7 +1,7 @@
 # Modelo y archivos
 
 El modelo está en `model/project.rs`, `pattern.rs`, `instrument.rs`, `synth.rs`,
-`piano.rs`, `guitar.rs`, `strumming.rs`, `effects.rs` y `tempo.rs`.
+`piano.rs`, `guitar.rs`, `strumming.rs`, `voice.rs`, `effects.rs` y `tempo.rs`.
 Los tipos de `src/lib/types.ts` son su reflejo: se cambian juntos.
 
 ## Dos unidades de tiempo
@@ -20,7 +20,7 @@ final. `src/lib/music.ts` repite la cuenta con decimales solo para dibujar.
 
 `Track.content` dice de qué tipo es la pista:
 
-- `audio`: clips que apuntan a un archivo de `audio/`.
+- `audio`: clips que apuntan a un archivo de `audio/`, y cómo cambia su voz (`voice`).
 - `instrument`: un instrumento con sus ajustes y clips que apuntan a un patrón.
 
 Un clip de patrón guarda `offset`: en qué punto del patrón empieza. Si dura más

@@ -319,7 +319,7 @@ impl Space {
     }
 }
 
-fn limit(value: f32, range: RangeInclusive<f32>) -> f32 {
+pub(super) fn limit(value: f32, range: RangeInclusive<f32>) -> f32 {
     value.clamp(*range.start(), *range.end())
 }
 

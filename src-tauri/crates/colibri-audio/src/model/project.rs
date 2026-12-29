@@ -14,6 +14,7 @@ use crate::model::instrument::Instrument;
 use crate::model::key::Key;
 use crate::model::pattern::{Pattern, PatternId, PatternKind};
 use crate::model::tempo::{Clock, LoopRegion, Tempo};
+use crate::model::voice::VoiceChange;
 use crate::{Error, Result};
 
 const NOT_AN_INSTRUMENT: Error =
@@ -61,6 +62,7 @@ pub struct Track {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TrackContent {
     Audio {
+        voice: VoiceChange,
         clips: Vec<Clip>,
     },
     Instrument {
@@ -72,7 +74,7 @@ pub enum TrackContent {
 impl Track {
     pub fn audio_clips(&self) -> &[Clip] {
         match &self.content {
-            TrackContent::Audio { clips } => clips,
+            TrackContent::Audio { clips, .. } => clips,
             TrackContent::Instrument { .. } => &[],
         }
     }
@@ -86,9 +88,26 @@ impl Track {
 
     pub fn audio_clips_mut(&mut self) -> Result<&mut Vec<Clip>> {
         match &mut self.content {
-            TrackContent::Audio { clips } => Ok(clips),
+            TrackContent::Audio { clips, .. } => Ok(clips),
             TrackContent::Instrument { .. } => Err(Error::Invalid(
                 "Esa pista es de instrumento. El audio va en una pista de audio.",
+            )),
+        }
+    }
+
+    /// Only an audio track has one.
+    pub fn voice(&self) -> Option<VoiceChange> {
+        match &self.content {
+            TrackContent::Audio { voice, .. } => Some(*voice),
+            TrackContent::Instrument { .. } => None,
+        }
+    }
+
+    pub fn voice_mut(&mut self) -> Result<&mut VoiceChange> {
+        match &mut self.content {
+            TrackContent::Audio { voice, .. } => Ok(voice),
+            TrackContent::Instrument { .. } => Err(Error::Invalid(
+                "Solo se puede cambiar la voz de una pista de audio.",
             )),
         }
     }
@@ -348,7 +367,13 @@ impl Project {
 
     /// Adds an empty audio track with the next color and returns its id.
     pub fn add_track(&mut self, name: Option<String>) -> TrackId {
-        self.insert_track(name, TrackContent::Audio { clips: Vec::new() })
+        self.insert_track(
+            name,
+            TrackContent::Audio {
+                voice: VoiceChange::default(),
+                clips: Vec::new(),
+            },
+        )
     }
 
     pub fn add_instrument_track(&mut self, name: String, instrument: Instrument) -> TrackId {

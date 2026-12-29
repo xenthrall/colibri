@@ -44,6 +44,8 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Posiciones de los acordes, rasgueos, cuerdas que siguen sonando | `engine/strum.rs` |
 | Teclas y pedal en vivo | `engine/keys.rs` |
 | Dónde queda lo que se toca | `studio/playing.rs` |
+| Altura de una voz | `engine/pitch.rs` |
+| Cambiar la voz: tono, timbre, volumen, consonantes | `engine/voice.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
 | Eco y reverb sobre ediciones y bucles, final de la canción | `engine/sequencer.rs` |
 | Cada efecto: lo que dice, y su dibujo | `effects/` |

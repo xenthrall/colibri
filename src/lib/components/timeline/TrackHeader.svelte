@@ -127,7 +127,8 @@
         </div>
         <hr class="my-1.5 border-line" />
         <MenuItem onclick={choose(close, () => studio.openMixer(track.id))}>
-          <SlidersVertical size={16} /> Efectos de la pista
+          <SlidersVertical size={16} />
+          {instrument ? "Efectos de la pista" : "Voz y efectos"}
         </MenuItem>
         {#if track.content.type === "audio"}
           <MenuItem onclick={choose(close, () => studio.importAudio(null, track.id))}>

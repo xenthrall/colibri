@@ -275,6 +275,10 @@ fn file_name(path: &Path) -> String {
 #[tauri::command(async)]
 pub fn edit(app: State<'_, App>, edit: Edit) -> Result<StudioState> {
     Studio::prepare(&edit).map_err(text)?;
+    let voices = app.studio().voices_of(&edit);
+    for recording in voices {
+        recording.analysis();
+    }
     app.change(|studio| studio.edit(&edit))
 }
 

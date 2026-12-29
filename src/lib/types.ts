@@ -222,6 +222,17 @@ export type KeyEvent =
   | { type: "releaseAll" };
 
 /** What each value does is explained in `model/effects.rs`. */
+/** What each value means is explained in `model/voice.rs`. */
+export interface VoiceChange {
+  enabled: boolean;
+  /** In semitones. */
+  pitch: number;
+  timbre: number;
+  air: number;
+}
+
+export type VoicePreset = "feminine" | "highFeminine" | "deep" | "child";
+
 export interface TrackEffects {
   equalizer: Equalizer;
   compressor: Compressor;
@@ -287,7 +298,7 @@ export interface Mixer {
 }
 
 export type TrackContent =
-  | { type: "audio"; clips: Clip[] }
+  | { type: "audio"; voice: VoiceChange; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
 
 export interface Track {
@@ -484,6 +495,8 @@ export type Edit =
   | { type: "setPianoPreset"; track: number; preset: PianoPreset }
   | { type: "setGuitar"; track: number; guitar: Guitar }
   | { type: "setGuitarPreset"; track: number; preset: GuitarPreset }
+  | { type: "setVoice"; track: number; voice: VoiceChange }
+  | { type: "setVoicePreset"; track: number; preset: VoicePreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }
   | { type: "setCompressor"; track: number; compressor: Compressor }
   | { type: "setEffectsPreset"; track: number; preset: EffectsPreset }

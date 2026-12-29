@@ -40,9 +40,31 @@ pub fn project() -> Project {
 pub fn sources() -> Sources {
     let ramp = |scale: f32| (0..1000).map(|i| i as f32 * scale).collect::<Vec<_>>();
     HashMap::from([
-        ("a.wav".into(), Arc::new(Source::new(ramp(0.0005), 1))),
-        ("b.wav".into(), Arc::new(Source::new(ramp(-0.0003), 1))),
+        ("a.wav".into(), Arc::new(Source::new(ramp(0.0005), 1, RATE))),
+        (
+            "b.wav".into(),
+            Arc::new(Source::new(ramp(-0.0003), 1, RATE)),
+        ),
     ])
+}
+
+/// A vowel as simple as possible: pulses with one resonance.
+pub fn spoken(pitch: f32, resonance: f32, frames: usize) -> Vec<f32> {
+    let rate = RATE as f32;
+    let (mut one, mut two) = (0.0, 0.0);
+    let fading = (-std::f32::consts::PI * 120.0 / rate).exp();
+    let turn = 2.0 * fading * (2.0 * std::f32::consts::PI * resonance / rate).cos();
+    let mut phase = 0.0;
+    (0..frames)
+        .map(|_| {
+            phase += pitch / rate;
+            let pulse = if phase >= 1.0 { 0.05 } else { 0.0 };
+            phase = phase.fract();
+            let sample = pulse + turn * one - fading * fading * two;
+            (two, one) = (one, sample);
+            sample
+        })
+        .collect()
 }
 
 /// One drum track with clip 1, a bar long, that plays pattern 1: a kick on

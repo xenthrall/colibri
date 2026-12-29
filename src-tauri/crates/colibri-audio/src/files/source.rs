@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::engine::resample::resample;
+use crate::engine::voice::Analysis;
 use crate::files::peaks::PeakPyramid;
 use crate::{Result, files::wav};
 
@@ -16,16 +17,21 @@ pub struct Source {
     /// Interleaved samples.
     samples: Vec<f32>,
     channels: usize,
+    sample_rate: u32,
     peaks: PeakPyramid,
+    /// Only needed to change the voice.
+    analysis: OnceLock<Analysis>,
 }
 
 impl Source {
-    pub fn new(samples: Vec<f32>, channels: usize) -> Self {
+    pub fn new(samples: Vec<f32>, channels: usize, sample_rate: u32) -> Self {
         let peaks = PeakPyramid::new(&samples, channels);
         Self {
             samples,
             channels: channels.max(1),
+            sample_rate,
             peaks,
+            analysis: OnceLock::new(),
         }
     }
 
@@ -38,7 +44,7 @@ impl Source {
             audio.sample_rate,
             sample_rate,
         )?;
-        Ok(Self::new(samples, audio.channels))
+        Ok(Self::new(samples, audio.channels, sample_rate))
     }
 
     pub fn frames(&self) -> u64 {
@@ -54,6 +60,19 @@ impl Source {
             Some([left, right, ..]) => (*left, *right),
             _ => (0.0, 0.0),
         }
+    }
+
+    /// The first time it takes a moment: about a second for every few minutes
+    /// of recording. Whoever asks meanwhile waits for the same one.
+    pub fn analysis(&self) -> &Analysis {
+        self.analysis.get_or_init(|| {
+            let mono: Vec<f32> = self
+                .samples
+                .chunks_exact(self.channels)
+                .map(|frame| frame.iter().sum::<f32>() / self.channels as f32)
+                .collect();
+            Analysis::new(&mono, self.sample_rate)
+        })
     }
 
     pub fn peaks(&self) -> &PeakPyramid {

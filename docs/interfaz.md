@@ -75,6 +75,7 @@ Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
 - La curva del ecualizador la calcula Rust (`equalizer_curve`): no se repite aquí la
   cuenta de los filtros.
 - Mover un control de un efecto apagado lo enciende.
+- El cambio de voz está al inicio de los efectos, solo en las pistas de audio.
 
 ## Piano roll
 

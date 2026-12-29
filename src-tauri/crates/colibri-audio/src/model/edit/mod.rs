@@ -21,6 +21,7 @@ use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
 use crate::model::strumming::Strumming;
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
+use crate::model::voice::{VoiceChange, VoicePreset};
 use crate::{Error, Result};
 
 /// A clip can never be trimmed to less than this.
@@ -254,6 +255,15 @@ pub enum Edit {
         preset: GuitarPreset,
     },
 
+    /// Every setting at once, as with the instruments.
+    SetVoice {
+        track: TrackId,
+        voice: VoiceChange,
+    },
+    SetVoicePreset {
+        track: TrackId,
+        preset: VoicePreset,
+    },
     SetEqualizer {
         track: TrackId,
         equalizer: Equalizer,
@@ -309,6 +319,7 @@ impl Edit {
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
             Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
             Edit::SetGuitar { track, .. } => Some(format!("guitar {track}")),
+            Edit::SetVoice { track, .. } => Some(format!("voice {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
             Edit::SetSend { track, send, .. } => Some(format!("send {track} {send:?}")),
@@ -346,6 +357,8 @@ impl Edit {
                 | Edit::SetPianoPreset { .. }
                 | Edit::SetGuitar { .. }
                 | Edit::SetGuitarPreset { .. }
+                | Edit::SetVoice { .. }
+                | Edit::SetVoicePreset { .. }
                 | Edit::SetEqualizer { .. }
                 | Edit::SetCompressor { .. }
                 | Edit::SetEffectsPreset { .. }
@@ -495,6 +508,12 @@ impl Edit {
                 *patterns::melodic(project, track)? = Instrument::Guitar(preset.guitar());
             }
 
+            Edit::SetVoice { track, voice } => {
+                *project.track_mut(track)?.voice_mut()? = voice.limited();
+            }
+            Edit::SetVoicePreset { track, preset } => {
+                *project.track_mut(track)?.voice_mut()? = preset.voice();
+            }
             Edit::SetEqualizer { track, equalizer } => {
                 project.track_mut(track)?.effects.equalizer = equalizer.limited();
             }
