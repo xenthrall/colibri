@@ -5,9 +5,34 @@ import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
+/**
+ * The styles of a component only exist once it is compiled. If the window asks
+ * for them first, to a server that has just started, Tailwind receives the whole
+ * component and fails. Here the component is compiled before.
+ *
+ * @returns {import("vite").Plugin}
+ */
+function compileBeforeStyles() {
+  return {
+    name: "colibri:compile-before-styles",
+    apply: "serve",
+    enforce: "pre",
+    load: {
+      filter: { id: /\.svelte\?.*type=style/ },
+      async handler(id) {
+        if (this.environment.mode !== "dev") return;
+        const component = id.slice(0, id.indexOf("?"));
+        if (!this.getModuleInfo(component)?.meta.svelte) {
+          await this.environment.transformRequest(component);
+        }
+      },
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [tailwindcss(), sveltekit()],
+  plugins: [compileBeforeStyles(), tailwindcss(), sveltekit()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
