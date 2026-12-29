@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use crate::engine::desk::Levels;
-use crate::model::pattern::PatternId;
+use crate::model::pattern::{Note, PatternId};
 use crate::model::project::{Project, TrackId};
 use crate::settings::Settings;
 
@@ -42,6 +42,7 @@ pub struct Status {
     pub level: f32,
     pub clipped: bool,
     pub take: Option<LiveTake>,
+    pub played: Option<PlayedNotes>,
     /// What is being heard, for the meters of the mixer.
     pub levels: Levels,
     pub revision: u64,
@@ -69,6 +70,13 @@ pub struct LiveTake {
     pub length: u64,
     /// Project samples summarized by each live peak.
     pub samples_per_peak: f64,
+}
+
+/// What has been recorded from the keyboard and is not yet in its pattern.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlayedNotes {
+    pub pattern: PatternId,
+    pub notes: Vec<Note>,
 }
 
 /// The pattern that is being heard alone.

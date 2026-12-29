@@ -40,6 +40,12 @@
   --color-track-tangerine: #ff8b3d;
   --color-track-lime: #c2d935;
 
+  /* The keys of the piano, which are white and black in both themes. */
+  --color-key-white: #f6ecf2;
+  --color-key-black: #1a0b2c;
+  --color-key-line: #a693bb;
+  --color-on-track: #1a0b2c; /* What is written on a lit key. */
+
   /* The ring around the bird. */
   --gradient-ring: linear-gradient(90deg, #5b3df0, #8a2be2 35%, #f0249a 65%, #5b3df0);
 
@@ -116,6 +122,11 @@
   --color-track-teal: #0a8a8c;
   --color-track-tangerine: #d4560c;
   --color-track-lime: #748700;
+
+  --color-key-white: #ffffff;
+  --color-key-black: #2a1440;
+  --color-key-line: #b9a7cc;
+  --color-on-track: #ffffff;
 
   --clip-name-ink: 50%;
 }

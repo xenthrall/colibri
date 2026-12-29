@@ -15,6 +15,10 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
 | `src/lib/notes.ts` | Nombres, escalas y cómo se mueve un grupo de notas |
 | `src/lib/note-editor.svelte.ts` | Selección y acciones del piano roll |
+| `src/lib/pen.svelte.ts` | Cuadrícula, duración e intensidad de las notas nuevas |
+| `src/lib/keyboard.svelte.ts` | Tocar con el ratón o con las letras |
+| `src/lib/chords.ts` | Nombre de un acorde |
+| `src/lib/melodic.ts` | Nombres de los sonidos y de las melodías de ejemplo |
 | `src/lib/units.ts` | Volumen, frecuencia y otras cantidades: cómo se escriben y su lugar en un control |
 | `src/lib/mixer.ts` | Nombres y límites de los efectos |
 | `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
@@ -30,6 +34,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `pattern/` | Barra común de los editores de patrones |
 | `drums/` | Caja de ritmos |
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
+| `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes del piano |
 | `synth/` | Ajustes del sintetizador |
 | `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 
@@ -75,6 +80,16 @@ Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
 `NoteGrid` traduce el ratón y el teclado a acciones de `NoteEditor`; las cuentas
 están en `notes.ts`. Un cambio manda todas las notas del patrón con `setNotes`.
 Si se mantiene una tecla, `continuous` los junta en un solo deshacer.
+
+## Teclas y «Tocar»
+
+- `keyboard` lleva qué presiona cada dedo; el ratón es uno más. Manda un mensaje a la
+  vez y junta lo que pasa mientras tanto, para que nada llegue en desorden.
+- Una tecla se ilumina con el color de la pista, la toque la canción o una persona. Si
+  está fuera de la vista, una marca arriba o abajo lo dice.
+- Las teclas blancas ocupan media fila de cada negra vecina. `PianoKeys` hace la misma
+  cuenta para dibujar y para saber cuál se presiona.
+- Al cerrar el instrumento o salir de la ventana se sueltan todas.
 
 La app corre en WebKit y se ve distinta de Chrome en los detalles: los fondos
 repetidos se redondean y se separan de lo que está encima. Las líneas se dibujan

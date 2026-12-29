@@ -226,7 +226,7 @@ mod tests {
     fn kit(project: &mut Project) -> &mut DrumKit {
         match project.tracks[0].instrument_mut().unwrap() {
             Instrument::Drums(kit) => kit,
-            Instrument::Synth(_) => unreachable!(),
+            _ => unreachable!(),
         }
     }
 

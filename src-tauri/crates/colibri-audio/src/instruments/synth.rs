@@ -15,7 +15,7 @@ use crate::model::synth::{Envelope, Synth, Vowel, Wave};
 
 /// Envelopes and filter are calculated once every this many samples and move
 /// in straight lines in between.
-const CONTROL_FRAMES: u64 = 8;
+pub const CONTROL_FRAMES: u64 = 8;
 /// Leaves room for several notes at once.
 const VOICE_GAIN: f32 = 0.2;
 /// Turns of the first oscillator, at most, that the second one shakes it.
@@ -132,46 +132,49 @@ impl Tone {
     /// Until it is silent, for a note held during `held` samples.
     pub fn length(&self, held: u64) -> u64 {
         let release = (self.synth.volume.release * self.rate) as u64;
-        (held + release).next_multiple_of(CONTROL_FRAMES)
+        let end = held.saturating_add(release);
+        end.checked_next_multiple_of(CONTROL_FRAMES)
+            .unwrap_or(u64::MAX)
     }
 }
 
 impl Voice {
-    pub fn age(&self) -> u64 {
-        self.age
-    }
-
     /// Fills `out` with the samples that follow.
     pub fn render(&mut self, tone: &Tone, held: u64, out: &mut [f32]) {
-        let synth = &tone.synth;
         for sample in out {
-            if self.age.is_multiple_of(CONTROL_FRAMES) {
-                self.control(tone, held);
-            }
-            self.age += 1;
-
-            let bend = self.bend.next();
-            let steps = tone.steps.map(|step| step * f64::from(bend));
-            let [first, second] = self.phases;
-            let second = wave(synth.second, second as f32, steps[1] as f32);
-            let shaken = first as f32 + self.modulation.next() * second;
-            let first = wave(synth.first, shaken - shaken.floor(), steps[0] as f32);
-            let mixed = first + (second - first) * synth.blend;
-            let mut sound = self.filter.process(mixed);
-            if synth.vowel.is_some() {
-                sound = self.speak(sound);
-            }
-            sound *= self.volume.next();
-            if synth.drive > 0.0 {
-                sound = saturate(sound, synth.drive);
-            }
-            *sample = sound * tone.gain;
-
-            for (phase, step) in self.phases.iter_mut().zip(steps) {
-                *phase += step;
-                *phase -= phase.floor();
-            }
+            *sample = self.next(tone, held);
         }
+    }
+
+    /// The sample that follows.
+    pub fn next(&mut self, tone: &Tone, held: u64) -> f32 {
+        let synth = &tone.synth;
+        if self.age.is_multiple_of(CONTROL_FRAMES) {
+            self.control(tone, held);
+        }
+        self.age += 1;
+
+        let bend = self.bend.next();
+        let steps = tone.steps.map(|step| step * f64::from(bend));
+        let [first, second] = self.phases;
+        let second = wave(synth.second, second as f32, steps[1] as f32);
+        let shaken = first as f32 + self.modulation.next() * second;
+        let first = wave(synth.first, shaken - shaken.floor(), steps[0] as f32);
+        let mixed = first + (second - first) * synth.blend;
+        let mut sound = self.filter.process(mixed);
+        if synth.vowel.is_some() {
+            sound = self.speak(sound);
+        }
+        sound *= self.volume.next();
+        if synth.drive > 0.0 {
+            sound = saturate(sound, synth.drive);
+        }
+
+        for (phase, step) in self.phases.iter_mut().zip(steps) {
+            *phase += step;
+            *phase -= phase.floor();
+        }
+        sound * tone.gain
     }
 
     /// Advances without anybody listening.

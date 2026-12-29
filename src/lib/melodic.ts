@@ -1,4 +1,10 @@
-import type { ExamplePattern, SynthPreset, Wave } from "./types";
+import type { ExamplePattern, PianoPreset, SynthPreset, Wave } from "./types";
+
+export const PIANO_PRESETS: Record<PianoPreset, string> = {
+  concert: "Piano de concierto",
+  intimate: "Piano íntimo",
+  bright: "Piano brillante",
+};
 
 export const PRESETS: Record<SynthPreset, string> = {
   bass: "Bajo",

@@ -3,6 +3,7 @@
   import Play from "@lucide/svelte/icons/play";
   import SkipBack from "@lucide/svelte/icons/skip-back";
   import Square from "@lucide/svelte/icons/square";
+  import { keyboard } from "$lib/keyboard.svelte";
   import { studio } from "$lib/studio.svelte";
   import { formatBar } from "$lib/music";
   import { formatClock } from "$lib/time";
@@ -50,10 +51,12 @@
         "grid size-10 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
         { recording: studio.isRecording },
       ]}
-      title={studio.isRecording ? "Terminar la grabación (R)" : "Grabar desde el cursor (R)"}
+      title={studio.isRecording ? "Terminar la grabación (R)" : keyboard.on
+          ? "Grabar en el patrón lo que toques (R)"
+          : "Grabar desde el cursor (R)"}
       aria-label={studio.isRecording ? "Terminar la grabación" : "Grabar"}
       {disabled}
-      onclick={studio.record}
+      onclick={keyboard.record}
     >
       <span class="dot size-3.5 rounded-full bg-rec"></span>
     </button>

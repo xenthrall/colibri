@@ -11,8 +11,9 @@ use crate::engine::note_part::NotePart;
 use crate::engine::span::Span;
 use crate::files::source::{Source, Sources};
 use crate::instruments::drums::DrumSounds;
+use crate::instruments::melodic::Melodic;
 use crate::model::instrument::Instrument;
-use crate::model::pattern::{Note, PatternId};
+use crate::model::pattern::PatternId;
 use crate::model::project::{Clip, Project, Track, TrackContent, TrackId};
 use crate::{Error, Result};
 
@@ -87,27 +88,20 @@ impl Mix {
                 kit,
                 Arc::clone(&bank.drums),
             )),
-            Instrument::Synth(synth) => Part::Notes(NotePart::repeating(project, pattern, *synth)),
+            Instrument::Synth(synth) => {
+                let instrument = Melodic::Synth(*synth);
+                Part::Notes(NotePart::repeating(project, pattern, instrument))
+            }
+            Instrument::Piano(piano) => {
+                let instrument = Melodic::Piano(*piano);
+                Part::Notes(NotePart::repeating(project, pattern, instrument))
+            }
         };
         Ok(Self::with_tracks(
             project,
             project.length(),
             [(track, part)],
         ))
-    }
-
-    /// A single note with the sound of a track, to hear what is being written.
-    pub fn of_note(project: &Project, track: TrackId, note: Note) -> Result<Self> {
-        let track = project.track(track)?;
-        let TrackContent::Instrument {
-            instrument: Instrument::Synth(synth),
-            ..
-        } = &track.content
-        else {
-            return Err(Error::Invalid("Esa pista no es un sintetizador."));
-        };
-        let part = Part::Notes(NotePart::single(project, note, *synth));
-        Ok(Self::with_tracks(project, 0, [(track, part)]))
     }
 
     /// Lasts `length`, or more if something is still ringing.
@@ -228,7 +222,12 @@ impl Part {
                     Arc::clone(&bank.drums),
                 )),
                 Instrument::Synth(synth) => {
-                    Part::Notes(NotePart::from_clips(project, clips, *synth))
+                    let instrument = Melodic::Synth(*synth);
+                    Part::Notes(NotePart::from_clips(project, clips, instrument))
+                }
+                Instrument::Piano(piano) => {
+                    let instrument = Melodic::Piano(*piano);
+                    Part::Notes(NotePart::from_clips(project, clips, instrument))
                 }
             },
         }
@@ -249,7 +248,6 @@ mod tests {
     use super::*;
     use crate::engine::note_part::Voices;
     use crate::model::project::Fade;
-    use crate::model::synth::SynthPreset;
     use crate::testing;
 
     fn at(project: &Project, position: u64) -> (f32, f32) {
@@ -334,28 +332,5 @@ mod tests {
             testing::render(&mix, index as u64 * 37, &mut Voices::default(), block);
         }
         assert_eq!(blocks, whole);
-    }
-
-    #[test]
-    fn a_single_note_sounds_alone_and_ends_in_silence() {
-        let mut project = testing::synth_project(SynthPreset::Organ);
-        project.tracks[0].muted = true; // What is being written is always heard.
-        let track = project.tracks[0].id;
-        let note = Note {
-            start: 0,
-            length: 480,
-            pitch: 60,
-            velocity: 100,
-        };
-        let mix = Mix::of_note(&project, track, note).unwrap();
-        assert!(mix.length() > project.clock().samples(480));
-
-        let mut out = vec![0.0; mix.length() as usize * 2];
-        testing::render(&mix, 0, &mut Voices::default(), &mut out);
-        assert!(out.iter().any(|sample| sample.abs() > 0.01));
-        assert!(out[out.len() - 64..].iter().all(|s| s.abs() < 1e-3));
-
-        let drums = testing::drum_project();
-        assert!(Mix::of_note(&drums, drums.tracks[0].id, note).is_err());
     }
 }

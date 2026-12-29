@@ -1,7 +1,8 @@
 <script lang="ts">
   import Slider from "$lib/components/ui/Slider.svelte";
-  import { pen, type NoteEditor } from "$lib/note-editor.svelte";
+  import type { NoteEditor } from "$lib/note-editor.svelte";
   import { NOTE_NAMES, SCALES } from "$lib/notes";
+  import { pen } from "$lib/pen.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Key, Scale } from "$lib/types";
 
@@ -38,6 +39,13 @@
 >
   {#each GRIDS as [ticks, name] (ticks)}<option value={ticks}>{name}</option>{/each}
 </select>
+<button
+  type="button"
+  class="h-7 rounded-control bg-raised px-2.5 text-label text-muted hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+  title="Ajustar a la cuadrícula las notas seleccionadas o, si no hay, todas"
+  disabled={studio.isRecording || editor.notes.length === 0}
+  onclick={() => editor.correct()}>Cuadrar</button
+>
 
 <div class="ml-3 flex items-center gap-1" role="group" aria-label="Tonalidad de la canción">
   <select

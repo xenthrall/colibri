@@ -1,18 +1,21 @@
 //! What the application can do: it joins the open project with the sound card.
 //! The interface only calls these methods.
 
+mod playing;
 mod recording;
 mod state;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use playing::PlayedTake;
 use recording::ActiveTake;
-pub use state::{LiveTake, PatternStatus, State, Status, Transport};
+pub use state::{LiveTake, PatternStatus, PlayedNotes, State, Status, Transport};
 
 use crate::effects::equalizer;
 use crate::engine::desk::Levels;
 use crate::engine::input::Input;
+use crate::engine::keyboard::Keyboard;
 use crate::engine::metronome::Metronome;
 use crate::engine::mix::{Mix, db_to_gain};
 use crate::engine::player::{Player, Start};
@@ -21,8 +24,8 @@ use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
-use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY, Note, PatternId};
-use crate::model::project::TrackId;
+use crate::model::pattern::PatternId;
+use crate::model::project::{Project, TrackId};
 use crate::settings::Settings;
 use crate::{Error, Result};
 
@@ -33,8 +36,10 @@ pub struct Studio {
     player: Option<Player>,
     /// The pattern the player is repeating, instead of the song.
     previewing: Option<(TrackId, PatternId)>,
-    /// A note that is being tried in the editor.
-    note_preview: Option<Player>,
+    /// The track that can be played live, with its own way to the sound card.
+    keyboard: Option<(TrackId, Keyboard)>,
+    /// What is being recorded from the keyboard.
+    played: Option<PlayedTake>,
     input: Option<Input>,
     armed: Option<TrackId>,
     take: Option<ActiveTake>,
@@ -58,7 +63,8 @@ impl Studio {
             session: None,
             player: None,
             previewing: None,
-            note_preview: None,
+            keyboard: None,
+            played: None,
             input: None,
             armed: None,
             take: None,
@@ -107,12 +113,12 @@ impl Studio {
             .as_ref()
             .map_or((0.0, false), |reading| (reading.level, reading.clipped));
         let offset = self.player.as_ref().map_or(0, Player::offset);
-        let transport = match (&self.player, &self.take) {
-            (None, _) => Transport::Stopped,
-            (Some(_), None) if self.previewing.is_some() => Transport::Pattern,
-            (Some(_), None) => Transport::Playing,
-            (Some(_), Some(_)) if offset < 0 => Transport::CountIn,
-            (Some(_), Some(_)) => Transport::Recording,
+        let transport = match &self.player {
+            None => Transport::Stopped,
+            Some(_) if self.is_recording() && offset < 0 => Transport::CountIn,
+            Some(_) if self.is_recording() => Transport::Recording,
+            Some(_) if self.previewing.is_some() => Transport::Pattern,
+            Some(_) => Transport::Playing,
         };
         let countdown = (transport == Transport::CountIn).then(|| self.beats_in(offset));
         let frames = reading.as_ref().map_or(0, |reading| reading.frames);
@@ -129,6 +135,7 @@ impl Studio {
             level,
             clipped,
             take,
+            played: self.played_notes(),
             levels: self
                 .player
                 .as_ref()
@@ -196,6 +203,7 @@ impl Studio {
     pub fn close_project(&mut self) -> Result<()> {
         self.stop()?;
         self.disarm();
+        self.close_keyboard();
         if let Some(session) = &mut self.session {
             session.autosave()?;
         }
@@ -254,7 +262,7 @@ impl Studio {
     // ----- Editing
 
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {
-        if self.take.is_some() && !edit.allowed_while_recording() {
+        if self.is_recording() && !edit.allowed_while_recording() {
             return Err(Error::Invalid("Termina la grabación antes de editar."));
         }
         self.change_project(|session| session.edit(edit))
@@ -269,7 +277,7 @@ impl Studio {
     }
 
     fn travel(&mut self, step: fn(&mut Session) -> bool) -> Result<()> {
-        if self.take.is_some() {
+        if self.is_recording() {
             return Err(Error::Invalid("Termina la grabación antes de editar."));
         }
         self.change_project(|session| {
@@ -301,7 +309,13 @@ impl Studio {
         if !armed_exists {
             self.disarm();
         }
+        self.refresh_keyboard();
         self.refresh_plan();
+    }
+
+    /// Whether a take is under way, of the microphone or of the keyboard.
+    fn is_recording(&self) -> bool {
+        self.take.is_some() || self.played.is_some()
     }
 
     /// Takes the last changes to what is sounding.
@@ -323,7 +337,7 @@ impl Studio {
     fn song_plan(&self, recording: bool) -> Result<Plan> {
         let region = self.session()?.project().loop_region;
         let metronome = self.settings.metronome.then(|| self.metronome());
-        let song = self.song()?;
+        let song = Plan::song(&self.sounding_project()?, self.session()?.bank());
         let clock = song.clock;
         Ok(Plan {
             // With an empty song, the metronome can be used to practice.
@@ -337,15 +351,26 @@ impl Studio {
     }
 
     fn pattern_plan(&self, track: TrackId, pattern: PatternId) -> Result<Plan> {
-        let session = self.session()?;
-        let project = session.project();
+        let project = self.sounding_project()?;
+        // Whoever records needs to hear the beat, although the pattern is empty.
+        let metronome = self.played.is_some().then(|| self.metronome());
         Ok(Plan {
-            mix: Mix::of_pattern(project, track, pattern, session.bank())?,
+            mix: Mix::of_pattern(&project, track, pattern, self.session()?.bank())?,
             clock: project.clock(),
-            metronome: None,
+            metronome: metronome.transpose()?,
             loop_region: None,
             endless: true,
         })
+    }
+
+    /// The project with what was just played, which is not an edit until the
+    /// take ends.
+    fn sounding_project(&self) -> Result<Project> {
+        let mut project = self.session()?.project().clone();
+        if let Some(played) = &self.played {
+            played.add_to(&mut project)?;
+        }
+        Ok(project)
     }
 
     /// Without the echo and the reverb that remain at the end.
@@ -364,6 +389,9 @@ impl Studio {
     // ----- Transport
 
     pub fn play(&mut self) -> Result<()> {
+        if self.played.is_some() {
+            return self.pause();
+        }
         if self.previewing.is_some() {
             self.silence();
         }
@@ -402,45 +430,6 @@ impl Studio {
         Ok(())
     }
 
-    /// Plays a note that is being written. While something else sounds it stays
-    /// quiet: the note will be heard in its place.
-    pub fn preview_note(&mut self, track: TrackId, pitch: u8, velocity: u8) -> Result<()> {
-        const SECONDS: f32 = 0.35;
-        if self.player.is_some() {
-            return Ok(());
-        }
-        let project = self.session()?.project();
-        let clock = project.clock();
-        let note = Note {
-            start: 0,
-            length: clock.ticks((clock.sample_rate as f32 * SECONDS) as u64),
-            pitch: pitch.min(MAX_PITCH),
-            velocity: velocity.clamp(1, MAX_VELOCITY),
-        };
-        let plan = Plan {
-            mix: Mix::of_note(project, track, note)?,
-            clock,
-            metronome: None,
-            loop_region: None,
-            endless: false,
-        };
-        let start = Start {
-            position: 0,
-            count_in: None,
-        };
-        let player = Player::start(plan, start)?;
-        self.replace_preview(Some(player));
-        Ok(())
-    }
-
-    /// Closing the sound card takes a moment. Nobody has to wait for it when
-    /// several notes are tried in a row.
-    fn replace_preview(&mut self, player: Option<Player>) {
-        if let Some(old) = std::mem::replace(&mut self.note_preview, player) {
-            std::thread::spawn(move || drop(old));
-        }
-    }
-
     fn silence(&mut self) {
         self.player = None;
         self.previewing = None;
@@ -448,6 +437,7 @@ impl Studio {
 
     /// Stops the sound and leaves the playhead where it is.
     pub fn pause(&mut self) -> Result<()> {
+        self.finish_played()?;
         if self.take.is_some() {
             return self.finish_take();
         }
@@ -458,6 +448,7 @@ impl Studio {
 
     /// Stops the sound and returns to where playback began.
     pub fn stop(&mut self) -> Result<()> {
+        self.finish_played()?;
         if self.take.is_some() {
             return self.finish_take();
         }
@@ -471,7 +462,7 @@ impl Studio {
     }
 
     pub fn seek(&mut self, position: u64) -> Result<()> {
-        if self.take.is_some() {
+        if self.is_recording() {
             return Ok(());
         }
         self.position = position;
@@ -486,11 +477,16 @@ impl Studio {
     }
 
     fn start_player(&mut self, plan: Plan, position: u64) -> Result<()> {
-        self.replace_preview(None);
-        let start = Start {
-            position,
-            count_in: None,
-        };
+        self.start_player_after(plan, position, None)
+    }
+
+    fn start_player_after(
+        &mut self,
+        plan: Plan,
+        position: u64,
+        count_in: Option<Metronome>,
+    ) -> Result<()> {
+        let start = Start { position, count_in };
         self.player = Some(Player::start(plan, start)?);
         Ok(())
     }
@@ -513,6 +509,7 @@ impl Studio {
     /// Notices what the devices did on their own: ending or disconnecting.
     fn follow_devices(&mut self) {
         self.align_take();
+        self.follow_keyboard();
         if self.input.as_ref().is_some_and(Input::has_failed) {
             self.interrupt(&Error::Device("El micrófono se desconectó.".into()));
             self.disarm();
@@ -520,11 +517,10 @@ impl Studio {
         if self.player.as_ref().is_some_and(Player::has_failed) {
             self.interrupt(&Error::Device("La salida de sonido se desconectó.".into()));
         }
-        let finished = |player: &Player| player.has_ended() || player.has_failed();
-        if self.note_preview.as_ref().is_some_and(finished) {
-            self.replace_preview(None);
-        }
         if self.player.as_ref().is_some_and(Player::has_ended) {
+            if let Err(error) = self.finish_played() {
+                self.notices.push(error.to_string());
+            }
             self.player = None;
             self.position = self.return_to;
         }

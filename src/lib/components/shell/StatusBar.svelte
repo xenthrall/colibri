@@ -8,7 +8,7 @@
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
-  import { NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
+  import { KEYBOARD_SHORTCUTS, NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
   import type { SnapStep, TrackSize } from "$lib/types";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
@@ -89,7 +89,10 @@
     {#snippet trigger()}<Keyboard size={17} />{/snippet}
     <div class="flex max-h-[70vh] gap-4 overflow-y-auto p-3">
       {@render shortcuts("En toda la app", SHORTCUTS)}
-      {@render shortcuts("Al escribir notas", NOTE_SHORTCUTS)}
+      <div class="flex flex-col gap-4">
+        {@render shortcuts("Al escribir notas", NOTE_SHORTCUTS)}
+        {@render shortcuts("Al tocar", KEYBOARD_SHORTCUTS)}
+      </div>
     </div>
   </Popover>
 

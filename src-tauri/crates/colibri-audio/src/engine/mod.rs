@@ -6,13 +6,16 @@
 //! ```
 //!
 //! Everything up to [`sequencer`] is pure calculation, tested without a sound
-//! card. Only [`player`], [`input`] and [`devices`] talk to the hardware.
+//! card. The same with [`keys`], what is played live. Only [`player`],
+//! [`keyboard`], [`input`] and [`devices`] talk to the hardware.
 
 pub mod desk;
 pub mod devices;
 mod drum_part;
 pub(crate) mod head;
 pub mod input;
+pub mod keyboard;
+pub mod keys;
 pub mod metronome;
 pub mod mix;
 pub(crate) mod note_part;

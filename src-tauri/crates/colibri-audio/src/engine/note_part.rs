@@ -1,4 +1,4 @@
-//! The notes of a synthesizer track, each one on its exact sample.
+//! The notes of a melodic track, each one on its exact sample.
 //!
 //! A sounding note has memory, so it lives outside the mix, in [`Voices`]. It
 //! is only a shortcut: a note without its voice starts over and catches up in
@@ -8,10 +8,9 @@
 use std::ops::Range;
 
 use crate::engine::span::Span;
-use crate::instruments::synth::{Tone, Voice};
-use crate::model::pattern::{self, MAX_VELOCITY, Pattern};
+use crate::instruments::melodic::{Melodic, Tone, Voice};
+use crate::model::pattern::{MAX_VELOCITY, Pattern};
 use crate::model::project::{PatternClip, Project};
-use crate::model::synth::Synth;
 use crate::model::tempo::{Clock, Tempo};
 
 /// Entry ramp of a note when playback begins in the middle of it.
@@ -37,7 +36,7 @@ struct Note {
 #[derive(Clone, Default)]
 pub struct Voices {
     list: Vec<Sounding>,
-    scratch: Vec<f32>,
+    scratch: Vec<[f32; 2]>,
 }
 
 #[derive(Clone)]
@@ -71,13 +70,11 @@ impl Voices {
                 && sounding.tone == *tone
         });
         let index = known.unwrap_or_else(|| {
-            let mut voice = Voice::default();
-            voice.skip(tone, held, age);
             self.list.push(Sounding {
                 tone: *tone,
                 start,
                 held,
-                voice,
+                voice: Voice::at(tone, held, age),
                 used: true,
             });
             self.list.len() - 1
@@ -90,29 +87,18 @@ impl Voices {
 
 impl NotePart {
     /// The clips of a track.
-    pub fn from_clips(project: &Project, clips: &[PatternClip], synth: Synth) -> Self {
+    pub fn from_clips(project: &Project, clips: &[PatternClip], instrument: Melodic) -> Self {
         let mut notes = Vec::new();
         for clip in clips {
             if let Ok(pattern) = project.pattern(clip.pattern) {
-                add_clip(&mut notes, clip, pattern, project, synth);
+                add_clip(&mut notes, clip, pattern, project, instrument);
             }
         }
         Self::new(notes, None, project.clock())
     }
 
-    /// One note at the beginning of everything.
-    pub fn single(project: &Project, note: pattern::Note, synth: Synth) -> Self {
-        let velocity = f32::from(note.velocity) / f32::from(MAX_VELOCITY);
-        let note = Note {
-            ticks: 0..note.length,
-            pitch: note.pitch,
-            tone: Tone::new(synth, note.pitch, velocity, project.sample_rate),
-        };
-        Self::new(vec![note], None, project.clock())
-    }
-
     /// One pattern that never stops repeating.
-    pub fn repeating(project: &Project, pattern: &Pattern, synth: Synth) -> Self {
+    pub fn repeating(project: &Project, pattern: &Pattern, instrument: Melodic) -> Self {
         let cycle = pattern.length(project.tempo);
         let clip = PatternClip {
             id: 0,
@@ -122,7 +108,7 @@ impl NotePart {
             length: cycle,
         };
         let mut notes = Vec::new();
-        add_clip(&mut notes, &clip, pattern, project, synth);
+        add_clip(&mut notes, &clip, pattern, project, instrument);
         Self::new(notes, Some(cycle), project.clock())
     }
 
@@ -184,7 +170,7 @@ impl NotePart {
                     continue;
                 }
                 let from = start.max(position);
-                scratch.resize((last - from) as usize, 0.0);
+                scratch.resize((last - from) as usize, [0.0; 2]);
                 let sounding = voices.at(&note.tone, start, held, from - start);
                 sounding.voice.render(&note.tone, held, &mut scratch);
 
@@ -195,8 +181,8 @@ impl NotePart {
                     } else {
                         1.0
                     };
-                    frame[0] += sample * gain;
-                    frame[1] += sample * gain;
+                    frame[0] += sample[0] * gain;
+                    frame[1] += sample[1] * gain;
                 }
             }
         }
@@ -222,7 +208,7 @@ fn add_clip(
     clip: &PatternClip,
     pattern: &Pattern,
     project: &Project,
-    synth: Synth,
+    instrument: Melodic,
 ) {
     let tempo: Tempo = project.tempo;
     let cycle = pattern.length(tempo);
@@ -242,7 +228,7 @@ fn add_clip(
             notes.push(Note {
                 ticks: at(start)..at(end.max(start + 1)),
                 pitch: note.pitch,
-                tone: Tone::new(synth, note.pitch, velocity, project.sample_rate),
+                tone: instrument.tone(note.pitch, velocity, project.sample_rate),
             });
         }
     }
@@ -360,7 +346,8 @@ mod tests {
     fn the_same_key_is_released_before_playing_it_again() {
         let project = testing::synth_project(SynthPreset::Organ);
         let clips = project.tracks[0].pattern_clips();
-        let part = NotePart::from_clips(&project, clips, SynthPreset::Organ.synth());
+        let part =
+            NotePart::from_clips(&project, clips, Melodic::Synth(SynthPreset::Organ.synth()));
         let high = |note: &&Note| note.pitch == 81;
         let ticks: Vec<_> = part
             .notes
@@ -374,7 +361,7 @@ mod tests {
     #[test]
     fn notes_that_touch_become_the_next_one() {
         let mut project = testing::synth_project(SynthPreset::Voice);
-        let note = |start, length, pitch| pattern::Note {
+        let note = |start, length, pitch| crate::model::pattern::Note {
             start,
             length,
             pitch,
@@ -383,17 +370,21 @@ mod tests {
         // The second begins inside the first; the third, after a silence.
         project.patterns[0].notes =
             vec![note(0, 960, 59), note(480, 480, 66), note(1_440, 480, 61)];
-        let part = |synth| NotePart::from_clips(&project, project.tracks[0].pattern_clips(), synth);
+        let part = |preset: SynthPreset| {
+            let clips = project.tracks[0].pattern_clips();
+            NotePart::from_clips(&project, clips, Melodic::Synth(preset.synth()))
+        };
 
-        let tone = |pitch| Tone::new(SynthPreset::Voice.synth(), pitch, 100.0 / 127.0, 48_000);
-        let voice = part(SynthPreset::Voice.synth());
+        let voice = Melodic::Synth(SynthPreset::Voice.synth());
+        let tone = |pitch| voice.tone(pitch, 100.0 / 127.0, 48_000);
+        let voice = part(SynthPreset::Voice);
         assert_eq!(voice.notes[0].ticks, 0..480);
         assert!(voice.notes[0].tone == tone(59));
         assert!(voice.notes[1].tone == tone(66).coming_from(-7.0));
         assert!(voice.notes[2].tone == tone(61));
 
         // Without it, notes can sound together.
-        let organ = part(SynthPreset::Organ.synth());
+        let organ = part(SynthPreset::Organ);
         assert_eq!(organ.notes[0].ticks, 0..960);
     }
 

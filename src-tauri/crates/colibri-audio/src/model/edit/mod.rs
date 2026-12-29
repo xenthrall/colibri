@@ -12,9 +12,10 @@ use serde::Deserialize;
 
 use crate::files::source::Sources;
 use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
-use crate::model::instrument::DrumSound;
+use crate::model::instrument::{DrumSound, Instrument};
 use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
+use crate::model::piano::{Piano, PianoPreset};
 use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
@@ -56,6 +57,8 @@ pub enum Edit {
     AddDrumTrack,
     /// A synthesizer track, with a first melody if there was none.
     AddSynthTrack,
+    /// The same with a piano.
+    AddPianoTrack,
     DeleteTrack {
         track: TrackId,
     },
@@ -208,9 +211,18 @@ pub enum Edit {
         track: TrackId,
         synth: Synth,
     },
+    /// Any melodic instrument can become another one: the notes stay.
     SetSynthPreset {
         track: TrackId,
         preset: SynthPreset,
+    },
+    SetPiano {
+        track: TrackId,
+        piano: Piano,
+    },
+    SetPianoPreset {
+        track: TrackId,
+        preset: PianoPreset,
     },
 
     SetEqualizer {
@@ -265,6 +277,7 @@ impl Edit {
             Edit::SetPan { track, .. } => Some(format!("pan {track}")),
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
+            Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
             Edit::SetSend { track, send, .. } => Some(format!("send {track} {send:?}")),
@@ -296,6 +309,8 @@ impl Edit {
                 | Edit::SetPadSoloed { .. }
                 | Edit::SetSynth { .. }
                 | Edit::SetSynthPreset { .. }
+                | Edit::SetPiano { .. }
+                | Edit::SetPianoPreset { .. }
                 | Edit::SetEqualizer { .. }
                 | Edit::SetCompressor { .. }
                 | Edit::SetEffectsPreset { .. }
@@ -331,6 +346,7 @@ impl Edit {
             }
             Edit::AddDrumTrack => patterns::add_drum_track(project),
             Edit::AddSynthTrack => patterns::add_synth_track(project),
+            Edit::AddPianoTrack => patterns::add_piano_track(project),
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
                 project.tracks.retain(|other| other.id != track);
@@ -417,7 +433,13 @@ impl Edit {
                 *patterns::synth(project, track)? = synth.limited();
             }
             Edit::SetSynthPreset { track, preset } => {
-                *patterns::synth(project, track)? = preset.synth();
+                *patterns::melodic(project, track)? = Instrument::Synth(preset.synth());
+            }
+            Edit::SetPiano { track, piano } => {
+                *patterns::piano(project, track)? = piano.limited();
+            }
+            Edit::SetPianoPreset { track, preset } => {
+                *patterns::melodic(project, track)? = Instrument::Piano(preset.piano());
             }
 
             Edit::SetEqualizer { track, equalizer } => {

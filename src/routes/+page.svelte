@@ -5,12 +5,13 @@
   import BottomPanel from "$lib/components/shell/BottomPanel.svelte";
   import Mixer from "$lib/components/mixer/Mixer.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
-  import SynthPanel from "$lib/components/synth/SynthPanel.svelte";
+  import MelodicPanel from "$lib/components/melodic/MelodicPanel.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
   import Timeline from "$lib/components/timeline/Timeline.svelte";
   import Toasts from "$lib/components/shell/Toasts.svelte";
   import TopBar from "$lib/components/shell/TopBar.svelte";
   import Welcome from "$lib/components/shell/Welcome.svelte";
+  import { keyboard } from "$lib/keyboard.svelte";
   import { handleShortcut } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
   import { theme } from "$lib/theme.svelte";
@@ -43,7 +44,15 @@
   }
 </script>
 
-<svelte:window onkeydown={handleShortcut} />
+<svelte:window
+  onkeydown={handleShortcut}
+  onkeyup={(event) => keyboard.handleUp(event)}
+  onblur={keyboard.releaseAll}
+  onchange={({ target }) => {
+    // An open list would keep the letters that are now notes.
+    if (keyboard.on && target instanceof HTMLSelectElement) target.blur();
+  }}
+/>
 
 <div class="flex h-screen flex-col">
   <TopBar />
@@ -67,7 +76,7 @@
             {#if instrument.type === "drums"}
               <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
             {:else}
-              <SynthPanel {track} {pattern} synth={instrument} project={studio.project} />
+              <MelodicPanel {track} {pattern} {instrument} project={studio.project} />
             {/if}
           </div>
         </BottomPanel>

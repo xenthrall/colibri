@@ -6,18 +6,10 @@ import {
   stretchNotes,
 } from "./notes";
 import { patternLength, ticksPerBeat } from "./music";
+import { keyboard } from "./keyboard.svelte";
+import { pen } from "./pen.svelte";
 import { studio } from "./studio.svelte";
 import type { Key, Note, Pattern, Project, Track } from "./types";
-
-/** How the next notes will be. Kept while going from one melody to another. */
-export const pen = $state({
-  /** Distance between the lines that notes stick to, in ticks. */
-  grid: 240,
-  length: 240,
-  velocity: 100,
-  /** Write only notes of the song's key. */
-  onlyKey: false,
-});
 
 let clipboard: Note[] = [];
 
@@ -94,8 +86,7 @@ export class NoteEditor {
 
   // ----- Actions
 
-  hear = (pitch: number, velocity = pen.velocity) =>
-    studio.previewNote(this.open().track.id, pitch, velocity);
+  hear = (pitch: number, velocity = pen.velocity) => keyboard.tap(pitch, velocity);
 
   /** A new note, as the pen says. */
   noteAt(tick: number, pitch: number): Note {
@@ -110,7 +101,7 @@ export class NoteEditor {
 
   add(note: Note) {
     this.change([], [note]);
-    void this.hear(note.pitch);
+    this.hear(note.pitch);
   }
 
   erase(notes = this.selection) {
@@ -122,7 +113,7 @@ export class NoteEditor {
     if (before.length === 0) return;
     const after = moveNotes(before, ticks, steps, this.limit, this.length);
     this.change(before, after, true);
-    if (steps !== 0) void this.hear(after[0].pitch, after[0].velocity);
+    if (steps !== 0) this.hear(after[0].pitch, after[0].velocity);
   }
 
   stretchSelection(ticks: number) {
@@ -131,6 +122,22 @@ export class NoteEditor {
     const after = stretchNotes(before, ticks, pen.grid, this.length);
     this.change(before, after, true);
     pen.length = after[0].length;
+  }
+
+  /** Moves to the closest line the beginning and the end of the selected notes,
+   *  or of all of them. */
+  correct() {
+    const before = this.selection.length > 0 ? this.selection : this.notes;
+    const closest = (tick: number) => Math.round(tick / pen.grid) * pen.grid;
+    const last = this.length - pen.grid;
+    const after = before.map((note) => ({
+      ...note,
+      start: Math.min(last, closest(note.start)),
+      length: Math.max(pen.grid, closest(note.length)),
+    }));
+    const selected = this.selection.length > 0;
+    this.change(before, after);
+    if (!selected) this.select([]);
   }
 
   /** Changes each selected note, or the next ones if there is none. */

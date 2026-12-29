@@ -7,6 +7,7 @@ pub mod history;
 pub mod instrument;
 pub mod key;
 pub mod pattern;
+pub mod piano;
 pub mod project;
 pub mod synth;
 pub mod tempo;

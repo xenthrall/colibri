@@ -1,12 +1,13 @@
 //! Reads the audio formats people already have: WAV, MP3, FLAC, OGG, M4A, AIFF.
 
 use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
 
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::TrackType;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 
 use crate::files::wav::{Audio, read_error};
 use crate::{Error, Result};
@@ -17,11 +18,21 @@ pub const EXTENSIONS: [&str; 9] = [
 
 /// Decodes a whole file. Only the first two channels are kept.
 pub fn decode(path: &Path) -> Result<Audio> {
+    let file = File::open(path).map_err(|error| read_error(path, error))?;
+    decode_source(path, Box::new(file))
+}
+
+/// The same for a sound that is part of the application. The name says its
+/// format.
+pub fn decode_embedded(name: &str, bytes: &'static [u8]) -> Result<Audio> {
+    decode_source(Path::new(name), Box::new(Cursor::new(bytes)))
+}
+
+fn decode_source(path: &Path, source: Box<dyn MediaSource>) -> Result<Audio> {
     let failed = |error: SymphoniaError| read_error(path, error);
     let unsupported = || Error::file("importar el archivo", "no contiene audio compatible");
 
-    let file = File::open(path).map_err(|error| read_error(path, error))?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let stream = MediaSourceStream::new(source, Default::default());
     let mut hint = Hint::new();
     if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
         hint.with_extension(extension);

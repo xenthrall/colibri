@@ -4,6 +4,7 @@
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
   import Layers from "@lucide/svelte/icons/layers";
   import FileMusic from "@lucide/svelte/icons/file-music";
+  import Piano from "@lucide/svelte/icons/piano";
   import Plus from "@lucide/svelte/icons/plus";
   import { studio } from "$lib/studio.svelte";
   import { createGrid } from "$lib/grid";
@@ -159,6 +160,13 @@
               disabled={studio.isRecording}
               onclick={() => {
                 close();
+                void studio.addInstrument("addPianoTrack");
+              }}><Piano size={16} /> Piano</MenuItem
+            >
+            <MenuItem
+              disabled={studio.isRecording}
+              onclick={() => {
+                close();
                 void studio.addInstrument("addSynthTrack");
               }}><KeyboardMusic size={16} /> Sintetizador</MenuItem
             >
@@ -191,6 +199,9 @@
         <TextButton primary onclick={addTrack}><Plus size={17} /> Agregar pista</TextButton>
         <TextButton onclick={() => studio.addInstrument("addDrumTrack")}>
           <Drum size={17} /> Caja de ritmos
+        </TextButton>
+        <TextButton onclick={() => studio.addInstrument("addPianoTrack")}>
+          <Piano size={17} /> Piano
         </TextButton>
         <TextButton onclick={() => studio.addInstrument("addSynthTrack")}>
           <KeyboardMusic size={17} /> Sintetizador

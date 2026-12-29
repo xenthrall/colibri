@@ -3,7 +3,8 @@
   interface Props {
     label: string;
     options: Record<Option, string>;
-    chosen?: Option;
+    /** `null` if it is none of them. Without it, they are only actions. */
+    chosen?: Option | null;
     hint: (name: string) => string;
     onchoose: (option: Option) => unknown;
   }

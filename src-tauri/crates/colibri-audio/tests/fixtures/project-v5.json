@@ -1,0 +1,1733 @@
+{
+  "version": 5,
+  "name": "Luciérnagas",
+  "sampleRate": 48000,
+  "tempo": {
+    "centiBpm": 10000,
+    "beats": 4,
+    "beatUnit": 4
+  },
+  "loop": {
+    "enabled": false,
+    "start": 61440,
+    "end": 92160
+  },
+  "key": {
+    "root": 2,
+    "scale": "minor"
+  },
+  "patterns": [
+    {
+      "id": 1,
+      "name": "Pasos",
+      "kind": "drums",
+      "bars": 1,
+      "swing": 30,
+      "notes": [
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 480,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 1440,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 2400,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 3360,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Baile",
+      "kind": "drums",
+      "bars": 2,
+      "swing": 30,
+      "notes": [
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 120
+        },
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 480,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 960,
+          "length": 240,
+          "pitch": 39,
+          "velocity": 92
+        },
+        {
+          "start": 960,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 1440,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 1440,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 2400,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 2880,
+          "length": 240,
+          "pitch": 39,
+          "velocity": 92
+        },
+        {
+          "start": 2880,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 3360,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 3840,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 120
+        },
+        {
+          "start": 3840,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 4320,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 4800,
+          "length": 240,
+          "pitch": 39,
+          "velocity": 92
+        },
+        {
+          "start": 4800,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 5280,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 5280,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 5760,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 5760,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 6240,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 6480,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 6720,
+          "length": 240,
+          "pitch": 39,
+          "velocity": 92
+        },
+        {
+          "start": 6720,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 92
+        },
+        {
+          "start": 7200,
+          "length": 240,
+          "pitch": 46,
+          "velocity": 50
+        },
+        {
+          "start": 7440,
+          "length": 240,
+          "pitch": 39,
+          "velocity": 50
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Acordes largos",
+      "kind": "melody",
+      "bars": 8,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 7680,
+          "pitch": 50,
+          "velocity": 104
+        },
+        {
+          "start": 0,
+          "length": 7680,
+          "pitch": 57,
+          "velocity": 104
+        },
+        {
+          "start": 0,
+          "length": 7680,
+          "pitch": 60,
+          "velocity": 104
+        },
+        {
+          "start": 0,
+          "length": 7680,
+          "pitch": 65,
+          "velocity": 104
+        },
+        {
+          "start": 7680,
+          "length": 7680,
+          "pitch": 46,
+          "velocity": 104
+        },
+        {
+          "start": 7680,
+          "length": 7680,
+          "pitch": 57,
+          "velocity": 104
+        },
+        {
+          "start": 7680,
+          "length": 7680,
+          "pitch": 62,
+          "velocity": 104
+        },
+        {
+          "start": 7680,
+          "length": 7680,
+          "pitch": 65,
+          "velocity": 104
+        },
+        {
+          "start": 15360,
+          "length": 7680,
+          "pitch": 53,
+          "velocity": 104
+        },
+        {
+          "start": 15360,
+          "length": 7680,
+          "pitch": 57,
+          "velocity": 104
+        },
+        {
+          "start": 15360,
+          "length": 7680,
+          "pitch": 60,
+          "velocity": 104
+        },
+        {
+          "start": 15360,
+          "length": 7680,
+          "pitch": 67,
+          "velocity": 104
+        },
+        {
+          "start": 23040,
+          "length": 7680,
+          "pitch": 48,
+          "velocity": 104
+        },
+        {
+          "start": 23040,
+          "length": 7680,
+          "pitch": 55,
+          "velocity": 104
+        },
+        {
+          "start": 23040,
+          "length": 7680,
+          "pitch": 60,
+          "velocity": 104
+        },
+        {
+          "start": 23040,
+          "length": 7680,
+          "pitch": 64,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Destellos",
+      "kind": "melody",
+      "bars": 8,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 480,
+          "pitch": 62,
+          "velocity": 104
+        },
+        {
+          "start": 480,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 960,
+          "length": 480,
+          "pitch": 77,
+          "velocity": 104
+        },
+        {
+          "start": 1440,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 1920,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 2400,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 2880,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 3360,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 3840,
+          "length": 480,
+          "pitch": 62,
+          "velocity": 104
+        },
+        {
+          "start": 4320,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 4800,
+          "length": 480,
+          "pitch": 77,
+          "velocity": 104
+        },
+        {
+          "start": 5280,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 5760,
+          "length": 480,
+          "pitch": 79,
+          "velocity": 104
+        },
+        {
+          "start": 6240,
+          "length": 480,
+          "pitch": 77,
+          "velocity": 84
+        },
+        {
+          "start": 6720,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 7200,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 7680,
+          "length": 480,
+          "pitch": 58,
+          "velocity": 104
+        },
+        {
+          "start": 8160,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 8640,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 9120,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 9600,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 10080,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 10560,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 11040,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 11520,
+          "length": 480,
+          "pitch": 58,
+          "velocity": 104
+        },
+        {
+          "start": 12000,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 12480,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 12960,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 13440,
+          "length": 480,
+          "pitch": 77,
+          "velocity": 104
+        },
+        {
+          "start": 13920,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 84
+        },
+        {
+          "start": 14400,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 14880,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 84
+        },
+        {
+          "start": 15360,
+          "length": 480,
+          "pitch": 53,
+          "velocity": 104
+        },
+        {
+          "start": 15840,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 16320,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 16800,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 17280,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 104
+        },
+        {
+          "start": 17760,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 18240,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 18720,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 19200,
+          "length": 480,
+          "pitch": 53,
+          "velocity": 104
+        },
+        {
+          "start": 19680,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 20160,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 20640,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 21120,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 21600,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 84
+        },
+        {
+          "start": 22080,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 104
+        },
+        {
+          "start": 22560,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 84
+        },
+        {
+          "start": 23040,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 104
+        },
+        {
+          "start": 23520,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 24000,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 24480,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 24960,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 25440,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 25920,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 26400,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 26880,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 104
+        },
+        {
+          "start": 27360,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 27840,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 28320,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 84
+        },
+        {
+          "start": 28800,
+          "length": 480,
+          "pitch": 79,
+          "velocity": 104
+        },
+        {
+          "start": 29280,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 84
+        },
+        {
+          "start": 29760,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 30240,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Bajo",
+      "kind": "melody",
+      "bars": 8,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 720,
+          "pitch": 38,
+          "velocity": 104
+        },
+        {
+          "start": 1440,
+          "length": 480,
+          "pitch": 38,
+          "velocity": 84
+        },
+        {
+          "start": 2400,
+          "length": 480,
+          "pitch": 38,
+          "velocity": 84
+        },
+        {
+          "start": 2880,
+          "length": 480,
+          "pitch": 45,
+          "velocity": 104
+        },
+        {
+          "start": 3360,
+          "length": 480,
+          "pitch": 48,
+          "velocity": 84
+        },
+        {
+          "start": 3840,
+          "length": 720,
+          "pitch": 38,
+          "velocity": 104
+        },
+        {
+          "start": 5280,
+          "length": 480,
+          "pitch": 38,
+          "velocity": 84
+        },
+        {
+          "start": 6240,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 84
+        },
+        {
+          "start": 6720,
+          "length": 480,
+          "pitch": 40,
+          "velocity": 104
+        },
+        {
+          "start": 7200,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 84
+        },
+        {
+          "start": 7680,
+          "length": 720,
+          "pitch": 34,
+          "velocity": 104
+        },
+        {
+          "start": 9120,
+          "length": 480,
+          "pitch": 34,
+          "velocity": 84
+        },
+        {
+          "start": 10080,
+          "length": 480,
+          "pitch": 34,
+          "velocity": 84
+        },
+        {
+          "start": 10560,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 104
+        },
+        {
+          "start": 11040,
+          "length": 480,
+          "pitch": 45,
+          "velocity": 84
+        },
+        {
+          "start": 11520,
+          "length": 720,
+          "pitch": 34,
+          "velocity": 104
+        },
+        {
+          "start": 12960,
+          "length": 480,
+          "pitch": 34,
+          "velocity": 84
+        },
+        {
+          "start": 13920,
+          "length": 480,
+          "pitch": 38,
+          "velocity": 84
+        },
+        {
+          "start": 14400,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 104
+        },
+        {
+          "start": 14880,
+          "length": 480,
+          "pitch": 34,
+          "velocity": 84
+        },
+        {
+          "start": 15360,
+          "length": 720,
+          "pitch": 41,
+          "velocity": 104
+        },
+        {
+          "start": 16800,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 84
+        },
+        {
+          "start": 17760,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 84
+        },
+        {
+          "start": 18240,
+          "length": 480,
+          "pitch": 48,
+          "velocity": 104
+        },
+        {
+          "start": 18720,
+          "length": 480,
+          "pitch": 45,
+          "velocity": 84
+        },
+        {
+          "start": 19200,
+          "length": 720,
+          "pitch": 41,
+          "velocity": 104
+        },
+        {
+          "start": 20640,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 84
+        },
+        {
+          "start": 21600,
+          "length": 480,
+          "pitch": 45,
+          "velocity": 84
+        },
+        {
+          "start": 22080,
+          "length": 480,
+          "pitch": 43,
+          "velocity": 104
+        },
+        {
+          "start": 22560,
+          "length": 480,
+          "pitch": 41,
+          "velocity": 84
+        },
+        {
+          "start": 23040,
+          "length": 720,
+          "pitch": 36,
+          "velocity": 104
+        },
+        {
+          "start": 24480,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 84
+        },
+        {
+          "start": 25440,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 84
+        },
+        {
+          "start": 25920,
+          "length": 480,
+          "pitch": 43,
+          "velocity": 104
+        },
+        {
+          "start": 26400,
+          "length": 480,
+          "pitch": 40,
+          "velocity": 84
+        },
+        {
+          "start": 26880,
+          "length": 720,
+          "pitch": 36,
+          "velocity": 104
+        },
+        {
+          "start": 28320,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 84
+        },
+        {
+          "start": 29280,
+          "length": 480,
+          "pitch": 40,
+          "velocity": 84
+        },
+        {
+          "start": 29760,
+          "length": 480,
+          "pitch": 43,
+          "velocity": 104
+        },
+        {
+          "start": 30240,
+          "length": 480,
+          "pitch": 36,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Canto",
+      "kind": "melody",
+      "bars": 8,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 960,
+          "length": 960,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 1920,
+          "length": 1440,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 3360,
+          "length": 480,
+          "pitch": 76,
+          "velocity": 84
+        },
+        {
+          "start": 3840,
+          "length": 1920,
+          "pitch": 77,
+          "velocity": 104
+        },
+        {
+          "start": 5760,
+          "length": 960,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 6720,
+          "length": 960,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 7680,
+          "length": 2880,
+          "pitch": 74,
+          "velocity": 104
+        },
+        {
+          "start": 10560,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 11040,
+          "length": 480,
+          "pitch": 70,
+          "velocity": 84
+        },
+        {
+          "start": 11520,
+          "length": 2880,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 16320,
+          "length": 960,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 17280,
+          "length": 1440,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 18720,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 84
+        },
+        {
+          "start": 19200,
+          "length": 1920,
+          "pitch": 72,
+          "velocity": 104
+        },
+        {
+          "start": 21120,
+          "length": 960,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 22080,
+          "length": 960,
+          "pitch": 67,
+          "velocity": 104
+        },
+        {
+          "start": 23040,
+          "length": 2880,
+          "pitch": 67,
+          "velocity": 104
+        },
+        {
+          "start": 25920,
+          "length": 480,
+          "pitch": 69,
+          "velocity": 104
+        },
+        {
+          "start": 26400,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 84
+        },
+        {
+          "start": 26880,
+          "length": 1920,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 28800,
+          "length": 1920,
+          "pitch": 74,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Luciérnagas",
+      "kind": "melody",
+      "bars": 8,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 1920,
+          "length": 1920,
+          "pitch": 81,
+          "velocity": 104
+        },
+        {
+          "start": 6720,
+          "length": 960,
+          "pitch": 88,
+          "velocity": 104
+        },
+        {
+          "start": 9600,
+          "length": 1920,
+          "pitch": 77,
+          "velocity": 104
+        },
+        {
+          "start": 14400,
+          "length": 960,
+          "pitch": 86,
+          "velocity": 104
+        },
+        {
+          "start": 17280,
+          "length": 1920,
+          "pitch": 84,
+          "velocity": 104
+        },
+        {
+          "start": 22080,
+          "length": 960,
+          "pitch": 79,
+          "velocity": 104
+        },
+        {
+          "start": 24960,
+          "length": 1920,
+          "pitch": 76,
+          "velocity": 104
+        },
+        {
+          "start": 29760,
+          "length": 960,
+          "pitch": 79,
+          "velocity": 104
+        }
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Batería",
+      "color": "gold",
+      "volumeDb": -10.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": true,
+          "lowCut": 30.0,
+          "low": {
+            "frequency": 80.0,
+            "gainDb": 2.0
+          },
+          "mid": {
+            "frequency": 450.0,
+            "gainDb": -2.5
+          },
+          "high": {
+            "frequency": 9000.0,
+            "gainDb": 2.0
+          }
+        },
+        "compressor": {
+          "enabled": true,
+          "amount": 0.35,
+          "ratio": 4.0,
+          "attack": 0.025,
+          "release": 0.1
+        },
+        "echo": 0.0,
+        "reverb": 0.22
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "drums",
+          "pads": [
+            {
+              "sound": "kick",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "snare",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "closedHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "openHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "clap",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            }
+          ]
+        },
+        "clips": [
+          {
+            "id": 1,
+            "pattern": 1,
+            "start": 15360,
+            "offset": 0,
+            "length": 15360
+          },
+          {
+            "id": 2,
+            "pattern": 2,
+            "start": 30720,
+            "offset": 0,
+            "length": 61440
+          },
+          {
+            "id": 3,
+            "pattern": 1,
+            "start": 92160,
+            "offset": 0,
+            "length": 15360
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "Colchón",
+      "color": "sky",
+      "volumeDb": -10.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": true,
+          "lowCut": 140.0,
+          "low": {
+            "frequency": 250.0,
+            "gainDb": -2.0
+          },
+          "mid": {
+            "frequency": 1800.0,
+            "gainDb": -1.5
+          },
+          "high": {
+            "frequency": 9000.0,
+            "gainDb": 1.5
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.55
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "synth",
+          "preset": "pad",
+          "first": "saw",
+          "second": "saw",
+          "blend": 0.5,
+          "interval": 0,
+          "detune": 14.0,
+          "modulation": 0.0,
+          "cutoff": 700.0,
+          "resonance": 0.1,
+          "sweep": 1.6,
+          "punch": 0.0,
+          "glide": 0.0,
+          "vibrato": 0.0,
+          "drive": 0.0,
+          "vowel": null,
+          "volume": {
+            "attack": 0.6,
+            "decay": 1.5,
+            "sustain": 0.8,
+            "release": 1.4
+          },
+          "tone": {
+            "attack": 1.4,
+            "decay": 3.0,
+            "sustain": 0.5,
+            "release": 1.4
+          }
+        },
+        "clips": [
+          {
+            "id": 4,
+            "pattern": 3,
+            "start": 0,
+            "offset": 0,
+            "length": 122880
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "Cuerda",
+      "color": "tangerine",
+      "volumeDb": -6.0,
+      "pan": -0.3,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.55,
+        "reverb": 0.4
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "synth",
+          "preset": "pluck",
+          "first": "saw",
+          "second": "square",
+          "blend": 0.35,
+          "interval": 0,
+          "detune": 6.0,
+          "modulation": 0.0,
+          "cutoff": 500.0,
+          "resonance": 0.3,
+          "sweep": 3.6,
+          "punch": 0.0,
+          "glide": 0.0,
+          "vibrato": 0.0,
+          "drive": 0.0,
+          "vowel": null,
+          "volume": {
+            "attack": 0.002,
+            "decay": 0.9,
+            "sustain": 0.0,
+            "release": 0.25
+          },
+          "tone": {
+            "attack": 0.002,
+            "decay": 0.28,
+            "sustain": 0.0,
+            "release": 0.2
+          }
+        },
+        "clips": [
+          {
+            "id": 5,
+            "pattern": 4,
+            "start": 0,
+            "offset": 0,
+            "length": 92160
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "name": "Bajo",
+      "color": "leaf",
+      "volumeDb": -6.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": true,
+          "lowCut": 35.0,
+          "low": {
+            "frequency": 90.0,
+            "gainDb": 2.0
+          },
+          "mid": {
+            "frequency": 350.0,
+            "gainDb": -3.0
+          },
+          "high": {
+            "frequency": 5000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": true,
+          "amount": 0.45,
+          "ratio": 4.0,
+          "attack": 0.02,
+          "release": 0.18
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "synth",
+          "preset": "bass",
+          "first": "saw",
+          "second": "square",
+          "blend": 0.5,
+          "interval": -12,
+          "detune": 4.0,
+          "modulation": 0.0,
+          "cutoff": 420.0,
+          "resonance": 0.25,
+          "sweep": 2.4,
+          "punch": 0.0,
+          "glide": 0.0,
+          "vibrato": 0.0,
+          "drive": 0.0,
+          "vowel": null,
+          "volume": {
+            "attack": 0.003,
+            "decay": 0.5,
+            "sustain": 0.65,
+            "release": 0.08
+          },
+          "tone": {
+            "attack": 0.002,
+            "decay": 0.22,
+            "sustain": 0.15,
+            "release": 0.1
+          }
+        },
+        "clips": [
+          {
+            "id": 6,
+            "pattern": 5,
+            "start": 30720,
+            "offset": 0,
+            "length": 61440
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "name": "Solista",
+      "color": "teal",
+      "volumeDb": -11.0,
+      "pan": 0.15,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.5,
+        "reverb": 0.5
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "synth",
+          "preset": "lead",
+          "first": "square",
+          "second": "saw",
+          "blend": 0.55,
+          "interval": 0,
+          "detune": 9.0,
+          "modulation": 0.0,
+          "cutoff": 2200.0,
+          "resonance": 0.3,
+          "sweep": 1.0,
+          "punch": 0.0,
+          "glide": 0.0,
+          "vibrato": 0.0,
+          "drive": 0.0,
+          "vowel": null,
+          "volume": {
+            "attack": 0.01,
+            "decay": 0.4,
+            "sustain": 0.8,
+            "release": 0.18
+          },
+          "tone": {
+            "attack": 0.01,
+            "decay": 0.5,
+            "sustain": 0.3,
+            "release": 0.2
+          }
+        },
+        "clips": [
+          {
+            "id": 7,
+            "pattern": 6,
+            "start": 61440,
+            "offset": 0,
+            "length": 30720
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "name": "Campanas",
+      "color": "lime",
+      "volumeDb": -10.0,
+      "pan": 0.35,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.45,
+        "reverb": 0.7
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "synth",
+          "preset": "bell",
+          "first": "sine",
+          "second": "sine",
+          "blend": 0.0,
+          "interval": 22,
+          "detune": 0.0,
+          "modulation": 0.36,
+          "cutoff": 12000.0,
+          "resonance": 0.0,
+          "sweep": 0.0,
+          "punch": 0.0,
+          "glide": 0.0,
+          "vibrato": 0.0,
+          "drive": 0.0,
+          "vowel": null,
+          "volume": {
+            "attack": 0.002,
+            "decay": 4.5,
+            "sustain": 0.0,
+            "release": 2.2
+          },
+          "tone": {
+            "attack": 0.002,
+            "decay": 2.6,
+            "sustain": 0.0,
+            "release": 2.0
+          }
+        },
+        "clips": [
+          {
+            "id": 8,
+            "pattern": 7,
+            "start": 0,
+            "offset": 0,
+            "length": 30720
+          },
+          {
+            "id": 9,
+            "pattern": 7,
+            "start": 61440,
+            "offset": 0,
+            "length": 61440
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "name": "Pista 7",
+      "color": "gold",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "audio",
+        "clips": []
+      }
+    }
+  ],
+  "mixer": {
+    "volumeDb": 2.0,
+    "echo": {
+      "time": "dottedEighth",
+      "feedback": 0.42,
+      "tone": 3200.0,
+      "volumeDb": -3.0
+    },
+    "reverb": {
+      "space": "hall",
+      "seconds": 2.8,
+      "tone": 6000.0,
+      "volumeDb": -2.0
+    }
+  }
+}

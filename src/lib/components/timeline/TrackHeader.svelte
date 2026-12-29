@@ -5,6 +5,7 @@
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import FileMusic from "@lucide/svelte/icons/file-music";
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
+  import Piano from "@lucide/svelte/icons/piano";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
@@ -23,12 +24,18 @@
     size: TrackSize;
   }
 
+  const INSTRUMENTS = {
+    drums: { name: "la caja de ritmos", icon: Drum },
+    piano: { name: "el piano", icon: Piano },
+    synth: { name: "el sintetizador", icon: KeyboardMusic },
+  };
+
   let { track, index, count, size }: Props = $props();
 
   const armed = $derived(studio.armedTrack === track.id);
   const colors = Object.entries(TRACK_COLORS) as [TrackColor, string][];
-  const isSynth = $derived(
-    track.content.type === "instrument" && track.content.instrument.type === "synth",
+  const instrument = $derived(
+    track.content.type === "instrument" ? INSTRUMENTS[track.content.instrument.type] : null,
   );
   const showingEditor = $derived(!studio.mixerOpen && studio.editor?.track.id === track.id);
   const toggle =
@@ -71,7 +78,7 @@
       onclick={() => studio.edit({ type: "setSoloed", track: track.id, soloed: !track.soloed })}
       >S</ToggleButton
     >
-    {#if track.content.type === "audio"}
+    {#if !instrument}
       <ToggleButton
         label={armed
           ? `${track.name} está armada: aquí se grabará. Haz clic para cerrar el micrófono`
@@ -86,11 +93,11 @@
       </ToggleButton>
     {:else}
       <ToggleButton
-        label={`${showingEditor ? "Cerrar" : "Abrir"} ${isSynth ? "el sintetizador" : "la caja de ritmos"} (E)`}
+        label={`${showingEditor ? "Cerrar" : "Abrir"} ${instrument.name} (E)`}
         pressed={showingEditor}
         onclick={() => (showingEditor ? studio.closeEditor() : studio.openEditor(track.id))}
       >
-        {#if isSynth}<KeyboardMusic size={15} />{:else}<Drum size={15} />{/if}
+        <instrument.icon size={15} />
       </ToggleButton>
     {/if}
 

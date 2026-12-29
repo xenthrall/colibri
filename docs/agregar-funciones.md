@@ -37,7 +37,7 @@ Los proyectos anteriores lo reciben con los ajustes por defecto.
 ## Un sonido del sintetizador
 
 Variante en `SynthPreset` con sus ajustes (`model/synth.rs`), tipo en `types.ts` y
-nombre en `src/lib/synth.ts`.
+nombre en `src/lib/melodic.ts`.
 
 ## Un instrumento
 
@@ -50,7 +50,8 @@ nombre en `src/lib/synth.ts`.
 4. Edición para crear la pista, y su editor en una carpeta de componentes.
 5. Las pruebas de `note_part.rs` y `sequencer.rs` sirven de modelo.
 
-Si toca melodías, el piano roll le sirve tal como está.
+Si toca melodías es más corto: variante en `Tone` y `Voice` (`instruments/melodic.rs`) y
+sus ajustes en `components/melodic/`. El piano roll y «Tocar» le sirven tal como están.
 
 ## Un efecto
 

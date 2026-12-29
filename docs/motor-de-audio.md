@@ -141,5 +141,38 @@ cuándo empieza y se suelta cada una.
   siguiente, termina ahí y la otra sale desde su altura (`Tone::coming_from`).
 - Una vocal son tres resonancias fijas, como las de una boca. No imita a nadie.
 
-`Studio::preview_note` toca la nota que se está escribiendo con un `Player` propio,
-de una sola nota. Abrir la salida toma unos 40 ms. Si algo suena, no hace nada.
+## Piano
+
+Son grabaciones de un piano de cola: una cada tres semitonos, con cuatro fuerzas
+(`assets/piano/`, con su licencia). Van dentro del programa.
+
+- `piano::prepare` las decodifica todas, una sola vez. Toma un momento y unos
+  200 MB, así que se llama al abrir un proyecto con piano o al agregar uno, nunca al
+  mezclar.
+- La fuerza de la nota elige la grabación. Las alturas que no se grabaron usan la más
+  cercana, un poco más rápida o más lenta.
+- `Melodic` (`instruments/melodic.rs`) reúne los instrumentos que tocan notas. Quien
+  mezcla no pregunta cuál es.
+
+## Tocar en vivo
+
+La canción lleva 0,12 s de reserva para no cortarse. Es demasiado para tocar, así que
+las teclas suenan por una salida aparte, `Keyboard` (`engine/keyboard.rs`), con una
+reserva muy corta: unos 25 ms medidos en un portátil. Si el equipo no alcanza, la
+reserva crece sola.
+
+- `Keys` (`engine/keys.rs`) sabe qué teclas y qué pedal están presionados. Suena con
+  los efectos y el volumen de la pista.
+- La salida se abre al encender «Tocar» y se cierra tras dos minutos sin uso.
+- `Studio::play_keys` recibe todo lo ocurrido desde la última llamada, en orden.
+- Al escribir en el piano roll se manda `tap`: una nota corta.
+
+## Grabar lo que se toca
+
+`Studio::record_keys` (`studio/playing.rs`) apunta cada nota en el lugar del patrón que
+se estaba oyendo.
+
+- Si la canción suena, graba donde está el patrón. Si no, repite solo el patrón, con
+  metrónomo.
+- Al dar la vuelta se oye lo ya grabado. La toma es **una** edición al terminar.
+- El pedal alarga las notas escritas: el patrón no guarda pedal.

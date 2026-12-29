@@ -4,6 +4,7 @@
 use super::Step;
 use crate::model::instrument::{DrumKit, Instrument};
 use crate::model::pattern::{ExamplePattern, Note, Pattern, PatternId, PatternKind};
+use crate::model::piano::{Piano, PianoPreset};
 use crate::model::project::{ClipId, PatternClip, Project, TrackId};
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::TICKS_PER_STEP;
@@ -25,6 +26,12 @@ pub fn add_drum_track(project: &mut Project) {
 pub fn add_synth_track(project: &mut Project) {
     let instrument = Instrument::Synth(SynthPreset::ElectricPiano.synth());
     project.add_instrument_track("Sintetizador".into(), instrument);
+    add(project, PatternKind::Melody);
+}
+
+pub fn add_piano_track(project: &mut Project) {
+    let instrument = Instrument::Piano(PianoPreset::Concert.piano());
+    project.add_instrument_track("Piano".into(), instrument);
     add(project, PatternKind::Melody);
 }
 
@@ -94,14 +101,29 @@ pub fn set_notes(project: &mut Project, id: PatternId, notes: &[Note]) -> Result
 pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Drums(kit) => Ok(kit),
-        Instrument::Synth(_) => Err(Error::Invalid("Esa pista no es una caja de ritmos.")),
+        _ => Err(Error::Invalid("Esa pista no es una caja de ritmos.")),
     }
 }
 
 pub fn synth(project: &mut Project, track: TrackId) -> Result<&mut Synth> {
     match project.track_mut(track)?.instrument_mut()? {
         Instrument::Synth(synth) => Ok(synth),
-        Instrument::Drums(_) => Err(Error::Invalid("Esa pista no es un sintetizador.")),
+        _ => Err(Error::Invalid("Esa pista no es un sintetizador.")),
+    }
+}
+
+pub fn piano(project: &mut Project, track: TrackId) -> Result<&mut Piano> {
+    match project.track_mut(track)?.instrument_mut()? {
+        Instrument::Piano(piano) => Ok(piano),
+        _ => Err(Error::Invalid("Esa pista no es un piano.")),
+    }
+}
+
+/// An instrument that plays melodies, whichever it is.
+pub fn melodic(project: &mut Project, track: TrackId) -> Result<&mut Instrument> {
+    match project.track_mut(track)?.instrument_mut()? {
+        Instrument::Drums(_) => Err(Error::Invalid("Esa pista no toca melodías.")),
+        instrument => Ok(instrument),
     }
 }
 

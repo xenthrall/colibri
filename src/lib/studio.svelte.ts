@@ -12,6 +12,8 @@ import type {
   Pattern,
   PatternClip,
   PatternStatus,
+  PianoPreset,
+  PlayedNotes,
   Project,
   Settings,
   StudioState,
@@ -102,6 +104,8 @@ class Studio {
   selectedClipId = $state<number | null>(null);
   /** The pattern that is being heard alone. */
   patternStatus = $state.raw<PatternStatus | null>(null);
+  /** What is being recorded from the keyboard. */
+  played = $state.raw<PlayedNotes | null>(null);
   /** What the pattern editor shows, or `null` if it is closed. */
   private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
@@ -218,6 +222,7 @@ class Studio {
     this.transport = status.transport;
     this.countdown = status.countdown;
     this.patternStatus = status.pattern;
+    this.played = status.played;
     // The meter falls smoothly, so short peaks can be seen.
     this.level = Math.max(status.level, this.level * 0.88);
     if (this.level < 0.0005) this.level = 0;
@@ -404,7 +409,7 @@ class Studio {
     const last = tracks?.find(({ id }) => id === this.lastIds?.track);
     const track = last ?? tracks?.[0];
     if (track) this.openEditor(track.id, last && this.lastIds?.pattern);
-    else this.notify("Agrega una caja de ritmos o un sintetizador para editar sus notas.");
+    else this.notify("Agrega una caja de ritmos, un piano o un sintetizador para editar sus notas.");
   };
 
   closeEditor = () => {
@@ -421,13 +426,26 @@ class Studio {
     this.mixerOpen = true;
   }
 
-  addInstrument = async (type: "addDrumTrack" | "addSynthTrack") => {
+  addInstrument = async (type: "addDrumTrack" | "addSynthTrack" | "addPianoTrack") => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
-    if (!(await this.edit({ type }))) return;
+    const added =
+      type === "addPianoTrack" ? await this.preparingPiano({ type }) : await this.edit({ type });
+    if (!added) return;
     const track = this.project?.tracks.at(-1);
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
     if (track) this.openEditor(track.id, created?.id);
   };
+
+  choosePiano = (track: number, preset: PianoPreset) =>
+    this.preparingPiano({ type: "setPianoPreset", track, preset });
+
+  /** The first piano of the session takes a moment: its recordings are read. */
+  private async preparingPiano(edit: Edit) {
+    this.busy = "Preparando el piano…";
+    const done = await this.edit(edit);
+    this.busy = "";
+    return done;
+  }
 
   /** Runs an edit that creates a pattern, and shows it. */
   createPattern = async (edit: Edit) => {
@@ -455,17 +473,6 @@ class Studio {
     return this.run(() => api.playPattern(editor.track.id, editor.pattern.id));
   };
 
-  private previewing = false;
-
-  /** Lets a note be heard while it is written. When they come too fast, some
-   *  are skipped instead of piling up. */
-  previewNote = async (track: number, pitch: number, velocity: number) => {
-    if (this.previewing || this.isSounding) return;
-    this.previewing = true;
-    await api.previewNote(track, pitch, velocity).catch((error) => this.fail(error));
-    this.previewing = false;
-  };
-
   /** Puts the open pattern on the timeline: in the bar of the playhead, or
    *  after the last clip if that place is taken. */
   placePattern = (tick = this.cursor / this.samplesPerTick) => {
@@ -490,6 +497,8 @@ class Studio {
   togglePlay = () => this.run(this.transport === "playing" ? api.pause : api.play);
   stop = () => this.run(api.stop);
   record = () => this.run(api.record);
+  recordKeys = (track: number, pattern: number, grid: number | null) =>
+    this.run(() => api.recordKeys(track, pattern, grid));
   arm = (track: number | null) => this.run(() => api.arm(track));
 
   /** Moves the playhead on screen. Call `commitSeek` to make it effective. */

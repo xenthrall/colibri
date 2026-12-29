@@ -126,7 +126,26 @@ export interface Synth {
 }
 
 export type DrumKit = { type: "drums"; pads: Pad[] };
-export type Instrument = DrumKit | ({ type: "synth" } & Synth);
+export type PianoPreset = "concert" | "intimate" | "bright";
+
+/** What each value does is explained in `model/piano.rs`. */
+export interface Piano {
+  preset: PianoPreset;
+  brightness: number;
+  dynamics: number;
+  release: number;
+}
+
+export type Melodic = ({ type: "synth" } & Synth) | ({ type: "piano" } & Piano);
+export type Instrument = DrumKit | Melodic;
+
+/** What a person does with a keyboard. */
+export type KeyEvent =
+  | { type: "press"; pitch: number; velocity: number }
+  | { type: "release"; pitch: number }
+  | { type: "tap"; pitch: number; velocity: number }
+  | { type: "pedal"; down: boolean }
+  | { type: "releaseAll" };
 
 /** What each value does is explained in `model/effects.rs`. */
 export interface TrackEffects {
@@ -296,6 +315,12 @@ export interface PatternStatus {
   tick: number;
 }
 
+/** Notes that are not in their pattern until the take ends. */
+export interface PlayedNotes {
+  pattern: number;
+  notes: Note[];
+}
+
 export interface Status {
   transport: Transport;
   position: number;
@@ -306,6 +331,7 @@ export interface Status {
   level: number;
   clipped: boolean;
   take: LiveTake | null;
+  played: PlayedNotes | null;
   levels: Levels;
   revision: number;
 }
@@ -339,6 +365,7 @@ export type Edit =
   | { type: "addTrack" }
   | { type: "addDrumTrack" }
   | { type: "addSynthTrack" }
+  | { type: "addPianoTrack" }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -374,6 +401,8 @@ export type Edit =
   | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean }
   | { type: "setSynth"; track: number; synth: Synth }
   | { type: "setSynthPreset"; track: number; preset: SynthPreset }
+  | { type: "setPiano"; track: number; piano: Piano }
+  | { type: "setPianoPreset"; track: number; preset: PianoPreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }
   | { type: "setCompressor"; track: number; compressor: Compressor }
   | { type: "setEffectsPreset"; track: number; preset: EffectsPreset }

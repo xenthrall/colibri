@@ -21,7 +21,7 @@ pub(super) struct ActiveTake {
 impl Studio {
     /// Prepares a track to record and opens the microphone, or closes it.
     pub fn arm(&mut self, track: Option<TrackId>) -> Result<()> {
-        if self.take.is_some() {
+        if self.is_recording() {
             return Err(Error::Invalid(
                 "Termina la grabación antes de cambiar de pista.",
             ));
@@ -43,6 +43,9 @@ impl Studio {
     pub fn record(&mut self) -> Result<()> {
         if self.take.is_some() {
             return self.finish_take();
+        }
+        if self.played.is_some() {
+            return self.pause();
         }
         self.pause()?;
         self.session()?;

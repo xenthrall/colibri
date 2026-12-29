@@ -1,3 +1,4 @@
+import { keyboard } from "./keyboard.svelte";
 import { studio } from "./studio.svelte";
 
 export const SHORTCUTS: [keys: string, action: string][] = [
@@ -8,6 +9,7 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ["M", "Metrónomo"],
   ["T", "Marcar el tempo (varias veces)"],
   ["E", "Mostrar u ocultar el editor"],
+  ["P", "Tocar con el teclado"],
   ["X", "Mostrar u ocultar el mezclador"],
   ["Inicio", "Ir al inicio"],
   ["S", "Dividir en el cursor"],
@@ -35,8 +37,20 @@ export const NOTE_SHORTCUTS: [keys: string, action: string][] = [
   ["Ctrl + C, X, V", "Copiar, cortar y pegar"],
 ];
 
+/** Only while «Tocar» is on. `keyboard.svelte.ts` handles them. */
+export const KEYBOARD_SHORTCUTS: [keys: string, action: string][] = [
+  ["A S D F G H J K L", "Teclas blancas, desde Do"],
+  ["W E · T Y U · O", "Teclas negras"],
+  ["Z y X", "Bajar o subir una octava"],
+  ["C y V", "Tocar más suave o más fuerte"],
+  ["B", "Pedal, mientras se mantiene"],
+  ["R", "Grabar lo que tocas en el patrón"],
+  ["P o Esc", "Dejar de tocar"],
+];
+
 export function handleShortcut(event: KeyboardEvent) {
   if (event.altKey || isTyping(event.target)) return;
+  if (keyboard.handleDown(event)) return;
   const action = actionFor(event);
   if (!action) return;
   // Also avoids that Space presses the last button that was clicked.
@@ -74,10 +88,12 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
       return () => studio.tapTempo(event.timeStamp);
     case "e":
       return studio.toggleEditor;
+    case "p":
+      return keyboard.toggle;
     case "x":
       return studio.toggleMixer;
     case "r":
-      return studio.record;
+      return keyboard.record;
     case "s":
       return studio.splitSelected;
     case "home":

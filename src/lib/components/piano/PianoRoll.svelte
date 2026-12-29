@@ -2,6 +2,7 @@
   import NoteGrid from "$lib/components/piano/NoteGrid.svelte";
   import NoteTools from "$lib/components/piano/NoteTools.svelte";
   import { NoteEditor } from "$lib/note-editor.svelte";
+  import { studio } from "$lib/studio.svelte";
   import type { Pattern, Project, Track } from "$lib/types";
 
   interface Props {
@@ -12,6 +13,8 @@
 
   let { track, pattern, project }: Props = $props();
 
+  const recorded = $derived(studio.played?.pattern === pattern.id ? studio.played.notes : []);
+
   const editor = new NoteEditor(() => ({ track, pattern, project }));
 </script>
 
@@ -19,5 +22,5 @@
   <div class="flex shrink-0 items-center gap-1">
     <NoteTools {editor} songKey={project.key} />
   </div>
-  <NoteGrid {editor} tempo={project.tempo} songKey={project.key} />
+  <NoteGrid {editor} {recorded} tempo={project.tempo} songKey={project.key} />
 </div>

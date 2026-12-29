@@ -143,6 +143,16 @@ impl Pattern {
                 middle + (inside - TICKS_PER_STEP) * (EIGHTH - middle) / TICKS_PER_STEP
             }
     }
+
+    /// The opposite: where to write a note so that it sounds at `tick`.
+    pub fn unswung(&self, tick: u64) -> u64 {
+        const EIGHTH: u64 = 2 * TICKS_PER_STEP;
+        let eighth = tick / EIGHTH * EIGHTH;
+        // The rubber band never goes back, so the first place that reaches the
+        // tick is the one.
+        let places: Vec<u64> = (eighth..eighth + EIGHTH).collect();
+        eighth + places.partition_point(|place| self.swung(*place) < tick) as u64
+    }
 }
 
 /// Rhythms and melodies to start from.
@@ -346,7 +356,12 @@ mod tests {
         let swung: Vec<_> = (0..5).map(|step| pattern.swung(step * 240)).collect();
         assert_eq!(swung, [0, 320, 480, 800, 960]);
 
+        // What is played over a swung beat is written on its step.
+        let written: Vec<_> = swung.iter().map(|tick| pattern.unswung(*tick)).collect();
+        assert_eq!(written, [0, 240, 480, 720, 960]);
+
         pattern.swing = 0;
+        assert!((0..960).all(|tick| pattern.unswung(tick) == tick));
         assert!((0..960).all(|tick| pattern.swung(tick) == tick));
     }
 

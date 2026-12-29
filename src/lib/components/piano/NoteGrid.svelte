@@ -2,10 +2,13 @@
      moves it, its right edge stretches it and right click erases it. With the
      keyboard there is a cursor: arrows, Enter and the usual shortcuts. -->
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import { untrack } from "svelte";
   import PianoKeys from "$lib/components/piano/PianoKeys.svelte";
   import { formatBar, ticksPerBar, ticksPerBeat } from "$lib/music";
-  import { pen, type NoteEditor } from "$lib/note-editor.svelte";
+  import { keyboard } from "$lib/keyboard.svelte";
+  import type { NoteEditor } from "$lib/note-editor.svelte";
   import {
     inKey,
     isBlackKey,
@@ -18,19 +21,22 @@
     stepsBetween,
     stretchNotes,
   } from "$lib/notes";
+  import { pen } from "$lib/pen.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Key, Note, Tempo } from "$lib/types";
 
   interface Props {
     editor: NoteEditor;
+    /** Notes of a take that has not ended. */
+    recorded: Note[];
     tempo: Tempo;
     songKey: Key | null;
   }
 
-  let { editor, tempo, songKey }: Props = $props();
+  let { editor, recorded, tempo, songKey }: Props = $props();
 
   const ROW = 16;
-  const KEYS_WIDTH = 60;
+  const KEYS_WIDTH = 76;
   const RULER = 18;
   const EDGE = 7;
   const MAX_ZOOM = 16;
@@ -60,6 +66,8 @@
   let scroller: HTMLDivElement;
   let lane: HTMLDivElement;
   let viewWidth = $state(0);
+  let viewHeight = $state(0);
+  let scrollTop = $state(0);
   /** 1 shows the whole pattern. */
   let zoom = $state(1);
   let gesture = $state.raw<Gesture | null>(null);
@@ -98,6 +106,41 @@
       low: Math.min(from.pitch, to.pitch),
       high: Math.max(from.pitch, to.pitch),
     };
+  });
+
+  /** The keys that are down, whoever plays them. */
+  const lit = $derived.by((): ReadonlySet<number> => {
+    const tick = studio.patternTick;
+    if (tick === null) return keyboard.held;
+    const sounding = editor.notes.filter(
+      (note) => note.start <= tick && tick < note.start + note.length,
+    );
+    return new Set([...keyboard.held, ...sounding.map((note) => note.pitch)]);
+  });
+  /** The closest ones that sound out of sight. */
+  const above = $derived.by(() => {
+    const hidden = [...lit].filter((pitch) => top(pitch) + ROW / 2 < scrollTop);
+    return hidden.length ? Math.min(...hidden) : null;
+  });
+  const below = $derived.by(() => {
+    const bottom = scrollTop + viewHeight - RULER;
+    const hidden = [...lit].filter((pitch) => top(pitch) + ROW / 2 > bottom);
+    return hidden.length ? Math.max(...hidden) : null;
+  });
+
+  // The keys that have a letter are always in sight.
+  $effect(() => {
+    if (keyboard.letters.size === 0) return;
+    const pitches = [...keyboard.letters.keys()];
+    const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
+    untrack(() => {
+      const [first, last] = [top(high), top(low) + ROW];
+      const height = scroller.clientHeight - RULER;
+      if (first < scroller.scrollTop || last > scroller.scrollTop + height) {
+        // If they do not all fit, the first ones.
+        scroller.scrollTop = Math.max((first + last - height) / 2, last - height);
+      }
+    });
   });
 
   // Begins where the notes are, or around the middle C.
@@ -145,7 +188,7 @@
       const edge = Math.min(EDGE, (note.length * perTick) / 3);
       const type = right <= edge ? "stretch" : "move";
       gesture = { ...start, type, note, group, others: editor.without(group), heard: note.pitch };
-      void editor.hear(note.pitch, note.velocity);
+      editor.hear(note.pitch, note.velocity);
     } else if (adds) {
       gesture = { ...start, type: "select", to: from, kept: editor.selection };
     } else {
@@ -153,7 +196,7 @@
       const others = editor.without([]);
       gesture = { ...start, type: "draw", note: written, group: [written], others, heard: written.pitch };
       editor.preview(others, [written]);
-      void editor.hear(written.pitch);
+      editor.hear(written.pitch);
     }
   }
 
@@ -190,7 +233,7 @@
       const shift = stick(note.start + ticks) - note.start;
       const moved = moveNotes(group, shift, steps, editor.limit, editor.length);
       const { pitch } = moved[group.indexOf(note)];
-      if (pitch !== current.heard) void editor.hear(pitch, note.velocity);
+      if (pitch !== current.heard) editor.hear(pitch, note.velocity);
       gesture = { ...current, heard: pitch };
       editor.preview(others, moved);
     } else {
@@ -316,7 +359,7 @@
       pitch: pitch >= 0 && pitch < PITCHES ? pitch : cursor.pitch,
     };
     reveal(cursor);
-    if (direction !== 0) void editor.hear(cursor.pitch);
+    if (direction !== 0) editor.hear(cursor.pitch);
   }
 
   /** Writes a note and goes to the next place, or selects the one that is
@@ -356,108 +399,146 @@
   });
 </script>
 
-<!-- An application role is meant to be focused and to handle its own keys. -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div
-  bind:this={scroller}
-  bind:clientWidth={viewWidth}
-  class="roll"
-  role="application"
-  aria-label="Notas. Flechas para moverte, Entrar para escribir, Escape para soltar la selección"
-  tabindex="0"
-  {onkeydown}
-  {onwheel}
->
-  <p class="sr-only" aria-live="polite">{spoken}</p>
-  <div class="ruler" style:width={`${KEYS_WIDTH + width}px`} style:height={`${RULER}px`}>
-    <span class="corner" style:width={`${KEYS_WIDTH}px`}></span>
-    {#each { length: bars }, index}
-      <span class="digits bar-number" style:left={`${KEYS_WIDTH + index * bar * perTick}px`}
-        >{index + 1}</span
-      >
-    {/each}
-  </div>
-  <div class="flex" style:width={`${KEYS_WIDTH + width}px`}>
-    <PianoKeys width={KEYS_WIDTH} row={ROW} {songKey} {hovered} onpress={(pitch) => editor.hear(pitch)} />
-    <div
-      bind:this={lane}
-      class={["lane", gesture?.type]}
-      style:width={`${width}px`}
-      style:height={`${PITCHES * ROW}px`}
-      role="presentation"
-      {onpointerdown}
-      {onpointermove}
-      {onpointerup}
-      {onpointercancel}
-      onpointerleave={() => (hovered = null)}
-      {oncontextmenu}
-    >
-      {#each { length: PITCHES }, pitch}
-        <div
-          class={[
-            "row",
-            {
-              lit: songKey ? inKey(pitch, songKey) : !isBlackKey(pitch),
-              root: songKey && pitch % 12 === songKey.root,
-              octave: pitch % 12 === 0,
-            },
-          ]}
-          style:top={`${top(pitch)}px`}
-          style:height={`${ROW}px`}
-        ></div>
-      {/each}
-      <svg class="lines" width="100%" height="100%" aria-hidden="true">
-        <path class="step" d={lines[2]} />
-        <path class="beat" d={lines[1]} />
-        <path class="bar" d={lines[0]} />
-      </svg>
+{#snippet beyond(pitch: number, up: boolean)}
+  <button
+    type="button"
+    class={["beyond", up ? "up" : "down"]}
+    style:width={`${KEYS_WIDTH}px`}
+    style:top={up ? `${RULER + 1}px` : undefined}
+    title={`Suena ${noteName(pitch)}. Clic para verla`}
+    aria-label={`Suena ${noteName(pitch)}. Clic para verla`}
+    onclick={() => (scroller.scrollTop = top(pitch) - scroller.clientHeight / 2 + ROW)}
+  >
+    {#if up}<ChevronUp size={13} />{:else}<ChevronDown size={13} />{/if}
+    {noteName(pitch)}
+  </button>
+{/snippet}
 
-      {#each editor.notes as note (placeOf(note))}
-        <div
-          class={["note", { selected: editor.isSelected(note) }]}
-          style:left={`${note.start * perTick}px`}
-          style:top={`${top(note.pitch) + 1}px`}
-          style:width={`${Math.max(3, Math.min(note.length, editor.length - note.start) * perTick - 1)}px`}
-          style:height={`${ROW - 2}px`}
-          style:--level={note.velocity / 127}
-          data-place={placeOf(note)}
-          title={gesture ? undefined : `${noteName(note.pitch)}, intensidad ${note.velocity}. Clic derecho para borrar`}
+<div class="frame">
+  <!-- An application role is meant to be focused and to handle its own keys. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    bind:this={scroller}
+    bind:clientWidth={viewWidth}
+    bind:clientHeight={viewHeight}
+    onscroll={() => (scrollTop = scroller.scrollTop)}
+    class="roll"
+    role="application"
+    aria-label="Notas. Flechas para moverte, Entrar para escribir, Escape para soltar la selección"
+    tabindex="0"
+    {onkeydown}
+    {onwheel}
+  >
+    <p class="sr-only" aria-live="polite">{spoken}</p>
+    <div class="ruler" style:width={`${KEYS_WIDTH + width}px`} style:height={`${RULER}px`}>
+      <span class="corner" style:width={`${KEYS_WIDTH}px`}></span>
+      {#each { length: bars }, index}
+        <span class="digits bar-number" style:left={`${KEYS_WIDTH + index * bar * perTick}px`}
+          >{index + 1}</span
         >
-          <span class="edge"></span>
-        </div>
       {/each}
-
-      {#if editor.selection.length === 0}
-        <div
-          class="cursor"
-          style:left={`${cursor.tick * perTick}px`}
-          style:top={`${top(cursor.pitch)}px`}
-          style:width={`${pen.grid * perTick}px`}
-          style:height={`${ROW}px`}
-        ></div>
-      {/if}
-      {#if box}
-        <div
-          class="box"
-          style:left={`${box.start * perTick}px`}
-          style:top={`${top(box.high)}px`}
-          style:width={`${(box.end - box.start) * perTick}px`}
-          style:height={`${(box.high - box.low + 1) * ROW}px`}
-        ></div>
-      {/if}
-      {#if studio.patternTick !== null}
-        <div class="playhead" style:left={`${studio.patternTick * perTick}px`}></div>
-      {/if}
     </div>
+    <div class="flex" style:width={`${KEYS_WIDTH + width}px`}>
+      <PianoKeys width={KEYS_WIDTH} row={ROW} {songKey} {hovered} {lit} />
+      <div
+        bind:this={lane}
+        class={["lane", gesture?.type]}
+        style:width={`${width}px`}
+        style:height={`${PITCHES * ROW}px`}
+        role="presentation"
+        {onpointerdown}
+        {onpointermove}
+        {onpointerup}
+        {onpointercancel}
+        onpointerleave={() => (hovered = null)}
+        {oncontextmenu}
+      >
+        {#each { length: PITCHES }, pitch}
+          <div
+            class={[
+              "row",
+              {
+                lit: songKey ? inKey(pitch, songKey) : !isBlackKey(pitch),
+                root: songKey && pitch % 12 === songKey.root,
+                octave: pitch % 12 === 0,
+              },
+            ]}
+            style:top={`${top(pitch)}px`}
+            style:height={`${ROW}px`}
+          ></div>
+        {/each}
+        <svg class="lines" width="100%" height="100%" aria-hidden="true">
+          <path class="step" d={lines[2]} />
+          <path class="beat" d={lines[1]} />
+          <path class="bar" d={lines[0]} />
+        </svg>
+
+        {#each editor.notes as note (placeOf(note))}
+          <div
+            class={["note", { selected: editor.isSelected(note) }]}
+            style:left={`${note.start * perTick}px`}
+            style:top={`${top(note.pitch) + 1}px`}
+            style:width={`${Math.max(3, Math.min(note.length, editor.length - note.start) * perTick - 1)}px`}
+            style:height={`${ROW - 2}px`}
+            style:--level={note.velocity / 127}
+            data-place={placeOf(note)}
+            title={gesture ? undefined : `${noteName(note.pitch)}, intensidad ${note.velocity}. Clic derecho para borrar`}
+          >
+            <span class="edge"></span>
+          </div>
+        {/each}
+
+        {#each recorded as note (placeOf(note))}
+          <div
+            class="note recorded"
+            style:left={`${note.start * perTick}px`}
+            style:top={`${top(note.pitch) + 1}px`}
+            style:width={`${Math.max(3, note.length * perTick - 1)}px`}
+            style:height={`${ROW - 2}px`}
+            style:--level={note.velocity / 127}
+          ></div>
+        {/each}
+
+        {#if editor.selection.length === 0}
+          <div
+            class="cursor"
+            style:left={`${cursor.tick * perTick}px`}
+            style:top={`${top(cursor.pitch)}px`}
+            style:width={`${pen.grid * perTick}px`}
+            style:height={`${ROW}px`}
+          ></div>
+        {/if}
+        {#if box}
+          <div
+            class="box"
+            style:left={`${box.start * perTick}px`}
+            style:top={`${top(box.high)}px`}
+            style:width={`${(box.end - box.start) * perTick}px`}
+            style:height={`${(box.high - box.low + 1) * ROW}px`}
+          ></div>
+        {/if}
+        {#if studio.patternTick !== null}
+          <div class="playhead" style:left={`${studio.patternTick * perTick}px`}></div>
+        {/if}
+      </div>
+    </div>
+    {#if editor.notes.length === 0 && recorded.length === 0}
+      <p class="hint">
+        Haz clic para escribir una nota y arrastra para alargarla
+      </p>
+    {/if}
   </div>
-  {#if editor.notes.length === 0}
-    <p class="hint" >
-      Haz clic para escribir una nota y arrastra para alargarla
-    </p>
-  {/if}
+  {#if above !== null}{@render beyond(above, true)}{/if}
+  {#if below !== null}{@render beyond(below, false)}{/if}
 </div>
 
 <style>
+  .frame {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
   .roll {
     position: relative;
     min-height: 0;
@@ -551,6 +632,30 @@
   .note.selected {
     outline: 2px solid var(--color-magenta);
     z-index: 1;
+  }
+
+  .note.recorded {
+    pointer-events: none;
+  }
+
+  /* A key that sounds out of sight. */
+  .beyond {
+    position: absolute;
+    left: 1px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 16px;
+    background: var(--track);
+    color: var(--color-on-track);
+    font-size: 0.625rem;
+    font-weight: 700;
+  }
+
+  .beyond.down {
+    bottom: 1px;
   }
 
   .edge {

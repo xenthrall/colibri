@@ -1,7 +1,16 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import type { Demo, Edit, Equalizer, InputDevice, Settings, Status, StudioState } from "./types";
+import type {
+  Demo,
+  Edit,
+  Equalizer,
+  InputDevice,
+  KeyEvent,
+  Settings,
+  Status,
+  StudioState,
+} from "./types";
 
 type Changed = Promise<StudioState>;
 /** `null` when the user closed the dialog without choosing. */
@@ -30,8 +39,12 @@ export const redo = (): Changed => invoke("redo");
 export const play = (): Changed => invoke("play");
 export const playPattern = (track: number, pattern: number): Changed =>
   invoke("play_pattern", { track, pattern });
-export const previewNote = (track: number, pitch: number, velocity: number): Promise<void> =>
-  invoke("preview_note", { track, pitch, velocity });
+/** What happened on the keyboard since the last call, in order. */
+export const playKeys = (track: number, events: KeyEvent[]): Promise<void> =>
+  invoke("play_keys", { track, events });
+/** `grid` corrects the rhythm, in ticks. */
+export const recordKeys = (track: number, pattern: number, grid: number | null): Changed =>
+  invoke("record_keys", { track, pattern, grid });
 export const pause = (): Changed => invoke("pause");
 export const stop = (): Changed => invoke("stop");
 export const seek = (position: number): Promise<void> => invoke("seek", { position });

@@ -26,9 +26,9 @@ interfaz, y los comandos lo llaman para abrirlas.
 | Carpeta | Contiene | No contiene |
 | --- | --- | --- |
 | `model/` | Proyecto, pistas, clips, patrones, tempo, ediciones, deshacer | Disco, tarjeta de sonido, reloj real |
-| `instruments/` | Síntesis de cada instrumento | Cuándo suena cada nota |
+| `instruments/` | Cómo suena cada instrumento | Cuándo suena cada nota |
 | `effects/` | Ecualizador, compresor, eco, reverb, limitador | En qué orden se aplican |
-| `engine/` | Mezcla, consola, secuenciador, metrónomo, reproducción, micrófono | Reglas de edición |
+| `engine/` | Mezcla, consola, secuenciador, metrónomo, reproducción, tocar en vivo, micrófono | Reglas de edición |
 | `files/` | Sesión, migraciones, WAV, decodificar, picos, exportar | Nada de tiempo real |
 | `studio/` | Une todo: transporte, grabación, estado para la interfaz | Cálculo de audio |
 
@@ -53,6 +53,7 @@ Una función nueva casi siempre sigue este mismo camino.
 | Ventana | Dibuja | No |
 | Comandos | Ediciones, disco | Sí |
 | Mezcla (`playback_thread`) | Llena la cola de audio cada 5 ms | Poco |
+| Teclado (`keyboard.rs`) | Llena la cola corta de lo que se toca | Muy poco |
 | Callback de salida | Copia de la cola al dispositivo | **Nunca** |
 | Callback de entrada | Copia del micrófono a una cola | **Nunca** |
 | Escritor de grabación | Pasa la cola al WAV | Sí |

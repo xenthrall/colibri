@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::pattern::PatternKind;
+use crate::model::piano::Piano;
 use crate::model::synth::Synth;
 
 /// A new kind of instrument is a new variant here, and a new arm wherever the
@@ -13,6 +14,8 @@ use crate::model::synth::Synth;
 pub enum Instrument {
     Drums(DrumKit),
     Synth(Synth),
+    /// Recordings of a grand piano.
+    Piano(Piano),
 }
 
 impl Instrument {
@@ -20,7 +23,7 @@ impl Instrument {
     pub fn plays(&self) -> PatternKind {
         match self {
             Instrument::Drums(_) => PatternKind::Drums,
-            Instrument::Synth(_) => PatternKind::Melody,
+            Instrument::Synth(_) | Instrument::Piano(_) => PatternKind::Melody,
         }
     }
 }

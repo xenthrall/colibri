@@ -9,7 +9,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::window;
 use colibri_audio::engine::devices::{self, InputDevice};
+use colibri_audio::engine::keys::KeyEvent;
 use colibri_audio::files::session::{self, Session};
+use colibri_audio::instruments::piano;
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::Equalizer;
 use colibri_audio::model::pattern::PatternId;
@@ -272,6 +274,10 @@ fn file_name(path: &Path) -> String {
 
 #[tauri::command(async)]
 pub fn edit(app: State<'_, App>, edit: Edit) -> Result<StudioState> {
+    if matches!(edit, Edit::AddPianoTrack | Edit::SetPianoPreset { .. }) {
+        // It takes a moment the first time.
+        piano::prepare();
+    }
     app.change(|studio| studio.edit(&edit))
 }
 
@@ -317,12 +323,21 @@ pub fn play_pattern(
     app.change(|studio| studio.play_pattern(track, pattern))
 }
 
-/// Plays one note, to hear what is being written.
+/// Everything that happened on the keyboard since the last call, in order.
 #[tauri::command(async)]
-pub fn preview_note(app: State<'_, App>, track: TrackId, pitch: u8, velocity: u8) -> Result<()> {
-    app.studio()
-        .preview_note(track, pitch, velocity)
-        .map_err(|error| error.to_string())
+pub fn play_keys(app: State<'_, App>, track: TrackId, events: Vec<KeyEvent>) -> Result<()> {
+    app.studio().play_keys(track, &events).map_err(text)
+}
+
+/// Records what is played in a pattern. `grid` corrects its rhythm, in ticks.
+#[tauri::command(async)]
+pub fn record_keys(
+    app: State<'_, App>,
+    track: TrackId,
+    pattern: PatternId,
+    grid: Option<u64>,
+) -> Result<StudioState> {
+    app.change(|studio| studio.record_keys(track, pattern, grid))
 }
 
 /// Starts recording, or finishes the current recording.

@@ -18,6 +18,7 @@ use crate::engine::mix::SoundBank;
 use crate::engine::resample::resample;
 use crate::files::migrate::{self, FORMAT_VERSION};
 use crate::files::source::{Source, Sources};
+use crate::instruments::piano;
 use crate::model::edit::Edit;
 use crate::model::history::History;
 use crate::model::project::{Clip, Fade, Project, TrackId};
@@ -122,6 +123,9 @@ impl Session {
 
         session.load_sources();
         session.recover_recording();
+        if session.project.uses_piano() {
+            piano::prepare();
+        }
         Ok(session)
     }
 
@@ -424,6 +428,7 @@ mod tests {
     use crate::files::wav::Audio;
     use crate::model::effects::{Mixer, TrackEffects};
     use crate::model::pattern::{Pattern, PatternKind};
+    use crate::model::piano::PianoPreset;
     use crate::testing::RATE;
 
     fn write_tone(path: &Path, frames: usize, sample_rate: u32) {
@@ -624,7 +629,7 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 5"));
+        assert!(read().contains("\"version\": 6"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -712,6 +717,35 @@ mod tests {
         let mut old: Value = serde_json::from_str(old).unwrap();
         old.as_object_mut().unwrap().remove("version");
         assert!(saved == old);
+    }
+
+    #[test]
+    fn a_project_from_before_the_piano_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v5.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        let saved: Value = serde_json::from_str(&saved).unwrap();
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        assert!(saved == old);
+
+        // Any melody can move to the piano, and it is still there later.
+        let melodic = session.project().tracks.iter().find(|track| {
+            let instrument = serde_json::to_value(&track.content).unwrap();
+            instrument["instrument"]["type"] == "synth"
+        });
+        let track = melodic.unwrap().id;
+        let preset = PianoPreset::Intimate;
+        session
+            .edit(&Edit::SetPianoPreset { track, preset })
+            .unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert!(opened.project().uses_piano());
+        assert_eq!(opened.project(), session.project());
     }
 
     #[test]
