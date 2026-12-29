@@ -3,7 +3,7 @@
      heard. -->
 <script lang="ts">
   import { equalizerCurve } from "$lib/api";
-  import PowerButton from "$lib/components/mixer/PowerButton.svelte";
+  import EffectSection from "$lib/components/mixer/EffectSection.svelte";
   import { audible, MAX_BAND_DB, MAX_LOW_CUT } from "$lib/mixer";
   import { studio } from "$lib/studio.svelte";
   import type { Equalizer } from "$lib/types";
@@ -38,7 +38,7 @@
   const RANGE = 18;
   const COUNT = 160;
 
-  let area: HTMLElement;
+  let area = $state<HTMLElement>();
   let dragged = $state.raw<Equalizer | null>(null);
   let dragging: Point | null = null;
   let active = $state<Point>("mid");
@@ -49,8 +49,7 @@
   let asked = 0;
   $effect(() => {
     const current = ++asked;
-    // The line of a turned off equalizer still shows what it would do.
-    equalizerCurve({ ...shown, enabled: true }, COUNT).then(
+    equalizerCurve(shown, COUNT).then(
       (line) => {
         if (current === asked) curve = line;
       },
@@ -83,11 +82,11 @@
     const inside = Math.max(20, Math.min(point === "lowCut" ? MAX_LOW_CUT : 20_000, frequency));
     const gain = Math.max(-MAX_BAND_DB, Math.min(MAX_BAND_DB, Math.round(gainDb * 10) / 10));
     const value = point === "lowCut" ? inside : { frequency: inside, gainDb: gain };
-    return slide({ ...shown, enabled: true, [point]: value });
+    return slide({ ...shown, [point]: value });
   }
 
   function onpointermove(event: PointerEvent) {
-    if (!dragging) return;
+    if (!dragging || !area) return;
     const box = area.getBoundingClientRect();
     const across = (event.clientX - box.left) / box.width;
     const down = (event.clientY - box.top) / box.height;
@@ -108,23 +107,23 @@
   }
 </script>
 
-<div class="flex min-h-36 flex-1 flex-col gap-1.5">
-  <div class="flex items-center gap-2">
-    <PowerButton
-      name="el ecualizador"
-      on={shown.enabled}
-      onclick={() => slide({ ...shown, enabled: !shown.enabled })}
-    />
-    <h3 class="font-semibold">Ecualizador</h3>
-    <span class="digits ml-auto truncate text-[0.6875rem] text-faint">
-      {POINTS.find(([point]) => point === active)?.[2]}: {text(active)}
-    </span>
-  </div>
+<EffectSection
+  stage="equalizer"
+  title="Ecualizador"
+  name="el ecualizador"
+  on={shown.enabled}
+  ontoggle={() => slide({ ...shown, enabled: !shown.enabled })}
+  class="min-h-44 flex-1"
+>
+  {#snippet aside()}
+    {#if shown.enabled}
+      <span class="digits truncate text-[0.6875rem] text-faint">
+        {POINTS.find(([point]) => point === active)?.[2]}: {text(active)}
+      </span>
+    {/if}
+  {/snippet}
 
-  <div
-    bind:this={area}
-    class={["area relative min-h-0 flex-1 rounded-control bg-canvas", { off: !shown.enabled }]}
-  >
+  <div bind:this={area} class="relative min-h-0 flex-1 rounded-control bg-canvas">
     <svg
       class="absolute inset-0 size-full overflow-hidden rounded-control"
       viewBox="0 0 100 100"
@@ -176,7 +175,7 @@
       >
     {/each}
   </div>
-</div>
+</EffectSection>
 
 <style>
   .grid-line {
@@ -219,19 +218,5 @@
 
   .point:active {
     cursor: grabbing;
-  }
-
-  .off .curve,
-  .off .fill {
-    opacity: 0.35;
-  }
-
-  .off .fill {
-    opacity: 0.08;
-  }
-
-  .off .point {
-    background: var(--color-raised);
-    color: var(--color-muted);
   }
 </style>

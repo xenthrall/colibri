@@ -56,7 +56,7 @@
       >
     </div>
     {#if track}
-      {#key track.id}<TrackEffects {track} />{/key}
+      {#key track.id}<TrackEffects {track} songKey={project.key} />{/key}
     {:else if studio.channel === "echo"}
       <EchoSettings echo={mixer.echo} />
     {:else if studio.channel === "reverb"}

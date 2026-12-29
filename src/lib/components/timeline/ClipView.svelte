@@ -2,9 +2,11 @@
   import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
   import { createMagnet, dragClip, editFor, visibleLength, type DragMode } from "$lib/dragging";
   import { getPeaks, levelFor } from "$lib/peaks";
+  import { getSinging } from "$lib/singing";
   import { studio } from "$lib/studio.svelte";
   import { formatLength } from "$lib/time";
-  import type { Clip, Fade, Project, Track } from "$lib/types";
+  import type { Clip, Fade, Project, Singing, Track } from "$lib/types";
+  import SungNotes from "$lib/components/timeline/SungNotes.svelte";
   import Waveform from "$lib/components/timeline/Waveform.svelte";
 
   interface Props {
@@ -79,6 +81,24 @@
     return () => (current = false);
   });
 
+  const tuned = $derived(track.content.type === "audio" && track.content.tuning.enabled);
+  let singing = $state.raw<Singing | null>(null);
+
+  $effect(() => {
+    let current = true;
+    if (!tuned) singing = null;
+    else {
+      getSinging(source, project.key).then(
+        (found) => {
+          if (current) singing = found;
+        },
+        // The wave is still there.
+        () => {},
+      );
+    }
+    return () => (current = false);
+  });
+
   function fadeLine(fade: Fade): number {
     return fade.length > 0 ? 1 - fade.skipped / fade.length : 1;
   }
@@ -116,14 +136,19 @@
 >
   <span class="clip-content inset-x-0">
     {#if to > from && loaded}
-      <Waveform
-        peaks={loaded.peaks}
-        samplesPerPeak={loaded.level}
-        {clip}
-        {pixelsPerSample}
-        {from}
-        {to}
-      />
+      <span class={{ "opacity-30": singing }}>
+        <Waveform
+          peaks={loaded.peaks}
+          samplesPerPeak={loaded.level}
+          {clip}
+          {pixelsPerSample}
+          {from}
+          {to}
+        />
+      </span>
+    {/if}
+    {#if to > from && singing?.notes.length}
+      <SungNotes {singing} {clip} {pixelsPerSample} {from} {to} />
     {/if}
   </span>
   <svg

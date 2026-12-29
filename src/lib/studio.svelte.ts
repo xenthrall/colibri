@@ -1,10 +1,13 @@
 import * as api from "./api";
 import { patternLength, samplesPerTick, TapTempo, ticksPerBar, tickInPattern } from "./music";
 import { forgetPeaks, LivePeaks } from "./peaks";
+import { forgetSinging } from "./singing";
 import type {
   Clip,
   Demo,
+  DrumPreset,
   Edit,
+  GuitarPreset,
   Instrument,
   Level,
   Levels,
@@ -12,10 +15,9 @@ import type {
   Pattern,
   PatternClip,
   PatternStatus,
-  DrumPreset,
-  GuitarPreset,
   PianoPreset,
   PlayedNotes,
+  Presets,
   Project,
   Settings,
   StudioState,
@@ -123,6 +125,9 @@ class Studio {
     return (tracks.find((track) => track.id === wanted) ?? tracks[0])?.id ?? "master";
   });
 
+  /** What each starting point contains, to know which one is chosen. */
+  presets = $state.raw<Presets | null>(null);
+
   toasts = $state<Toast[]>([]);
   /** Slow work in progress, such as importing. */
   busy = $state("");
@@ -195,6 +200,7 @@ class Studio {
   async start() {
     await this.run(api.getState);
     this.demos = await api.demos().catch(() => []);
+    this.presets = await api.presets().catch(() => null);
     this.loading = false;
     void this.poll();
   }
@@ -248,6 +254,7 @@ class Studio {
     if (this.state && state.answer < this.state.answer) return;
     if (state.folder !== this.folder) {
       forgetPeaks();
+      forgetSinging();
       this.selectedClipId = null;
       this.openIds = null;
       this.lastIds = null;

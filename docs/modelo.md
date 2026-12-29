@@ -21,7 +21,7 @@ final. `src/lib/music.ts` repite la cuenta con decimales solo para dibujar.
 `Track.content` dice de qué tipo es la pista:
 
 - `audio`: clips que apuntan a un archivo de `audio/`, cómo se limpia
-  (`cleaning`) y cómo cambia su voz (`voice`).
+  (`cleaning`), cómo se afina (`tuning`) y cómo cambia su voz (`voice`).
 - `instrument`: un instrumento con sus ajustes y clips que apuntan a un patrón.
 
 Un clip de patrón guarda `offset`: en qué punto del patrón empieza. Si dura más
@@ -42,7 +42,8 @@ Un patrón de acordes no tiene notas sino `strumming` (`model/strumming.rs`): qu
 dónde empiezan, qué hace la mano derecha en cada semicorchea de un compás, y la cejilla.
 Las notas salen de ahí al mezclar; nunca se guardan.
 
-`Project.key` es la tonalidad. Solo guía al editor: nunca cambia lo que suena.
+`Project.key` es la tonalidad. Guía al editor y decide a qué notas va
+una voz que se afina. No cambia nada más de lo que suena.
 
 ## Mezcla
 

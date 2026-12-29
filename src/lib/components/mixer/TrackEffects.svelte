@@ -2,9 +2,10 @@
 <script lang="ts">
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import CleaningSettings from "$lib/components/mixer/CleaningSettings.svelte";
+  import EffectSection from "$lib/components/mixer/EffectSection.svelte";
   import EqualizerCurve from "$lib/components/mixer/EqualizerCurve.svelte";
-  import PowerButton from "$lib/components/mixer/PowerButton.svelte";
   import Reduction from "$lib/components/mixer/Reduction.svelte";
+  import TuningSettings from "$lib/components/mixer/TuningSettings.svelte";
   import VoiceSettings from "$lib/components/mixer/VoiceSettings.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
@@ -12,34 +13,93 @@
   import Slider from "$lib/components/ui/Slider.svelte";
   import { EFFECTS_PRESETS } from "$lib/mixer";
   import { studio } from "$lib/studio.svelte";
-  import type { Compressor, Track } from "$lib/types";
+  import { chosenIn, sectionId, sendsOf, stagesOf } from "$lib/track-sound";
+  import type { Compressor, EffectsPreset, Key, Track } from "$lib/types";
   import { formatPercent, formatTime } from "$lib/units";
 
-  let { track }: { track: Track } = $props();
+  let { track, songKey }: { track: Track; songKey: Key | null } = $props();
 
   const equalizer = $derived(track.effects.equalizer);
   const compressor = $derived(track.effects.compressor);
 
-  /** Moving a control also turns it on: it is what the user wants to hear. */
   const change = (changes: Partial<Compressor>) =>
     studio.editContinuously({
       type: "setCompressor",
       track: track.id,
-      compressor: { ...compressor, enabled: true, ...changes },
+      compressor: { ...compressor, ...changes },
     });
+
+  /** Only what a starting point decides. */
+  const starts = $derived(
+    studio.presets &&
+      Object.fromEntries(
+        Object.entries(studio.presets.effects).map(([name, { equalizer, compressor }]) => [
+          name,
+          { equalizer, compressor },
+        ]),
+      ),
+  );
+  const chosen = $derived(
+    chosenIn(starts ?? undefined, { equalizer, compressor }) as EffectsPreset | null,
+  );
 </script>
+
+{#snippet light(name: string, on: boolean, hint: string, onclick: () => unknown)}
+  <button
+    type="button"
+    class={[
+      "h-6 rounded-full border px-2 text-[0.6875rem] font-semibold transition-colors",
+      on
+        ? "border-violet bg-violet text-on-violet"
+        : "border-line text-faint hover:border-control hover:text-ink",
+    ]}
+    title={hint}
+    aria-label={`${name}: ${on ? "encendido" : "apagado"}`}
+    {onclick}>{name}</button
+  >
+{/snippet}
+
+<div class="flex flex-col gap-1.5">
+  <h2 class="truncate pr-8 font-semibold">{track.name}</h2>
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Qué está encendido">
+    {#each stagesOf(track) as { id, name, on } (id)}
+      {@render light(name, on, `${on ? "Encendido" : "Apagado"}. Clic para ir a sus ajustes`, () =>
+        document.getElementById(sectionId(id))?.scrollIntoView({ block: "nearest" }),
+      )}
+    {/each}
+    {#each sendsOf(track) as { id, name, on } (id)}
+      {const amount = $derived(formatPercent(track.effects[id]))}
+      {@render light(
+        on ? `${name} ${amount}` : name,
+        on,
+        `Se manda ${amount}. Clic para ver sus ajustes, que son de toda la canción`,
+        () => studio.openMixer(id),
+      )}
+    {/each}
+  </div>
+</div>
+<hr class="border-line" />
 
 {#if track.content.type === "audio"}
   <CleaningSettings track={track.id} cleaning={track.content.cleaning} />
+  <hr class="border-line" />
+  <TuningSettings
+    track={track.id}
+    tuning={track.content.tuning}
+    clips={track.content.clips}
+    {songKey}
+  />
   <hr class="border-line" />
   <VoiceSettings track={track.id} voice={track.content.voice} />
   <hr class="border-line" />
 {/if}
 
-<div class={track.content.type === "audio" ? "" : "pr-8"}>
+<div class="flex flex-col gap-1">
+  <span class="text-label text-muted">Ecualizador y compresor para empezar</span>
   <Choices
     label="Puntos de partida"
     options={EFFECTS_PRESETS}
+    {chosen}
     hint={(name) => `Empezar desde «${name}»: cambia el ecualizador y el compresor`}
     onchoose={(preset) => studio.edit({ type: "setEffectsPreset", track: track.id, preset })}
   />
@@ -51,15 +111,15 @@
     studio.editContinuously({ type: "setEqualizer", track: track.id, equalizer })}
 />
 
-<div class="flex flex-col gap-1.5">
+<EffectSection
+  stage="compressor"
+  title="Compresor"
+  name="el compresor"
+  on={compressor.enabled}
+  ontoggle={() => change({ enabled: !compressor.enabled })}
+>
   <div class="flex items-center gap-2">
-    <PowerButton
-      name="el compresor"
-      on={compressor.enabled}
-      onclick={() => change({ enabled: !compressor.enabled })}
-    />
-    <h3 class="font-semibold">Compresor</h3>
-    <div class="ml-2 min-w-0 flex-1">
+    <div class="min-w-0 flex-1">
       <Slider
         label="Cuánto empareja el volumen"
         inline
@@ -116,4 +176,4 @@
     hint="Cuánto baja ahora mismo los sonidos fuertes"
     value={studio.levels.tracks[track.id]?.reduction ?? 0}
   />
-</div>
+</EffectSection>

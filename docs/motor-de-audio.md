@@ -136,6 +136,22 @@ cambia: se limpia al mezclar, en `engine/cleaning.rs`, antes de cambiar la voz.
   muestra se calcula sola, como en el cambio de voz.
 - La forma de onda de la línea de tiempo sigue mostrando la grabación original.
 
+## Afinar la voz
+
+Una pista de audio puede ir a las notas de la canción (`Tuning`, en `model/tuning.rs`). El
+WAV no cambia: `engine/tuning.rs` decide cuánto mover y `engine/voice.rs` mueve la voz, con
+los mismos granos que el cambio de voz.
+
+- Usa la altura que mide `engine/pitch.rs`, una vez por grabación.
+- `notes` reparte cada frase en notas de `Project.key`: las más cercanas que cambien menos
+  veces. Así el vibrato es una sola nota. Sin tonalidad vale cualquier semitono.
+- `amount` dice qué tan cerca queda de la nota. `quickness` dice qué tan rápido llega:
+  despacio corrige el promedio y conserva el vibrato; al máximo la deja quieta.
+- Si la voz también cambia de tono, primero se decide qué nota cantó y después se busca la
+  nota de la canción más cercana a la nueva altura. Por eso +9 semitonos queda afinado,
+  pero no siempre a la misma distancia.
+- `Singing` es lo que se dibuja sobre el clip: la línea cantada y sus notas.
+
 ## Cambiar la voz
 
 Una pista de audio puede sonar con otra voz (`VoiceChange`, en `model/voice.rs`). El WAV

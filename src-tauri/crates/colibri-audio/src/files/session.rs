@@ -126,9 +126,8 @@ impl Session {
         session.load_sources();
         session.recover_recording();
         for track in &session.project.tracks {
-            if let (Some(cleaning), Some(voice)) = (track.cleaning(), track.voice()) {
-                let sources = session.sources_of(track);
-                sources.for_each(|source| source.prepare(cleaning, voice));
+            for source in session.sources_of(track) {
+                source.prepare(track.is_cleaned(), track.is_moved());
             }
         }
         for instrument in session.project.instruments() {
@@ -255,12 +254,11 @@ impl Session {
         }
 
         let source = Arc::new(source);
-        if let Ok(track) = self.project.track(take.track)
-            && let (Some(cleaning), Some(voice)) = (track.cleaning(), track.voice())
-        {
+        if let Ok(track) = self.project.track(take.track) {
+            let (cleaned, moved) = (track.is_cleaned(), track.is_moved());
             // Ahead of time, so that listening to the take does not have to wait.
             let source = Arc::clone(&source);
-            std::thread::spawn(move || source.prepare(cleaning, voice));
+            std::thread::spawn(move || source.prepare(cleaned, moved));
         }
         self.bank.audio.insert(take.file.clone(), source);
         self.change(None, |project, _| {
@@ -463,6 +461,7 @@ mod tests {
     use crate::model::instrument::DrumPreset;
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::model::piano::PianoPreset;
+    use crate::model::tuning::TuningPreset;
     use crate::model::voice::VoicePreset;
     use crate::testing::RATE;
     use serde_json::json;
@@ -710,11 +709,12 @@ mod tests {
                 content.entry("voice").or_insert(json!({
                     "enabled": false, "pitch": 0.0, "timbre": 1.0, "air": 0.0,
                 }));
+                content.entry("cleaning").or_insert(json!({
+                    "enabled": false, "noise": 0.0, "gaps": 0.0, "hiss": 0.0, "evenness": 0.0,
+                }));
                 content.insert(
-                    "cleaning".into(),
-                    json!({
-                        "enabled": false, "noise": 0.0, "gaps": 0.0, "hiss": 0.0, "evenness": 0.0,
-                    }),
+                    "tuning".into(),
+                    json!({ "enabled": false, "amount": 0.8, "quickness": 0.4 }),
                 );
             }
             if let Some(instrument) = track.pointer_mut("/content/instrument")
@@ -887,6 +887,33 @@ mod tests {
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_tuning_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v12.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        let before = session.project().clone();
+        let of_audio = |track: &&Track| track.tuning().is_some();
+        let track = before.tracks.iter().find(of_audio).unwrap().id;
+        let preset = TuningPreset::Marked;
+        session
+            .edit(&Edit::SetTuningPreset { track, preset })
+            .unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        let tuning = opened.project().track(track).unwrap().tuning();
+        assert_eq!(tuning, Some(preset.tuning()));
+
+        session.undo();
+        assert_eq!(session.project(), &before);
     }
 
     #[test]

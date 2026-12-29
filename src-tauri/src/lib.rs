@@ -30,6 +30,8 @@ pub fn run() -> tauri::Result<()> {
             commands::status,
             commands::source_peaks,
             commands::live_peaks,
+            commands::singing,
+            commands::presets,
             commands::equalizer_curve,
             commands::new_project,
             commands::open_project,

@@ -12,7 +12,9 @@
 use std::f32::consts::PI;
 
 use crate::engine::cleaning::CleanVoice;
-use crate::engine::pitch;
+use crate::engine::{pitch, tuning};
+use crate::model::key::Key;
+use crate::model::tuning::Tuning;
 use crate::model::voice::VoiceChange;
 
 /// The strongest breath, compared with the voice.
@@ -28,6 +30,8 @@ struct Pulse {
 pub struct Analysis {
     pulses: Vec<Pulse>,
     hop: usize,
+    /// Its height every `hop` samples, in hertz, or 0 where there is none.
+    line: Vec<f32>,
     /// How loud the voice is every `hop` samples, or 0 where there is none.
     loudness: Vec<f32>,
 }
@@ -51,8 +55,17 @@ impl Analysis {
         Self {
             pulses: find_pulses(samples, hop, period),
             hop,
+            line,
             loudness,
         }
+    }
+
+    pub fn hop(&self) -> usize {
+        self.hop
+    }
+
+    pub fn line(&self) -> &[f32] {
+        &self.line
     }
 
     fn loudness(&self, position: u64) -> f32 {
@@ -148,10 +161,24 @@ pub struct ChangedVoice {
 }
 
 impl ChangedVoice {
-    pub fn new(voice: CleanVoice, change: VoiceChange) -> Self {
-        let change = change.limited();
+    /// Out of what is turned off, nothing is heard.
+    pub fn new(voice: CleanVoice, change: VoiceChange, tuning: Tuning, key: Option<Key>) -> Self {
+        let change = if change.is_heard() {
+            change.limited()
+        } else {
+            VoiceChange::default()
+        };
         let source = voice.source();
-        let grains = place_grains(source.analysis(), source.frames(), change);
+        let analysis = source.analysis();
+        let tuned = tuning
+            .is_heard()
+            .then(|| tuning::correction(analysis.line(), key, change.pitch, tuning.limited()));
+        let grains = place_grains(
+            analysis,
+            source.frames(),
+            change,
+            &tuned.unwrap_or_default(),
+        );
         let longest = grains.iter().fold(0.0, |most, grain| grain.half.max(most));
         Self {
             voice,
@@ -193,8 +220,13 @@ impl ChangedVoice {
     }
 }
 
-fn place_grains(analysis: &Analysis, frames: u64, change: VoiceChange) -> Vec<Grain> {
-    let ratio = 2.0_f32.powf(change.pitch / 12.0);
+/// `tuned` has the semitones that every moment moves apart from the change.
+fn place_grains(
+    analysis: &Analysis,
+    frames: u64,
+    change: VoiceChange,
+    tuned: &[f32],
+) -> Vec<Grain> {
     let mut grains = Vec::new();
     let mut at = 0.0_f64;
     let mut index = 0;
@@ -211,6 +243,8 @@ fn place_grains(analysis: &Analysis, frames: u64, change: VoiceChange) -> Vec<Gr
         };
         let (step, grain) = match pulse.period {
             Some(period) => {
+                let moment = tuned.get(pulse.at / analysis.hop).copied();
+                let ratio = 2.0_f32.powf((change.pitch + moment.unwrap_or(0.0)) / 12.0);
                 let (step, half) = (period / ratio, period / change.timbre);
                 let grain = Grain {
                     at,
@@ -281,7 +315,12 @@ mod tests {
     fn changed(samples: Vec<f32>, change: VoiceChange) -> Vec<f32> {
         let frames = samples.len() as u64;
         let source = Arc::new(Source::new(samples, 1, RATE));
-        let voice = ChangedVoice::new(CleanVoice::new(source, Cleaning::default()), change);
+        let voice = ChangedVoice::new(
+            CleanVoice::new(source, Cleaning::default()),
+            change,
+            Tuning::default(),
+            None,
+        );
         (0..frames).map(|at| voice.frame(at).0).collect()
     }
 

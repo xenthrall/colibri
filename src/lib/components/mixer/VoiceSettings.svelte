@@ -1,9 +1,10 @@
 <!-- Turns the voice of an audio track into another one. The recording stays. -->
 <script lang="ts">
-  import PowerButton from "$lib/components/mixer/PowerButton.svelte";
+  import EffectSection from "$lib/components/mixer/EffectSection.svelte";
   import Choices from "$lib/components/ui/Choices.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import { studio } from "$lib/studio.svelte";
+  import { chosenIn } from "$lib/track-sound";
   import type { VoiceChange } from "$lib/types";
   import { formatPercent } from "$lib/units";
   import {
@@ -17,30 +18,31 @@
 
   let { track, voice }: { track: number; voice: VoiceChange } = $props();
 
-  /** Moving a control also turns it on, as with the effects. */
   const change = (changes: Partial<VoiceChange>) =>
     studio.editContinuously({
       type: "setVoice",
       track,
-      voice: { ...voice, enabled: true, ...changes },
+      voice: { ...voice, ...changes },
     });
 </script>
 
-<section class="flex flex-col gap-1.5" aria-label="Cambiar la voz">
-  <div class="flex items-center gap-2">
-    <PowerButton
-      name="el cambio de voz"
-      on={voice.enabled}
-      onclick={() => change({ enabled: !voice.enabled })}
+<EffectSection
+  stage="voice"
+  title="Cambiar la voz"
+  name="el cambio de voz"
+  on={voice.enabled}
+  ontoggle={() => change({ enabled: !voice.enabled })}
+>
+  {#snippet starts()}
+    <Choices
+      label="Voces para empezar"
+      options={VOICE_PRESETS}
+      chosen={chosenIn(studio.presets?.voice, voice)}
+      hint={(name) => `Empezar desde «${name}»: cambia el tono, el timbre y el aire`}
+      onchoose={(preset) => studio.edit({ type: "setVoicePreset", track, preset })}
     />
-    <h3 class="font-semibold">Cambiar la voz</h3>
-  </div>
-  <Choices
-    label="Voces para empezar"
-    options={VOICE_PRESETS}
-    hint={(name) => `Empezar desde «${name}»: cambia el tono, el timbre y el aire`}
-    onchoose={(preset) => studio.edit({ type: "setVoicePreset", track, preset })}
-  />
+  {/snippet}
+
   <div class="grid grid-cols-3 gap-3">
     <NamedSlider
       name="Tono"
@@ -76,4 +78,4 @@
       onslide={(air) => change({ air })}
     />
   </div>
-</section>
+</EffectSection>

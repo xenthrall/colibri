@@ -26,4 +26,22 @@ pub mod resample;
 pub mod sequencer;
 pub(crate) mod span;
 pub(crate) mod strum;
+pub(crate) mod tuning;
 pub(crate) mod voice;
+
+/// The average of each value with the ones at its sides.
+fn around(values: &[f32], reach: usize) -> Vec<f32> {
+    let mut sums = Vec::with_capacity(values.len() + 1);
+    let mut sum = 0.0_f64;
+    sums.push(sum);
+    for value in values {
+        sum += f64::from(*value);
+        sums.push(sum);
+    }
+    (0..values.len())
+        .map(|at| {
+            let (from, to) = (at.saturating_sub(reach), (at + reach + 1).min(values.len()));
+            ((sums[to] - sums[from]) / (to - from) as f64) as f32
+        })
+        .collect()
+}

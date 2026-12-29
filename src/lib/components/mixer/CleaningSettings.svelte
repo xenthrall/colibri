@@ -1,7 +1,7 @@
 <!-- Cleans the voice of an audio track. The recording stays. -->
 <script lang="ts">
   import Sparkles from "@lucide/svelte/icons/sparkles";
-  import PowerButton from "$lib/components/mixer/PowerButton.svelte";
+  import EffectSection from "$lib/components/mixer/EffectSection.svelte";
   import NamedSlider from "$lib/components/ui/NamedSlider.svelte";
   import { studio } from "$lib/studio.svelte";
   import type { Cleaning } from "$lib/types";
@@ -18,32 +18,33 @@
     ["evenness", "Emparejar", "Acerca el volumen de las frases bajas y las fuertes"],
   ];
 
-  /** Moving a control also turns it on, as with the effects. */
   const change = (changes: Partial<Cleaning>) =>
-    studio.editContinuously({
-      type: "setCleaning",
-      track,
-      cleaning: { ...cleaning, enabled: true, ...changes },
-    });
+    studio.editContinuously({ type: "setCleaning", track, cleaning: { ...cleaning, ...changes } });
+  const improve = () => studio.edit({ type: "improveVoice", track });
+
+  /** Turning it on has to be heard. */
+  const isEmpty = $derived(REMEDIES.every(([remedy]) => cleaning[remedy] === 0));
 </script>
 
-<section class="flex flex-col gap-1.5" aria-label="Limpiar la voz">
-  <div class="flex items-center gap-2 pr-8">
-    <PowerButton
-      name="la limpieza de voz"
-      on={cleaning.enabled}
-      onclick={() => change({ enabled: !cleaning.enabled })}
-    />
-    <h3 class="font-semibold">Limpiar la voz</h3>
+<EffectSection
+  stage="cleaning"
+  title="Limpiar"
+  name="la limpieza de voz"
+  on={cleaning.enabled}
+  ontoggle={() =>
+    !cleaning.enabled && isEmpty ? improve() : change({ enabled: !cleaning.enabled })}
+>
+  {#snippet aside()}
     <button
       type="button"
-      class="ml-auto flex h-7 items-center gap-1.5 rounded-control bg-raised px-2.5 text-label font-semibold text-muted transition-colors hover:bg-hover hover:text-ink"
+      class="flex h-7 items-center gap-1.5 rounded-control bg-raised px-2.5 text-label font-semibold text-muted transition-colors hover:bg-hover hover:text-ink"
       title="Limpia la voz con ajustes que sirven para casi cualquier toma"
-      onclick={() => studio.edit({ type: "improveVoice", track })}
+      onclick={improve}
     >
       <Sparkles size={14} /> Mejorar voz
     </button>
-  </div>
+  {/snippet}
+
   <div class="grid grid-cols-4 gap-3">
     {#each REMEDIES as [remedy, name, hint] (remedy)}
       <NamedSlider
@@ -59,4 +60,4 @@
       />
     {/each}
   </div>
-</section>
+</EffectSection>

@@ -46,6 +46,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Dónde queda lo que se toca | `studio/playing.rs` |
 | Altura de una voz | `engine/pitch.rs` |
 | Limpiar la voz: ruido, pausas, eses, volumen | `engine/cleaning.rs` |
+| Afinar la voz: notas, vibrato, tonalidad | `engine/tuning.rs` |
 | Cambiar la voz: tono, timbre, volumen, consonantes | `engine/voice.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
 | Eco y reverb sobre ediciones y bucles, final de la canción | `engine/sequencer.rs` |

@@ -114,7 +114,7 @@ pub enum Space {
 }
 
 /// Starting points for the equalizer and the compressor of a track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EffectsPreset {
     /// Nothing at all.
@@ -123,6 +123,10 @@ pub enum EffectsPreset {
     Bass,
     Drums,
     Pad,
+}
+
+impl EffectsPreset {
+    pub const ALL: [Self; 5] = [Self::Clean, Self::Voice, Self::Bass, Self::Drums, Self::Pad];
 }
 
 pub const MIN_FREQUENCY: f32 = 20.0;
@@ -329,8 +333,7 @@ mod tests {
 
     #[test]
     fn everything_that_can_be_chosen_is_inside_the_limits() {
-        use EffectsPreset::{Bass, Clean, Drums, Pad, Voice};
-        for preset in [Clean, Voice, Bass, Drums, Pad] {
+        for preset in EffectsPreset::ALL {
             let mut effects = TrackEffects {
                 echo: 0.3,
                 ..TrackEffects::default()

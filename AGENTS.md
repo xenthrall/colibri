@@ -78,7 +78,7 @@ Código:
 - No hacer commit ni push sin aprobación.
 
 Fuera de alcance por ahora: plugins, MIDI, SoundFont, automatización,
-afinación, nube, cuentas.
+nube, cuentas.
 
 ## Identidad
 

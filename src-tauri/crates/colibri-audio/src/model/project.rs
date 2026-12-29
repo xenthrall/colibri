@@ -15,6 +15,7 @@ use crate::model::instrument::Instrument;
 use crate::model::key::Key;
 use crate::model::pattern::{Pattern, PatternId, PatternKind};
 use crate::model::tempo::{Clock, LoopRegion, Tempo};
+use crate::model::tuning::Tuning;
 use crate::model::voice::VoiceChange;
 use crate::{Error, Result};
 
@@ -64,6 +65,7 @@ pub struct Track {
 pub enum TrackContent {
     Audio {
         cleaning: Cleaning,
+        tuning: Tuning,
         voice: VoiceChange,
         clips: Vec<Clip>,
     },
@@ -105,11 +107,38 @@ impl Track {
         }
     }
 
+    pub fn is_cleaned(&self) -> bool {
+        self.cleaning().is_some_and(Cleaning::is_heard)
+    }
+
+    /// Whether its voice is changed or brought into tune.
+    pub fn is_moved(&self) -> bool {
+        self.voice().is_some_and(VoiceChange::is_heard)
+            || self.tuning().is_some_and(Tuning::is_heard)
+    }
+
     pub fn cleaning_mut(&mut self) -> Result<&mut Cleaning> {
         match &mut self.content {
             TrackContent::Audio { cleaning, .. } => Ok(cleaning),
             TrackContent::Instrument { .. } => {
                 Err(Error::Invalid("Solo se puede limpiar una pista de audio."))
+            }
+        }
+    }
+
+    /// Only an audio track has one.
+    pub fn tuning(&self) -> Option<Tuning> {
+        match &self.content {
+            TrackContent::Audio { tuning, .. } => Some(*tuning),
+            TrackContent::Instrument { .. } => None,
+        }
+    }
+
+    pub fn tuning_mut(&mut self) -> Result<&mut Tuning> {
+        match &mut self.content {
+            TrackContent::Audio { tuning, .. } => Ok(tuning),
+            TrackContent::Instrument { .. } => {
+                Err(Error::Invalid("Solo se puede afinar una pista de audio."))
             }
         }
     }
@@ -390,6 +419,7 @@ impl Project {
             name,
             TrackContent::Audio {
                 cleaning: Cleaning::default(),
+                tuning: Tuning::default(),
                 voice: VoiceChange::default(),
                 clips: Vec::new(),
             },

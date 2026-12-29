@@ -7,7 +7,9 @@ import type {
   Equalizer,
   InputDevice,
   KeyEvent,
+  Presets,
   Settings,
+  Singing,
   Status,
   StudioState,
 } from "./types";
@@ -64,6 +66,10 @@ export async function sourcePeaks(source: string, samplesPerPeak: number): Promi
 export async function livePeaks(): Promise<Int16Array> {
   return new Int16Array(await invoke<ArrayBuffer>("live_peaks"));
 }
+
+/** The notes that were sung in a recording. */
+export const singing = (source: string): Promise<Singing> => invoke("singing", { source });
+export const presets = (): Promise<Presets> => invoke("presets");
 
 /** Decibels at `points` frequencies, from 20 Hz to 20 kHz, equally spaced for
  *  the ear. */

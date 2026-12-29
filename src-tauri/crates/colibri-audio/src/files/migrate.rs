@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 12;
+pub const FORMAT_VERSION: u64 = 13;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -48,6 +48,9 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     }
     if version < 12 {
         add_cleaning(&mut file);
+    }
+    if version < 13 {
+        add_tuning(&mut file);
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)
@@ -117,6 +120,12 @@ fn add_cleaning(file: &mut Value) {
         "evenness": 0.0,
     });
     set_in_audio(file, "cleaning", &nothing);
+}
+
+/// Version 13: voices brought into tune, turned off.
+fn add_tuning(file: &mut Value) {
+    let nothing = json!({ "enabled": false, "amount": 0.8, "quickness": 0.4 });
+    set_in_audio(file, "tuning", &nothing);
 }
 
 fn set_in_audio(file: &mut Value, name: &str, value: &Value) {

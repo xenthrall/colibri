@@ -12,7 +12,7 @@ use std::sync::Arc;
 use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::engine::pitch;
+use crate::engine::{around, pitch};
 use crate::files::source::{Source, frame};
 use crate::model::cleaning::Cleaning;
 
@@ -141,23 +141,6 @@ impl Listened {
             .collect();
         around(&evening, reach / 2)
     }
-}
-
-/// The average of each value with the ones at its sides.
-fn around(values: &[f32], reach: usize) -> Vec<f32> {
-    let mut sums = Vec::with_capacity(values.len() + 1);
-    let mut sum = 0.0_f64;
-    sums.push(sum);
-    for value in values {
-        sum += f64::from(*value);
-        sums.push(sum);
-    }
-    (0..values.len())
-        .map(|at| {
-            let (from, to) = (at.saturating_sub(reach), (at + reach + 1).min(values.len()));
-            ((sums[to] - sums[from]) / (to - from) as f64) as f32
-        })
-        .collect()
 }
 
 /// Decibels every `hop` samples, hearing also the ones at its sides: a low

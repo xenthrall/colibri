@@ -14,9 +14,10 @@ use colibri_audio::files::session::{self, Session};
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::Equalizer;
 use colibri_audio::model::pattern::PatternId;
+use colibri_audio::model::presets::Presets;
 use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Settings;
-use colibri_audio::studio::{State as StudioState, Status, Studio};
+use colibri_audio::studio::{Singing, State as StudioState, Status, Studio};
 use colibri_audio::{files::decode, files::export};
 use colibri_demos::Listed;
 use tauri::ipc::Response;
@@ -92,6 +93,19 @@ pub fn source_peaks(
 #[tauri::command(async)]
 pub fn live_peaks(app: State<'_, App>) -> Response {
     Response::new(app.studio().take_live_peaks())
+}
+
+/// The notes that were sung in a recording.
+#[tauri::command(async)]
+pub fn singing(app: State<'_, App>, source: String) -> Result<Singing> {
+    // The studio is free again before the slow part.
+    let sung = app.studio().sung(&source).map_err(text)?;
+    Ok(sung.singing())
+}
+
+#[tauri::command]
+pub fn presets() -> Presets {
+    Presets::all()
 }
 
 #[tauri::command(async)]

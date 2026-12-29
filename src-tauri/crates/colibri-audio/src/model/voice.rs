@@ -17,7 +17,7 @@ pub struct VoiceChange {
     pub air: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum VoicePreset {
     Feminine,
@@ -55,6 +55,8 @@ impl VoiceChange {
 }
 
 impl VoicePreset {
+    pub const ALL: [Self; 4] = [Self::Feminine, Self::HighFeminine, Self::Deep, Self::Child];
+
     pub fn voice(self) -> VoiceChange {
         let (pitch, timbre, air) = match self {
             VoicePreset::Feminine => (9.0, 1.17, 0.3),

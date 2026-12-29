@@ -231,6 +231,31 @@ export interface Cleaning {
   evenness: number;
 }
 
+/** From 0 to 1. They are explained in `model/tuning.rs`. */
+export interface Tuning {
+  enabled: boolean;
+  amount: number;
+  quickness: number;
+}
+
+export type TuningPreset = "natural" | "marked" | "robot";
+
+/** What was sung in a recording. Places are samples of it. */
+export interface Singing {
+  /** Samples between two values of `line`. */
+  step: number;
+  /** Hundredths of a semitone, or 0 without a voice. */
+  line: number[];
+  notes: { start: number; length: number; pitch: number }[];
+}
+
+/** What each starting point contains. */
+export interface Presets {
+  voice: Record<VoicePreset, VoiceChange>;
+  tuning: Record<TuningPreset, Tuning>;
+  effects: Record<EffectsPreset, TrackEffects>;
+}
+
 /** What each value means is explained in `model/voice.rs`. */
 export interface VoiceChange {
   enabled: boolean;
@@ -307,7 +332,7 @@ export interface Mixer {
 }
 
 export type TrackContent =
-  | { type: "audio"; cleaning: Cleaning; voice: VoiceChange; clips: Clip[] }
+  | { type: "audio"; cleaning: Cleaning; tuning: Tuning; voice: VoiceChange; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
 
 export interface Track {
@@ -506,6 +531,8 @@ export type Edit =
   | { type: "setGuitarPreset"; track: number; preset: GuitarPreset }
   | { type: "setCleaning"; track: number; cleaning: Cleaning }
   | { type: "improveVoice"; track: number }
+  | { type: "setTuning"; track: number; tuning: Tuning }
+  | { type: "setTuningPreset"; track: number; preset: TuningPreset }
   | { type: "setVoice"; track: number; voice: VoiceChange }
   | { type: "setVoicePreset"; track: number; preset: VoicePreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }

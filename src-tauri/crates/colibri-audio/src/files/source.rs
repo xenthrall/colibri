@@ -8,8 +8,6 @@ use crate::engine::cleaning::Listened;
 use crate::engine::resample::resample;
 use crate::engine::voice::Analysis;
 use crate::files::peaks::PeakPyramid;
-use crate::model::cleaning::Cleaning;
-use crate::model::voice::VoiceChange;
 use crate::{Result, files::wav};
 
 /// Loaded audio by file name. `Arc` lets the playback thread share the samples
@@ -82,12 +80,12 @@ impl Source {
             .get_or_init(|| Listened::new(&self.samples, self.channels, self.sample_rate))
     }
 
-    /// Does ahead of time the slow part of what a track asks for.
-    pub fn prepare(&self, cleaning: Cleaning, voice: VoiceChange) {
-        if cleaning.is_heard() {
+    /// Does ahead of time the slow part of cleaning a voice or moving it.
+    pub fn prepare(&self, cleaned: bool, moved: bool) {
+        if cleaned {
             self.listened();
         }
-        if voice.is_heard() {
+        if moved {
             self.analysis();
         }
     }

@@ -10,6 +10,7 @@
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
+  import { activeIn } from "$lib/track-sound";
   import { formatPan, formatVolume, MAX_VOLUME_DB, MIN_VOLUME_DB } from "$lib/units";
   import { TRACK_COLORS, type Track, type TrackColor, type TrackSize } from "$lib/types";
   import EditableName from "$lib/components/ui/EditableName.svelte";
@@ -40,6 +41,7 @@
     track.content.type === "instrument" ? INSTRUMENTS[track.content.instrument.type] : null,
   );
   const showingEditor = $derived(!studio.mixerOpen && studio.editor?.track.id === track.id);
+  const active = $derived(activeIn(track));
   const toggle =
     "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
 
@@ -80,6 +82,13 @@
       onclick={() => studio.edit({ type: "setSoloed", track: track.id, soloed: !track.soloed })}
       >S</ToggleButton
     >
+    <ToggleButton
+      label={`${instrument ? "Efectos" : "Voz y efectos"} de ${track.name}: ${active.join(", ").toLowerCase() || "nada encendido"}`}
+      pressed={active.length > 0}
+      onclick={() => studio.openMixer(track.id)}
+    >
+      <SlidersVertical size={15} />
+    </ToggleButton>
     {#if !instrument}
       <ToggleButton
         label={armed

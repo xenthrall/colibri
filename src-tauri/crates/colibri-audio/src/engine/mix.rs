@@ -225,6 +225,7 @@ impl Part {
         match &track.content {
             TrackContent::Audio {
                 cleaning,
+                tuning,
                 voice,
                 clips,
             } => {
@@ -235,8 +236,9 @@ impl Part {
                     let sound = recorded.entry(&clip.source).or_insert_with(|| {
                         // Clean first, so that the noise does not change its voice.
                         let clean = CleanVoice::new(Arc::clone(source), *cleaning);
-                        if voice.is_heard() {
-                            Recorded::Changed(Arc::new(ChangedVoice::new(clean, *voice)))
+                        if voice.is_heard() || tuning.is_heard() {
+                            let changed = ChangedVoice::new(clean, *voice, *tuning, project.key);
+                            Recorded::Changed(Arc::new(changed))
                         } else {
                             Recorded::InItsVoice(Arc::new(clean))
                         }
@@ -285,6 +287,7 @@ mod tests {
     use crate::files::source::Source;
     use crate::model::cleaning::Cleaning;
     use crate::model::project::Fade;
+    use crate::model::tuning::TuningPreset;
     use crate::model::voice::VoicePreset;
     use crate::testing;
 
@@ -369,6 +372,7 @@ mod tests {
         project.tracks[0].audio_clips_mut().unwrap()[0].length = 20_000;
         let original = Mix::new(&project, &bank);
         *project.tracks[0].voice_mut().unwrap() = VoicePreset::Feminine.voice();
+        *project.tracks[0].tuning_mut().unwrap() = TuningPreset::Marked.tuning();
         *project.tracks[0].cleaning_mut().unwrap() = Cleaning::IMPROVED;
         let mix = Mix::new(&project, &bank);
         assert_eq!(mix.length(), original.length());

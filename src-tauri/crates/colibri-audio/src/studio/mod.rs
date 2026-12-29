@@ -21,17 +21,17 @@ use crate::engine::metronome::Metronome;
 use crate::engine::mix::{Mix, db_to_gain};
 use crate::engine::player::{Player, Start};
 use crate::engine::sequencer::Plan;
+pub use crate::engine::tuning::Singing;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
-use crate::model::cleaning::Cleaning;
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
+use crate::model::key::Key;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
-use crate::model::voice::VoiceChange;
 use crate::settings::Settings;
 use crate::{Error, Result};
 
@@ -64,15 +64,28 @@ pub struct Studio {
 /// See [`Studio::voice_work`].
 pub struct VoiceWork {
     recordings: Vec<Arc<Source>>,
-    cleaning: Cleaning,
-    voice: VoiceChange,
+    cleaned: bool,
+    moved: bool,
 }
 
 impl VoiceWork {
     pub fn run(self) {
         for recording in self.recordings {
-            recording.prepare(self.cleaning, self.voice);
+            recording.prepare(self.cleaned, self.moved);
         }
+    }
+}
+
+/// A recording whose notes are wanted. Finding them can be slow, so it does not
+/// need the studio.
+pub struct Sung {
+    recording: Arc<Source>,
+    key: Option<Key>,
+}
+
+impl Sung {
+    pub fn singing(&self) -> Singing {
+        Singing::new(self.recording.analysis(), self.key)
     }
 }
 
@@ -193,13 +206,22 @@ impl Studio {
     }
 
     pub fn source_peaks(&self, source: &str, samples_per_peak: u32) -> Result<Vec<u8>> {
-        let session = self.session.as_ref().ok_or(Error::NoProject)?;
-        let source = session
-            .bank()
-            .audio
-            .get(source)
-            .ok_or_else(|| Error::UnknownSource(source.into()))?;
+        let source = self.source(source)?;
         Ok(peaks::to_bytes(source.peaks().level(samples_per_peak)?))
+    }
+
+    pub fn sung(&self, source: &str) -> Result<Sung> {
+        let project = self.session.as_ref().ok_or(Error::NoProject)?.project();
+        Ok(Sung {
+            recording: Arc::clone(self.source(source)?),
+            key: project.key,
+        })
+    }
+
+    fn source(&self, name: &str) -> Result<&Arc<Source>> {
+        let session = self.session.as_ref().ok_or(Error::NoProject)?;
+        let source = session.bank().audio.get(name);
+        source.ok_or_else(|| Error::UnknownSource(name.into()))
     }
 
     /// The drawing of an equalizer: decibels at `points` frequencies.
@@ -298,19 +320,22 @@ impl Studio {
     /// What an edit of a voice needs from its recordings. It is slow, so it is
     /// done apart: everything else does not have to wait.
     pub fn voice_work(&self, edit: &Edit) -> Option<VoiceWork> {
-        let (track, cleaning, voice) = match *edit {
-            Edit::SetCleaning { track, cleaning } => (track, cleaning, VoiceChange::default()),
-            Edit::ImproveVoice { track } => (track, Cleaning::IMPROVED, VoiceChange::default()),
-            Edit::SetVoice { track, voice } => (track, Cleaning::default(), voice),
-            Edit::SetVoicePreset { track, preset } => (track, Cleaning::default(), preset.voice()),
+        let (track, cleaned, moved) = match *edit {
+            Edit::SetCleaning { track, cleaning } => (track, cleaning.is_heard(), false),
+            Edit::ImproveVoice { track } => (track, true, false),
+            Edit::SetTuning { track, tuning } => (track, false, tuning.is_heard()),
+            Edit::SetVoice { track, voice } => (track, false, voice.is_heard()),
+            Edit::SetTuningPreset { track, .. } | Edit::SetVoicePreset { track, .. } => {
+                (track, false, true)
+            }
             _ => return None,
         };
         let session = self.session.as_ref()?;
         let track = session.project().track(track).ok()?;
         Some(VoiceWork {
             recordings: session.sources_of(track).cloned().collect(),
-            cleaning,
-            voice,
+            cleaned,
+            moved,
         })
     }
 

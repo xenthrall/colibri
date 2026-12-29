@@ -22,6 +22,7 @@ use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
 use crate::model::strumming::Strumming;
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
+use crate::model::tuning::{Tuning, TuningPreset};
 use crate::model::voice::{VoiceChange, VoicePreset};
 use crate::{Error, Result};
 
@@ -265,6 +266,14 @@ pub enum Edit {
     ImproveVoice {
         track: TrackId,
     },
+    SetTuning {
+        track: TrackId,
+        tuning: Tuning,
+    },
+    SetTuningPreset {
+        track: TrackId,
+        preset: TuningPreset,
+    },
     SetVoice {
         track: TrackId,
         voice: VoiceChange,
@@ -329,6 +338,7 @@ impl Edit {
             Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
             Edit::SetGuitar { track, .. } => Some(format!("guitar {track}")),
             Edit::SetCleaning { track, .. } => Some(format!("cleaning {track}")),
+            Edit::SetTuning { track, .. } => Some(format!("tuning {track}")),
             Edit::SetVoice { track, .. } => Some(format!("voice {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
@@ -369,6 +379,8 @@ impl Edit {
                 | Edit::SetGuitarPreset { .. }
                 | Edit::SetCleaning { .. }
                 | Edit::ImproveVoice { .. }
+                | Edit::SetTuning { .. }
+                | Edit::SetTuningPreset { .. }
                 | Edit::SetVoice { .. }
                 | Edit::SetVoicePreset { .. }
                 | Edit::SetEqualizer { .. }
@@ -525,6 +537,12 @@ impl Edit {
             }
             Edit::ImproveVoice { track } => {
                 *project.track_mut(track)?.cleaning_mut()? = Cleaning::IMPROVED;
+            }
+            Edit::SetTuning { track, tuning } => {
+                *project.track_mut(track)?.tuning_mut()? = tuning.limited();
+            }
+            Edit::SetTuningPreset { track, preset } => {
+                *project.track_mut(track)?.tuning_mut()? = preset.tuning();
             }
             Edit::SetVoice { track, voice } => {
                 *project.track_mut(track)?.voice_mut()? = voice.limited();
@@ -806,9 +824,16 @@ mod tests {
             {"enabled":true,"noise":7,"gaps":-1,"hiss":0.5,"evenness":0.2}}"#,
         )
         .unwrap();
+        edit(r#"{"type":"setTuningPreset","track":2,"preset":"robot"}"#).unwrap();
+        edit(r#"{"type":"setTuning","track":2,"tuning":{"enabled":true,"amount":5,"quickness":0.5}}"#)
+            .unwrap();
+        assert!(edit(r#"{"type":"setTuningPreset","track":1,"preset":"natural"}"#).is_err());
+
         let cleaning = project.track(2).unwrap().cleaning().unwrap();
         assert_eq!((cleaning.noise, cleaning.gaps), (1.0, 0.0));
         assert_eq!((cleaning.hiss, cleaning.evenness), (0.5, 0.2));
+        let tuning = project.track(2).unwrap().tuning().unwrap();
+        assert_eq!((tuning.amount, tuning.quickness), (1.0, 0.5));
     }
 
     #[test]
