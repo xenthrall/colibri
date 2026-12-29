@@ -1,0 +1,37 @@
+[workspace]
+members = ["crates/colibri-audio"]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Jhon Tequia"]
+edition = "2024"
+license = "MIT"
+
+[package]
+name = "colibri"
+description = "Colibrí: estudio de producción musical"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the library name different from the binary name.
+name = "colibri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+colibri-audio = { path = "crates/colibri-audio" }
+tauri = { version = "2", features = [] }
+
+# Audio code is unusably slow without optimizations, even while developing.
+[profile.dev.package.colibri-audio]
+opt-level = 2
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans/wght.css";
+@import "@fontsource-variable/outfit/wght.css";
+@import "@fontsource-variable/martian-mono/wdth.css";
+@import "./lib/styles/tokens.css";
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-night);
+    color: var(--color-cream);
+    color-scheme: dark;
+    font-size: 16px;
+    user-select: none;
+    cursor: default;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-violet-bright);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-color: var(--color-control) transparent;
+  }
+}
+
+/* Digits never move: fixed width and slightly condensed. */
+@utility digits {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-stretch: 80%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

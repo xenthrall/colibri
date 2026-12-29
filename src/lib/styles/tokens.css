@@ -1,0 +1,70 @@
+/*
+ * Colibrí's visual system. Every color, size, radius and font of the
+ * interface comes from here. Tailwind turns these variables into utilities:
+ * `--color-panel` becomes `bg-panel`, `text-panel`, `border-panel`...
+ */
+@theme static {
+  /* Only our own palette exists; Tailwind's default colors are removed. */
+  --color-*: initial;
+
+  /* Surfaces: a violet night, from the back to the front. */
+  --color-night: #0b0216;
+  --color-panel: #130722;
+  --color-raised: #1f1035;
+  --color-hover: #2c1949;
+  --color-line: #2b1a43;
+  --color-control: #7a639c;
+
+  /* Text: the warm cream of the logo. */
+  --color-cream: #fde8d8;
+  --color-muted: #bdacd0;
+  --color-faint: #9683ad;
+
+  /* Accents with a single meaning each. */
+  --color-violet: #8a2be2; /* Main actions. */
+  --color-violet-bright: #b98aff; /* Focus and active controls. */
+  --color-violet-dim: #3d1674;
+  --color-magenta: #ff45b5; /* Selection. */
+  --color-rec: #ff3b3b; /* Only for recording and clipping. */
+  --color-rec-dim: #3b0d1a;
+
+  /* The hummingbird's feathers. None is close to red, magenta or violet. */
+  --color-track-gold: #ffb52e;
+  --color-track-sky: #3f9dff;
+  --color-track-leaf: #4cc566;
+  --color-track-teal: #22c3c0;
+  --color-track-tangerine: #ff8b3d;
+  --color-track-lime: #c2d935;
+
+  /* The ring around the bird. */
+  --gradient-ring: linear-gradient(90deg, #5b3df0, #8a2be2 35%, #f0249a 65%, #5b3df0);
+
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-display: "Outfit Variable", var(--font-sans);
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
+
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-clock: 2.125rem;
+  --text-clock--line-height: 1;
+
+  --spacing: 0.25rem;
+  --radius-clip: 5px;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  --topbar-height: 5.5rem;
+  --statusbar-height: 2.5rem;
+  --ruler-height: 2.25rem;
+  --track-height: 6.75rem;
+  --track-header-width: 15.5rem;
+  --duration-quick: 140ms;
+}

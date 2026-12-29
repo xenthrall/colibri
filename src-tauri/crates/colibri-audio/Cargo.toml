@@ -1,0 +1,13 @@
+[package]
+name = "colibri-audio"
+description = "Motor de audio y modelo de proyecto de Colibrí (sin depender de Tauri)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
