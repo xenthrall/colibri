@@ -337,8 +337,17 @@ export interface Mixer {
   reverb: Reverb;
 }
 
+/** One of the times that a part was recorded. What is heard are the clips. */
+export interface KeptTake {
+  id: number;
+  source: string;
+  timelineStart: number;
+  sourceStart: number;
+  length: number;
+}
+
 export type TrackContent =
-  | { type: "audio"; cleaning: Cleaning; tuning: Tuning; voice: VoiceChange; choir: Choir; clips: Clip[] }
+  | { type: "audio"; cleaning: Cleaning; tuning: Tuning; voice: VoiceChange; choir: Choir; takes: KeptTake[]; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
 
 export interface Track {
@@ -598,6 +607,8 @@ export type Edit =
   | { type: "setGuitar"; track: number; guitar: Guitar }
   | { type: "setGuitarPreset"; track: number; preset: GuitarPreset }
   | { type: "setCleaning"; track: number; cleaning: Cleaning }
+  | { type: "useTake"; track: number; take: number; from: number; to: number }
+  | { type: "deleteTake"; track: number; take: number }
   | { type: "improveVoice"; track: number }
   | { type: "setTuning"; track: number; tuning: Tuning }
   | { type: "setTuningPreset"; track: number; preset: TuningPreset }

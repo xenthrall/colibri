@@ -33,6 +33,7 @@ import type {
   Track,
   Transport,
 } from "./types";
+import { takesOf } from "./takes";
 
 export const MIN_ZOOM = 4;
 export const MAX_ZOOM = 1200;
@@ -227,11 +228,14 @@ class Studio {
   length = $derived.by(() => {
     const ends = (this.project?.tracks ?? []).flatMap(({ content }) =>
       content.type === "audio"
-        ? content.clips.map((clip) => clip.timelineStart + clip.length)
+        ? [...content.clips, ...content.takes].map((clip) => clip.timelineStart + clip.length)
         : content.clips.map((clip) => (clip.start + clip.length) * this.samplesPerTick),
     );
     return Math.max(0, ...ends, this.take ? this.take.timelineStart + this.take.length : 0);
   });
+
+  /** The tracks that show their takes. */
+  openTakes = $state.raw<number[]>([]);
 
   private recorded = new LivePeaks();
   private clippedAt = -Infinity;
@@ -307,11 +311,31 @@ class Studio {
       this.openIds = null;
       this.lastIds = null;
       this.wantedChannel = null;
+      this.openTakes = [];
       this.cursor = 0;
+    } else {
+      this.showNewTakes(state);
     }
     this.state = state;
     this.wakePolling();
   }
+
+  /** The first time that a part has several takes, they are shown. */
+  private showNewTakes({ project }: StudioState) {
+    for (const track of project?.tracks ?? []) {
+      const before = this.project?.tracks.find(({ id }) => id === track.id);
+      if (before && takesOf(before).length === 0 && takesOf(track).length > 0) {
+        this.openTakes = [...this.openTakes, track.id];
+      }
+    }
+  }
+
+  toggleTakes = (track: number) => {
+    const open = this.openTakes.includes(track);
+    this.openTakes = open
+      ? this.openTakes.filter((id) => id !== track)
+      : [...this.openTakes, track];
+  };
 
   /** Runs a command and shows its result. Returns whether it worked. */
   private async run(command: () => Promise<StudioState | null>): Promise<boolean> {

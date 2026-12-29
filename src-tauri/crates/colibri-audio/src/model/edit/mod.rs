@@ -6,6 +6,7 @@
 mod audio_clips;
 mod clips;
 mod patterns;
+pub(crate) mod takes;
 mod tracks;
 
 pub use patterns::NewInstrument;
@@ -21,7 +22,7 @@ use crate::model::instrument::{DrumPreset, DrumSound, Instrument};
 use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
 use crate::model::piano::{Piano, PianoPreset};
-use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
+use crate::model::project::{ClipId, Fade, Project, TakeId, TrackColor, TrackId};
 use crate::model::strumming::Strumming;
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
@@ -127,6 +128,17 @@ pub enum Edit {
     SetFadeOut {
         clip: ClipId,
         length: u64,
+    },
+    /// Makes a take be what is heard between two places of the timeline.
+    UseTake {
+        track: TrackId,
+        take: TakeId,
+        from: u64,
+        to: u64,
+    },
+    DeleteTake {
+        track: TrackId,
+        take: TakeId,
     },
 
     /// The clips that work in ticks: patterns. The first one placed lasts as
@@ -473,6 +485,13 @@ impl Edit {
                 let clip = audio_clips::find(project, clip)?;
                 clip.fade_out = Fade::new(length.min(clip.length));
             }
+            Edit::UseTake {
+                track,
+                take,
+                from,
+                to,
+            } => takes::choose(project, sources, track, take, from, to)?,
+            Edit::DeleteTake { track, take } => takes::delete(project, track, take)?,
 
             Edit::AddPatternClip {
                 track,

@@ -73,6 +73,8 @@ impl Studio {
             source_start: 0,
         };
         let path = session.audio_folder().join(&take.file);
+        self.return_to = take.timeline_start;
+        let session = self.session()?;
         session.write_take(&take)?;
 
         if let Err(error) = self.start_take(path) {
@@ -82,7 +84,6 @@ impl Studio {
             self.session()?.discard_take(&take);
             return Err(error);
         }
-        self.return_to = self.position;
         self.take = Some(ActiveTake {
             take,
             aligned: false,

@@ -2,13 +2,12 @@
   import { t } from "$lib/i18n/index.svelte";
   import { ClipDrag, limitRows } from "$lib/clip-drag.svelte";
   import { createMagnet, dragClip, editFor, visibleLength, type DragMode } from "$lib/dragging";
-  import { getPeaks, levelFor } from "$lib/peaks";
   import { getSinging } from "$lib/singing";
   import { studio } from "$lib/studio.svelte";
   import { formatLength } from "$lib/time";
   import type { Clip, Fade, Project, Singing, Track } from "$lib/types";
   import SungNotes from "$lib/components/timeline/SungNotes.svelte";
-  import Waveform from "$lib/components/timeline/Waveform.svelte";
+  import SourceWave from "$lib/components/timeline/SourceWave.svelte";
 
   interface Props {
     clip: Clip;
@@ -62,25 +61,8 @@
   const selected = $derived(studio.selectedClipId === savedClip.id);
   const name = $derived(clip.source.replace(/\.wav$/, ""));
 
-  const density = window.devicePixelRatio || 1;
-  const level = $derived(levelFor(1 / (pixelsPerSample * density)));
   const source = $derived(savedClip.source);
-  let loaded = $state.raw<{ peaks: Int16Array; level: number } | null>(null);
-  let failed = $state(false);
-
-  $effect(() => {
-    const wanted = level;
-    let current = true;
-    getPeaks(source, wanted).then(
-      (peaks) => {
-        if (!current) return;
-        loaded = { peaks, level: wanted };
-        failed = false;
-      },
-      () => (failed = current),
-    );
-    return () => (current = false);
-  });
+  let missing = $state(false);
 
   const tuned = $derived(track.content.type === "audio" && track.content.tuning.enabled);
   let singing = $state.raw<Singing | null>(null);
@@ -140,18 +122,9 @@
   onpointercancel={() => drag.cancel()}
 >
   <span class="clip-content inset-x-0">
-    {#if to > from && loaded}
-      <span class={{ "opacity-30": singing }}>
-        <Waveform
-          peaks={loaded.peaks}
-          samplesPerPeak={loaded.level}
-          {clip}
-          {pixelsPerSample}
-          {from}
-          {to}
-        />
-      </span>
-    {/if}
+    <span class={{ "opacity-30": singing }}>
+      <SourceWave {source} bind:missing {clip} {pixelsPerSample} {from} {to} />
+    </span>
     {#if to > from && singing?.notes.length}
       <SungNotes {singing} {clip} {pixelsPerSample} {from} {to} />
     {/if}
@@ -173,7 +146,7 @@
     <path d={`M0 0 1 ${fadeLine(clip.fadeOut)}`} />
   </svg>
   <span class="clip-name">
-    {failed ? t.timeline.missingAudio(name) : name}
+    {missing ? t.timeline.missingAudio(name) : name}
   </span>
 
   {@render handle("trimStart", "clip-edge left-0", t.timeline.trimStart, "")}

@@ -27,6 +27,8 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   abrir un proyecto el micrófono sigue apagado. Se arma una sola a la vez.
 - **Las tomas se alinean solas** con las marcas de tiempo de los dispositivos
   (`align` en `studio/recording.rs`). La corrección manual se suma a eso.
+- **Grabar encima reemplaza, no suma.** Antes se oían las dos voces a la vez. Para sumar
+  una voz se usa otra pista. Lo anterior queda guardado como toma.
 - **Nada de lo grabado se borra**: el sobrante del inicio queda escondido en el
   clip.
 

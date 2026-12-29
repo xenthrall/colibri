@@ -23,7 +23,19 @@ final. `src/lib/music.ts` repite la cuenta con decimales solo para dibujar.
 - `audio`: clips que apuntan a un archivo de `audio/`, cómo se limpia
   (`cleaning`), cómo se afina (`tuning`), cómo cambia su voz (`voice`) y quién la
   acompaña (`choir`).
+- `audio` también guarda `takes`: las veces que se grabó una misma parte. **Lo que se oye
+  son los clips**, no las tomas.
 - `instrument`: un instrumento con sus ajustes y clips que apuntan a un patrón.
+
+Una toma (`KeptTake`) solo dice qué archivo es y dónde va. `model/edit/takes.rs` las usa:
+
+- Grabar encima de algo guarda como tomas lo que había y lo nuevo, y suena lo nuevo. Si
+  no hay nada debajo, solo se crea un clip y no hay tomas.
+- `UseTake` recorta los clips de esa parte y pone un clip de la toma. Donde se unen dos
+  trozos se cruzan durante 10 ms. Los trozos seguidos de una misma toma quedan en un clip.
+- Una toma no sabe nada de los clips. Un clip es «de» una toma si usa el mismo archivo en
+  el mismo lugar, así que uno que se movió deja de serlo.
+- Borrar una toma no cambia lo que suena, y su archivo sigue en `audio/`.
 
 Un clip de patrón guarda `offset`: en qué punto del patrón empieza. Si dura más
 que el patrón, este se repite.

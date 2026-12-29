@@ -71,6 +71,10 @@ La música ocupa la pantalla; los controles, lo mínimo:
   tiene además un acceso en las barras. Mientras está abierta, los atajos no actúan.
 - **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
   opción tiene también su atajo.
+- **Tomas** (`TakeRows`): una fila por toma debajo de su pista, que se abre y se cierra
+  desde la cabecera. Arrastrar sobre una elige ese trozo; un clic, la parte hasta donde algo
+  empieza o termina (`partAt`, en `takes.ts`); Enter, la parte donde está el cursor. No usa
+  el imán: las palabras no caen en la rejilla.
 - **Pistas** en tres alturas (`trackSize`). En la normal, los valores de volumen y
   paneo se ven al usarlos; en la compacta no hay deslizadores.
 

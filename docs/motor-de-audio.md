@@ -116,7 +116,8 @@ callback no lo toca.
 El micrófono se abre al armar la pista. La toma se alinea sola comparando cuándo se
 oyó la posición inicial con cuándo entró la primera muestra (`align` en
 `studio/recording.rs`). El sobrante queda escondido en el clip, no se borra. La
-cuenta de entrada dura un compás y al grabar se ignora el bucle.
+cuenta de entrada dura un compás y al grabar se ignora el bucle. La pista que se graba
+calla desde donde empieza la toma, para no oír la anterior debajo.
 
 ## Limpiar la voz
 

@@ -24,6 +24,8 @@ const NOT_AN_INSTRUMENT: Error = Error::TrackIsAudio;
 
 pub type ClipId = u64;
 pub type TrackId = u64;
+/// Only means something inside its track.
+pub type TakeId = u64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,6 +70,8 @@ pub enum TrackContent {
         tuning: Tuning,
         voice: VoiceChange,
         choir: Choir,
+        /// Several recordings of the same part. What is heard are the clips.
+        takes: Vec<KeptTake>,
         clips: Vec<Clip>,
     },
     Instrument {
@@ -82,6 +86,20 @@ impl Track {
             TrackContent::Audio { clips, .. } => clips,
             TrackContent::Instrument { .. } => &[],
         }
+    }
+
+    pub fn takes(&self) -> &[KeptTake] {
+        match &self.content {
+            TrackContent::Audio { takes, .. } => takes,
+            TrackContent::Instrument { .. } => &[],
+        }
+    }
+
+    /// The files of everything that was recorded or imported in it, heard or
+    /// not.
+    pub fn recordings(&self) -> impl Iterator<Item = &String> {
+        let heard = self.audio_clips().iter().map(|clip| &clip.source);
+        heard.chain(self.takes().iter().map(|take| &take.source))
     }
 
     pub fn pattern_clips(&self) -> &[PatternClip] {
@@ -236,6 +254,51 @@ pub struct Clip {
     pub fade_out: Fade,
 }
 
+/// One of the times that a part was recorded, in its place of the timeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptTake {
+    pub id: TakeId,
+    pub source: String,
+    pub timeline_start: u64,
+    pub source_start: u64,
+    pub length: u64,
+}
+
+impl KeptTake {
+    /// Without a number yet.
+    pub fn of(clip: &Clip) -> Self {
+        Self {
+            id: 0,
+            source: clip.source.clone(),
+            timeline_start: clip.timeline_start,
+            source_start: clip.source_start,
+            length: clip.length,
+        }
+    }
+
+    pub fn clip(self, id: ClipId) -> Clip {
+        Clip {
+            id,
+            source: self.source,
+            timeline_start: self.timeline_start,
+            source_start: self.source_start,
+            length: self.length,
+            fade_in: Fade::default(),
+            fade_out: Fade::default(),
+        }
+    }
+
+    pub fn timeline_end(&self) -> u64 {
+        self.timeline_start + self.length
+    }
+
+    /// Where its source would begin in the timeline.
+    pub fn shift(&self) -> i128 {
+        i128::from(self.timeline_start) - i128::from(self.source_start)
+    }
+}
+
 /// A pattern placed on the timeline, repeated until the clip is full.
 /// Everything in ticks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -302,6 +365,11 @@ impl Clip {
     /// First timeline position after the clip.
     pub fn timeline_end(&self) -> u64 {
         self.timeline_start + self.length
+    }
+
+    /// Where its source would begin in the timeline.
+    pub fn shift(&self) -> i128 {
+        i128::from(self.timeline_start) - i128::from(self.source_start)
     }
 
     /// First source position after the region used by the clip.
@@ -423,6 +491,7 @@ impl Project {
                 tuning: Tuning::default(),
                 voice: VoiceChange::default(),
                 choir: Choir::default(),
+                takes: Vec::new(),
                 clips: Vec::new(),
             },
         )

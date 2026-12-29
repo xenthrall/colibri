@@ -20,6 +20,7 @@
   import LoopRegion from "$lib/components/timeline/LoopRegion.svelte";
   import PatternClipView from "$lib/components/timeline/PatternClipView.svelte";
   import LiveClip from "$lib/components/timeline/LiveClip.svelte";
+  import TakeRows from "$lib/components/timeline/TakeRows.svelte";
   import Ruler from "$lib/components/timeline/Ruler.svelte";
   import TextButton from "$lib/components/ui/TextButton.svelte";
   import TrackHeader from "$lib/components/timeline/TrackHeader.svelte";
@@ -304,6 +305,16 @@
             {/if}
           </div>
         </div>
+        {#if track.content.type === "audio" && studio.openTakes.includes(track.id)}
+          <TakeRows
+            {track}
+            takes={track.content.takes}
+            clips={track.content.clips}
+            {pixelsPerSample}
+            {visibleFrom}
+            {visibleTo}
+          />
+        {/if}
       {/each}
       <div
         class={["playhead", { recording: studio.isRecording }]}

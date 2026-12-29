@@ -55,6 +55,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Guardar, recuperar, abrir versiones anteriores | `files/session.rs` |
 | Códigos de error y nombres que da la interfaz | `error.rs`, `model/edit/patterns.rs` |
 | Que cada código tenga su frase | `src-tauri/tests/phrases.rs` |
+| Varias tomas: elegir partes, uniones sin chasquidos | `model/edit/takes.rs` |
 | Alineación de tomas | `studio/recording.rs` |
 
 Todo lo nuevo que suene se prueba también con bloques de 64, 256 y 1024 muestras.

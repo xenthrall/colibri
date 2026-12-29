@@ -740,6 +740,19 @@ export const en: Texts = {
     breathHint: "Air that goes along with the voice",
   },
 
+  takes: {
+    name: (take) => `Take ${take}`,
+    of: (track) => `Takes of ${track}`,
+    show: (count, track) =>
+      count === 1 ? `Show the kept take of ${track}` : `Show the ${count} takes of ${track}`,
+    hide: (track) => `Hide the takes of ${track}`,
+    label: (take) => `Take ${take}. Press Enter to hear it in the part where the playhead is`,
+    hint: "Drag to hear that piece. A click chooses the whole part",
+    useWhole: (take) => `Use all of take ${take}`,
+    delete: (take) =>
+      `Remove take ${take} from the list. What is heard of it stays in the track`,
+  },
+
   choir: {
     title: "Backing vocals",
     name: "backing vocals",
@@ -904,6 +917,8 @@ export const en: Texts = {
     noteOutside: "That note is outside the pattern.",
     tooManyNotes: "Those are too many notes for one pattern.",
     cursorOutsideClip: "Put the playhead inside the clip to split it.",
+    unknownTake: "That take no longer exists.",
+    takeNotThere: "That take has no sound in that part.",
     loopTooShort: "The loop is too short.",
     emptyName: "The name cannot be empty.",
     invalidBars: "A pattern lasts 1, 2, 4 or 8 bars.",

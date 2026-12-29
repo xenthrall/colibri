@@ -6,11 +6,13 @@
   import FileMusic from "@lucide/svelte/icons/file-music";
   import Guitar from "@lucide/svelte/icons/guitar";
   import KeyboardMusic from "@lucide/svelte/icons/keyboard-music";
+  import Layers from "@lucide/svelte/icons/layers";
   import Piano from "@lucide/svelte/icons/piano";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { entriesOf, t } from "$lib/i18n/index.svelte";
   import { studio } from "$lib/studio.svelte";
+  import { takesOf } from "$lib/takes";
   import { activeIn } from "$lib/track-sound";
   import { formatPan, formatVolume, MAX_VOLUME_DB, MIN_VOLUME_DB } from "$lib/units";
   import type { Track, TrackSize } from "$lib/types";
@@ -43,6 +45,8 @@
   );
   const showingEditor = $derived(studio.editorShown && studio.editor?.track.id === track.id);
   const active = $derived(activeIn(track));
+  const takes = $derived(takesOf(track));
+  const showingTakes = $derived(studio.openTakes.includes(track.id));
   const toggle =
     "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
 
@@ -93,6 +97,15 @@
     >
       <SlidersVertical size={15} />
     </ToggleButton>
+    {#if takes.length > 0}
+      <ToggleButton
+        label={showingTakes ? t.takes.hide(track.name) : t.takes.show(takes.length, track.name)}
+        pressed={showingTakes}
+        onclick={() => studio.toggleTakes(track.id)}
+      >
+        <Layers size={15} />
+      </ToggleButton>
+    {/if}
     {#if !instrument}
       <ToggleButton
         label={armed ? t.timeline.armed(track.name) : t.timeline.arm(track.name)}

@@ -19,7 +19,9 @@ interface Drag<Clip> {
   x: number;
   y: number;
   scrollLeft: number;
-  laneHeight: number;
+  /** Top of each lane. Between two there may be the takes of a track. */
+  tops: number[];
+  row: number;
   /** What is shown. `null` until the pointer really moves. */
   clip: Clip | null;
   rows: number;
@@ -36,7 +38,7 @@ export class ClipDrag<Clip> {
   clip = $derived(this.drag?.clip ?? null);
   rows = $derived(this.drag?.rows ?? 0);
   /** Vertical distance, in pixels, to the track where it would land. */
-  offsetY = $derived(this.rows * (this.drag?.laneHeight ?? 0));
+  offsetY = $derived(this.drag ? distance(this.drag, this.rows) : 0);
 
   constructor(private options: Options<Clip>) {}
 
@@ -47,12 +49,15 @@ export class ClipDrag<Clip> {
     if (!this.options.canDrag()) return;
 
     event.currentTarget.setPointerCapture(event.pointerId);
+    const timeline = event.currentTarget.closest(".timeline");
+    const lanes = [...(timeline?.querySelectorAll(".lane") ?? [])];
     this.drag = {
       mode,
       x: event.clientX,
       y: event.clientY,
       scrollLeft: scrollLeftOf(event),
-      laneHeight: event.currentTarget.closest<HTMLElement>(".lane")?.offsetHeight ?? 1,
+      tops: lanes.map((lane) => lane.getBoundingClientRect().top),
+      row: lanes.findIndex((lane) => lane.contains(event.currentTarget)),
       clip: null,
       rows: 0,
     };
@@ -66,7 +71,7 @@ export class ClipDrag<Clip> {
     const dy = event.clientY - drag.y;
     if (!drag.clip && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
 
-    const rows = drag.mode === "move" ? Math.round(dy / drag.laneHeight) : 0;
+    const rows = drag.mode === "move" ? closestRow(drag, dy) : 0;
     this.drag = {
       ...drag,
       clip: this.options.preview(drag.mode, dx, event.altKey),
@@ -87,6 +92,17 @@ export class ClipDrag<Clip> {
   cancel() {
     this.drag = null;
   }
+}
+
+/** Pixels from the lane of the clip to another one, counted from it. */
+function distance({ tops, row }: { tops: number[]; row: number }, rows: number): number {
+  return (tops[row + rows] ?? tops[row]) - tops[row];
+}
+
+function closestRow(drag: { tops: number[]; row: number }, dy: number): number {
+  const rows = drag.tops.map((_, index) => index - drag.row);
+  const away = (rows: number) => Math.abs(distance(drag, rows) - dy);
+  return rows.reduce((best, next) => (away(next) < away(best) ? next : best), 0);
 }
 
 function scrollLeftOf(event: ClipEvent): number {

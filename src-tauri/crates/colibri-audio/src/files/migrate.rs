@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 14;
+pub const FORMAT_VERSION: u64 = 15;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -50,6 +50,10 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     }
     if version < 14 {
         add_choir(&mut file);
+    }
+    if version < 15 {
+        // Version 15: several recordings of the same part.
+        set_in_audio(&mut file, "takes", &json!([]));
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)

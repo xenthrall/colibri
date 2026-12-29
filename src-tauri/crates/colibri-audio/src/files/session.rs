@@ -21,9 +21,10 @@ use crate::files::source::{Source, Sources};
 use crate::instruments::drum_kit;
 use crate::instruments::melodic::Melodic;
 use crate::model::edit::Edit;
+use crate::model::edit::takes;
 use crate::model::history::History;
 use crate::model::instrument::Instrument;
-use crate::model::project::{Clip, Fade, Project, Track, TrackId};
+use crate::model::project::{Clip, Fade, KeptTake, Project, Track, TrackId};
 use crate::{Action, Error, Notice, Result, files::decode, files::wav};
 
 const PROJECT_FILE: &str = "project.json";
@@ -253,15 +254,13 @@ impl Session {
             std::thread::spawn(move || source.prepare(cleaned, moved));
         }
         self.bank.audio.insert(take.file.clone(), source);
-        self.change(None, |project, _| {
-            let clip = Clip {
-                id: project.next_clip_id(),
+        self.change(None, |project, sources| {
+            let recorded = KeptTake {
+                id: 0,
                 source: take.file.clone(),
                 timeline_start: take.timeline_start,
                 source_start: take.source_start,
                 length,
-                fade_in: Fade::default(),
-                fade_out: Fade::default(),
             };
             let track = match project.track_mut(take.track) {
                 Ok(track) => track.id,
@@ -270,8 +269,7 @@ impl Session {
                     project.add_track(name.into())
                 }
             };
-            project.track_mut(track)?.audio_clips_mut()?.push(clip);
-            Ok(())
+            takes::record(project, sources, track, recorded)
         })?;
         // The clip has to be on disk before forgetting about the recording.
         self.autosave()?;
@@ -323,17 +321,19 @@ impl Session {
 
     /// The recordings that a track uses.
     pub fn sources_of(&self, track: &Track) -> impl Iterator<Item = &Arc<Source>> {
-        let clips = track.audio_clips().iter();
-        clips.filter_map(|clip| self.bank.audio.get(&clip.source))
+        let recordings = track.recordings();
+        recordings.filter_map(|name| self.bank.audio.get(name))
     }
 
     fn load_sources(&mut self) {
         // The saved version is also included, because it can be undone to.
         let mut names: Vec<String> = self
             .project
-            .audio_clips()
-            .chain(self.saved.audio_clips())
-            .map(|clip| clip.source.clone())
+            .tracks
+            .iter()
+            .chain(&self.saved.tracks)
+            .flat_map(Track::recordings)
+            .cloned()
             .collect();
         names.sort();
         names.dedup();
@@ -581,6 +581,59 @@ mod tests {
     }
 
     #[test]
+    fn takes_that_are_not_heard_are_also_saved_and_loaded() {
+        let root = tempfile::tempdir().unwrap();
+        let mut session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
+        let file = |number: u32| format!("grabacion-00{number}.wav");
+        for number in [1, 2] {
+            let take = Take {
+                file: file(number),
+                track: 1,
+                timeline_start: 0,
+                source_start: 0,
+            };
+            write_tone(
+                &session.audio_folder().join(&take.file),
+                RATE as usize,
+                RATE,
+            );
+            assert!(session.add_take(&take).unwrap());
+        }
+        session.save().unwrap();
+
+        let mut opened = Session::open(session.folder()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        assert_eq!(opened.project().audio_clips().count(), 1);
+        assert_eq!(opened.project().tracks[0].takes().len(), 2);
+        let (track, take, from, to) = (1, 1, 0, u64::from(RATE));
+        opened
+            .edit(&Edit::UseTake {
+                track,
+                take,
+                from,
+                to,
+            })
+            .unwrap();
+        let heard = opened.project().audio_clips().next().unwrap();
+        assert_eq!(heard.source, file(1));
+        assert!(opened.bank().audio.contains_key(&heard.source));
+
+        opened.undo();
+        assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_takes_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v14.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+    }
+
+    #[test]
     fn a_take_shorter_than_its_alignment_is_discarded() {
         let root = tempfile::tempdir().unwrap();
         let mut session = Session::create(&root.path().join("p"), RATE, "Voz").unwrap();
@@ -711,6 +764,7 @@ mod tests {
                     "enabled": false,
                     "doubles": 0.6, "above": 0.0, "below": 0.0, "octave": 0.0, "width": 0.8,
                 }));
+                content.entry("takes").or_insert(json!([]));
             }
             if let Some(instrument) = track.pointer_mut("/content/instrument")
                 && instrument["type"] == "drums"

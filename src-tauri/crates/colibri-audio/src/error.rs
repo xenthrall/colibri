@@ -97,6 +97,8 @@ pub enum Error {
     NoteOutside,
     TooManyNotes,
     CursorOutsideClip,
+    UnknownTake,
+    TakeNotThere,
     LoopTooShort,
     EmptyName,
     InvalidBars,

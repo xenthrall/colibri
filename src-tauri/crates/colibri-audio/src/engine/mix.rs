@@ -243,6 +243,7 @@ impl Part {
                 voice,
                 choir,
                 clips,
+                takes: _,
             } => {
                 // A recording may be divided into many clips.
                 let mut recorded = HashMap::new();

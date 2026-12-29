@@ -798,6 +798,20 @@ export const es = {
     breathHint: "Un soplo que acompaña a la voz",
   },
 
+  takes: {
+    name: (take: number) => `Toma ${take}`,
+    of: (track: string) => `Tomas de ${track}`,
+    show: (count: number, track: string) =>
+      count === 1 ? `Ver la toma guardada de ${track}` : `Ver las ${count} tomas de ${track}`,
+    hide: (track: string) => `Ocultar las tomas de ${track}`,
+    label: (take: number) =>
+      `Toma ${take}. Enter para que suene en la parte donde está el cursor`,
+    hint: "Arrastra para que suene ese trozo. Un clic elige la parte completa",
+    useWhole: (take: number) => `Usar completa la toma ${take}`,
+    delete: (take: number) =>
+      `Quitar la toma ${take} de la lista. Lo que suena de ella se queda en la pista`,
+  },
+
   choir: {
     title: "Coros",
     name: "los coros",
@@ -973,6 +987,8 @@ export const es = {
     noteOutside: "Esa nota queda fuera del patrón.",
     tooManyNotes: "Son demasiadas notas para un patrón.",
     cursorOutsideClip: "Pon el cursor dentro del clip para dividirlo.",
+    unknownTake: "Esa toma ya no existe.",
+    takeNotThere: "Esa toma no tiene sonido en esa parte.",
     loopTooShort: "El bucle es demasiado corto.",
     emptyName: "El nombre no puede quedar vacío.",
     invalidBars: "Un patrón dura 1, 2, 4 u 8 compases.",

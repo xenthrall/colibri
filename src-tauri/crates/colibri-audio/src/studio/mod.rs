@@ -27,7 +27,7 @@ use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
-use crate::model::edit::{Edit, NewInstrument};
+use crate::model::edit::{Edit, NewInstrument, takes};
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
 use crate::model::key::Key;
@@ -426,7 +426,12 @@ impl Studio {
     fn song_plan(&self, recording: bool) -> Result<Plan> {
         let region = self.session()?.project().loop_region;
         let metronome = self.settings.metronome.then(|| self.metronome());
-        let song = Plan::song(&self.sounding_project()?, self.session()?.bank());
+        let mut project = self.sounding_project()?;
+        if let (true, Some(track)) = (recording, self.armed) {
+            // What was there would be heard under what is sung now.
+            takes::silence_from(&mut project, track, self.return_to)?;
+        }
+        let song = Plan::song(&project, self.session()?.bank());
         let clock = song.clock;
         Ok(Plan {
             // With an empty song, the metronome can be used to practice.
