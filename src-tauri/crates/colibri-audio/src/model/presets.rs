@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use crate::model::choir::{Choir, ChoirPreset};
 use crate::model::effects::{EffectsPreset, TrackEffects};
 use crate::model::tuning::{Tuning, TuningPreset};
 use crate::model::voice::{VoiceChange, VoicePreset};
@@ -13,6 +14,7 @@ use crate::model::voice::{VoiceChange, VoicePreset};
 pub struct Presets {
     voice: HashMap<VoicePreset, VoiceChange>,
     tuning: HashMap<TuningPreset, Tuning>,
+    choir: HashMap<ChoirPreset, Choir>,
     /// Only their equalizer and their compressor matter.
     effects: HashMap<EffectsPreset, TrackEffects>,
 }
@@ -30,6 +32,9 @@ impl Presets {
                 .into(),
             tuning: TuningPreset::ALL
                 .map(|preset| (preset, preset.tuning()))
+                .into(),
+            choir: ChoirPreset::ALL
+                .map(|preset| (preset, preset.choir()))
                 .into(),
             effects: EffectsPreset::ALL.map(effects).into(),
         }

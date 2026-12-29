@@ -10,6 +10,7 @@
 //! then any sample can be calculated without the ones before it.
 
 use std::f32::consts::PI;
+use std::sync::Arc;
 
 use crate::engine::cleaning::CleanVoice;
 use crate::engine::{pitch, tuning};
@@ -154,37 +155,62 @@ struct Grain {
 
 /// A recording with another voice. It lasts the same.
 pub struct ChangedVoice {
-    voice: CleanVoice,
+    voice: Arc<CleanVoice>,
     grains: Vec<Grain>,
     longest: f64,
-    change: VoiceChange,
+    timbre: f32,
+    air: f32,
+}
+
+/// How a recording is sung again.
+pub struct Performance<'a> {
+    /// Semitones up or down in every moment.
+    pub movement: &'a [f32],
+    pub timbre: f32,
+    /// Volume of what has no pitch.
+    pub consonants: f32,
+    /// Samples to wait in every place. It has to change slowly.
+    pub late: &'a dyn Fn(f64) -> f64,
 }
 
 impl ChangedVoice {
-    /// Out of what is turned off, nothing is heard.
-    pub fn new(voice: CleanVoice, change: VoiceChange, tuning: Tuning, key: Option<Key>) -> Self {
-        let change = if change.is_heard() {
-            change.limited()
-        } else {
-            VoiceChange::default()
+    pub fn new(
+        voice: Arc<CleanVoice>,
+        change: VoiceChange,
+        tuning: Tuning,
+        key: Option<Key>,
+    ) -> Self {
+        let change = change.heard();
+        let line = voice.source().analysis().line();
+        let mut movement = vec![change.pitch; line.len()];
+        if tuning.is_heard() {
+            let tuned = tuning::correction(line, key, change.pitch, tuning.limited());
+            for (moved, tuned) in movement.iter_mut().zip(tuned) {
+                *moved += tuned;
+            }
+        }
+        let performance = Performance {
+            movement: &movement,
+            timbre: change.timbre,
+            consonants: 1.0,
+            late: &|_| 0.0,
         };
+        Self {
+            air: change.air,
+            ..Self::performed(voice, performance)
+        }
+    }
+
+    pub fn performed(voice: Arc<CleanVoice>, performance: Performance) -> Self {
         let source = voice.source();
-        let analysis = source.analysis();
-        let tuned = tuning
-            .is_heard()
-            .then(|| tuning::correction(analysis.line(), key, change.pitch, tuning.limited()));
-        let grains = place_grains(
-            analysis,
-            source.frames(),
-            change,
-            &tuned.unwrap_or_default(),
-        );
+        let grains = place_grains(source.analysis(), source.frames(), &performance);
         let longest = grains.iter().fold(0.0, |most, grain| grain.half.max(most));
         Self {
             voice,
             grains,
             longest: f64::from(longest),
-            change,
+            timbre: performance.timbre,
+            air: 0.0,
         }
     }
 
@@ -203,15 +229,15 @@ impl ChangedVoice {
             if distance.abs() >= grain.half {
                 continue;
             }
-            let place = grain.from + f64::from(distance * self.change.timbre);
+            let place = grain.from + f64::from(distance * self.timbre);
             let sample = between(&self.voice, place);
             let gain = grain.gain * (0.5 + 0.5 * (PI * distance / grain.half).cos());
             left += sample.0 * gain;
             right += sample.1 * gain;
         }
-        if self.change.air > 0.0 {
+        if self.air > 0.0 {
             let loudness = self.voice.source().analysis().loudness(position);
-            let strength = self.change.air * MAX_AIR * loudness;
+            let strength = self.air * MAX_AIR * loudness;
             let air = breath(position) * strength * self.voice.gain(position);
             left += air;
             right += air;
@@ -220,13 +246,7 @@ impl ChangedVoice {
     }
 }
 
-/// `tuned` has the semitones that every moment moves apart from the change.
-fn place_grains(
-    analysis: &Analysis,
-    frames: u64,
-    change: VoiceChange,
-    tuned: &[f32],
-) -> Vec<Grain> {
+fn place_grains(analysis: &Analysis, frames: u64, performance: &Performance) -> Vec<Grain> {
     let mut grains = Vec::new();
     let mut at = 0.0_f64;
     let mut index = 0;
@@ -243,9 +263,9 @@ fn place_grains(
         };
         let (step, grain) = match pulse.period {
             Some(period) => {
-                let moment = tuned.get(pulse.at / analysis.hop).copied();
-                let ratio = 2.0_f32.powf((change.pitch + moment.unwrap_or(0.0)) / 12.0);
-                let (step, half) = (period / ratio, period / change.timbre);
+                let moved = performance.movement.get(pulse.at / analysis.hop);
+                let ratio = 2.0_f32.powf(moved.copied().unwrap_or(0.0) / 12.0);
+                let (step, half) = (period / ratio, period / performance.timbre);
                 let grain = Grain {
                     at,
                     from: pulse.at as f64,
@@ -262,12 +282,15 @@ fn place_grains(
                     at,
                     from: at,
                     half,
-                    gain: 1.0,
+                    gain: performance.consonants,
                 };
                 (half, grain)
             }
         };
-        grains.push(grain);
+        grains.push(Grain {
+            at: at + (performance.late)(at),
+            ..grain
+        });
         at += f64::from(step);
     }
     grains
@@ -294,7 +317,7 @@ fn between(voice: &CleanVoice, place: f64) -> (f32, f32) {
 
 /// Noise with only its highest part. It depends on the place, not on chance,
 /// so the song always sounds the same.
-fn breath(position: u64) -> f32 {
+pub fn breath(position: u64) -> f32 {
     let noise = |at: u64| {
         let mut bits = at.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         bits = (bits ^ (bits >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -305,8 +328,6 @@ fn breath(position: u64) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use super::*;
     use crate::files::source::Source;
     use crate::model::cleaning::Cleaning;
@@ -316,7 +337,7 @@ mod tests {
         let frames = samples.len() as u64;
         let source = Arc::new(Source::new(samples, 1, RATE));
         let voice = ChangedVoice::new(
-            CleanVoice::new(source, Cleaning::default()),
+            Arc::new(CleanVoice::new(source, Cleaning::default())),
             change,
             Tuning::default(),
             None,

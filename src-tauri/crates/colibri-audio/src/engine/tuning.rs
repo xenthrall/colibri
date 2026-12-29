@@ -17,6 +17,8 @@ const NEW_NOTE: f32 = 8.0;
 const FARTHEST: f32 = 2.0;
 /// The slowest correction looks this many moments to each side.
 const CALM: f32 = 40.0;
+/// The same for the singers of a choir, who are always in tune.
+const HARMONY_CALM: usize = 12;
 /// One of this many moments is enough to draw the voice.
 const DRAWN: usize = 2;
 
@@ -145,20 +147,38 @@ pub fn correction(line: &[f32], key: Option<Key>, shift: f32, tuning: Tuning) ->
             missing[moment] = (place - raised) * tuning.amount;
         }
     }
-    // Every phrase on its own: silence has nothing to correct.
+    calm_phrases(line, &mut missing, reach);
+    missing
+}
+
+/// Semitones that the voice has to move in every moment to sing another note
+/// for each one, `goal`, without losing its vibrato.
+pub fn harmony(line: &[f32], notes: &[SungNote], goal: impl Fn(i32) -> f32) -> Vec<f32> {
+    let mut away = vec![0.0; line.len()];
+    for note in notes {
+        let goal = goal(note.pitch);
+        for moment in note.from..note.to {
+            away[moment] = goal - semitones(line[moment]);
+        }
+    }
+    calm_phrases(line, &mut away, HARMONY_CALM);
+    away
+}
+
+/// Every phrase on its own: silence has nothing to correct.
+fn calm_phrases(line: &[f32], movement: &mut [f32], reach: usize) {
     let mut from = 0;
     for part in line.chunk_by(|a, b| (*a > 0.0) == (*b > 0.0)) {
         let to = from + part.len();
-        let calmed = around(&missing[from..to], reach);
-        missing[from..to].copy_from_slice(&calmed);
+        let calmed = around(&movement[from..to], reach);
+        movement[from..to].copy_from_slice(&calmed);
         from = to;
     }
-    missing
 }
 
 /// The note of the song next to a place, so that a voice that was raised is
 /// still in tune. Between two, the lower one.
-fn closest(place: f32, key: Option<Key>) -> f32 {
+pub fn closest(place: f32, key: Option<Key>) -> f32 {
     let middle = place.round() as i32;
     (middle - 6..=middle + 6)
         .filter(|pitch| key.is_none_or(|key| key.has(*pitch)))

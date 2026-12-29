@@ -52,6 +52,15 @@ impl VoiceChange {
     pub fn is_heard(self) -> bool {
         self.enabled && (self.pitch != 0.0 || self.timbre != 1.0 || self.air != 0.0)
     }
+
+    /// Out of what is turned off, nothing is heard.
+    pub fn heard(self) -> Self {
+        if self.is_heard() {
+            self.limited()
+        } else {
+            Self::default()
+        }
+    }
 }
 
 impl VoicePreset {

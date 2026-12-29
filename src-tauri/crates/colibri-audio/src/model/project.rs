@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::choir::Choir;
 use crate::model::cleaning::Cleaning;
 use crate::model::effects::{Mixer, TrackEffects};
 use crate::model::instrument::Instrument;
@@ -66,6 +67,7 @@ pub enum TrackContent {
         cleaning: Cleaning,
         tuning: Tuning,
         voice: VoiceChange,
+        choir: Choir,
         clips: Vec<Clip>,
     },
     Instrument {
@@ -108,10 +110,11 @@ impl Track {
         self.cleaning().is_some_and(Cleaning::is_heard)
     }
 
-    /// Whether its voice is changed or brought into tune.
+    /// Whether its voice is sung again: changed, in tune, or by a choir.
     pub fn is_moved(&self) -> bool {
         self.voice().is_some_and(VoiceChange::is_heard)
             || self.tuning().is_some_and(Tuning::is_heard)
+            || self.choir().is_some_and(Choir::is_heard)
     }
 
     pub fn cleaning_mut(&mut self) -> Result<&mut Cleaning> {
@@ -148,6 +151,21 @@ impl Track {
         match &mut self.content {
             TrackContent::Audio { voice, .. } => Ok(voice),
             TrackContent::Instrument { .. } => Err(Error::OnlyAudioChangesVoice),
+        }
+    }
+
+    /// Only an audio track has one.
+    pub fn choir(&self) -> Option<Choir> {
+        match &self.content {
+            TrackContent::Audio { choir, .. } => Some(*choir),
+            TrackContent::Instrument { .. } => None,
+        }
+    }
+
+    pub fn choir_mut(&mut self) -> Result<&mut Choir> {
+        match &mut self.content {
+            TrackContent::Audio { choir, .. } => Ok(choir),
+            TrackContent::Instrument { .. } => Err(Error::OnlyAudioHasChoir),
         }
     }
 
@@ -404,6 +422,7 @@ impl Project {
                 cleaning: Cleaning::default(),
                 tuning: Tuning::default(),
                 voice: VoiceChange::default(),
+                choir: Choir::default(),
                 clips: Vec::new(),
             },
         )

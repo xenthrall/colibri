@@ -2,7 +2,7 @@
 import { t } from "./i18n/index.svelte";
 import type { Track } from "./types";
 
-export type Stage = "cleaning" | "tuning" | "voice" | "equalizer" | "compressor";
+export type Stage = "cleaning" | "tuning" | "voice" | "choir" | "equalizer" | "compressor";
 type Send = "echo" | "reverb";
 
 interface Active<Id> {
@@ -20,6 +20,7 @@ export function stagesOf({ content, effects }: Track): Active<Stage>[] {
           { id: "cleaning", name: t.mixer.stages.cleaning, on: content.cleaning.enabled },
           { id: "tuning", name: t.mixer.stages.tuning, on: content.tuning.enabled },
           { id: "voice", name: t.mixer.stages.voice, on: content.voice.enabled },
+          { id: "choir", name: t.mixer.stages.choir, on: content.choir.enabled },
         ]
       : [];
   return [

@@ -170,6 +170,23 @@ no cambia: la voz nueva se calcula al mezclar, en `engine/voice.rs`.
 - Espera una sola voz. Con música o ruido alto de fondo, el resultado se ensucia.
 - Mientras se graba, el monitoreo sigue siendo la voz original.
 
+## Coros
+
+Una pista de audio puede tener coros (`Choir`, en `model/choir.rs`). Salen de la misma
+grabación: `engine/choir.rs` la canta otra vez con los granos del cambio de voz, y se
+suman a la voz principal antes de los efectos de la pista.
+
+- **Dobles**: dos, uno a cada lado. Repiten la voz principal, ya afinada y cambiada.
+- **Terceras**: `Key::third` sube o baja dos notas de la escala, así que son de 3 o 4
+  semitonos según la nota. Las escalas de cinco notas y el blues usan la de siete de la que
+  salen. Sin tonalidad nadie las canta: adivinar sonaría mal.
+- **Octava abajo**: la misma nota, 12 semitonos menos.
+- Cada cantante llega entre 8 y 35 ms tarde, se desafina un poco y tiene otro timbre. Ese
+  vaivén (`wander`) depende del lugar, no del azar: la canción siempre suena igual.
+- Un retraso que cambia rápido también desafina. Por eso cambia muy despacio (`PATIENCE`).
+- Las consonantes se bajan: varias eses a destiempo ensucian.
+- Una tercera sigue la escala, no los acordes. En algún acorde puede chocar.
+
 ## Batería
 
 `instruments/drums.rs` genera cada sonido una vez, al abrir el proyecto y a su

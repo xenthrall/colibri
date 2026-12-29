@@ -9,6 +9,7 @@
 //! card. The same with [`keys`], what is played live. Only [`player`],
 //! [`keyboard`], [`input`] and [`devices`] talk to the hardware.
 
+mod choir;
 pub(crate) mod cleaning;
 pub mod desk;
 pub mod devices;

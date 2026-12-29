@@ -80,6 +80,7 @@ pub enum Error {
     OnlyAudioIsCleaned,
     OnlyAudioIsTuned,
     OnlyAudioChangesVoice,
+    OnlyAudioHasChoir,
     PatternNeedsDrums,
     PatternNeedsMelodicTrack,
     PatternNeedsChordTrack,

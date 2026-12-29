@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::engine::choir::Choir;
 use crate::engine::cleaning::CleanVoice;
 use crate::engine::desk::{Channel, Desk, Memory};
 use crate::engine::drum_part::DrumPart;
@@ -63,16 +64,29 @@ enum Part {
 
 /// What a clip points at.
 #[derive(Clone)]
-enum Recorded {
-    InItsVoice(Arc<CleanVoice>),
+struct Recorded {
+    voice: Voice,
+    choir: Option<Arc<Choir>>,
+}
+
+#[derive(Clone)]
+enum Voice {
+    AsRecorded(Arc<CleanVoice>),
     Changed(Arc<ChangedVoice>),
 }
 
 impl Recorded {
     fn frame(&self, position: u64) -> (f32, f32) {
-        match self {
-            Recorded::InItsVoice(voice) => voice.frame(position),
-            Recorded::Changed(voice) => voice.frame(position),
+        let (left, right) = match &self.voice {
+            Voice::AsRecorded(voice) => voice.frame(position),
+            Voice::Changed(voice) => voice.frame(position),
+        };
+        match &self.choir {
+            Some(choir) => {
+                let others = choir.frame(position);
+                (left + others.0, right + others.1)
+            }
+            None => (left, right),
         }
     }
 }
@@ -227,6 +241,7 @@ impl Part {
                 cleaning,
                 tuning,
                 voice,
+                choir,
                 clips,
             } => {
                 // A recording may be divided into many clips.
@@ -235,13 +250,17 @@ impl Part {
                     let source = bank.audio.get(&clip.source)?;
                     let sound = recorded.entry(&clip.source).or_insert_with(|| {
                         // Clean first, so that the noise does not change its voice.
-                        let clean = CleanVoice::new(Arc::clone(source), *cleaning);
-                        if voice.is_heard() || tuning.is_heard() {
+                        let clean = Arc::new(CleanVoice::new(Arc::clone(source), *cleaning));
+                        let choir = choir.is_heard().then(|| {
+                            Arc::new(Choir::new(&clean, *choir, *voice, *tuning, project.key))
+                        });
+                        let voice = if voice.is_heard() || tuning.is_heard() {
                             let changed = ChangedVoice::new(clean, *voice, *tuning, project.key);
-                            Recorded::Changed(Arc::new(changed))
+                            Voice::Changed(Arc::new(changed))
                         } else {
-                            Recorded::InItsVoice(Arc::new(clean))
-                        }
+                            Voice::AsRecorded(clean)
+                        };
+                        Recorded { voice, choir }
                     });
                     Some((clip.clone(), sound.clone()))
                 });
@@ -285,6 +304,7 @@ mod tests {
     use super::*;
     use crate::engine::note_part::Voices;
     use crate::files::source::Source;
+    use crate::model::choir::ChoirPreset;
     use crate::model::cleaning::Cleaning;
     use crate::model::project::Fade;
     use crate::model::tuning::TuningPreset;
@@ -374,6 +394,7 @@ mod tests {
         *project.tracks[0].voice_mut().unwrap() = VoicePreset::Feminine.voice();
         *project.tracks[0].tuning_mut().unwrap() = TuningPreset::Marked.tuning();
         *project.tracks[0].cleaning_mut().unwrap() = Cleaning::IMPROVED;
+        *project.tracks[0].choir_mut().unwrap() = ChoirPreset::Full.choir();
         let mix = Mix::new(&project, &bank);
         assert_eq!(mix.length(), original.length());
 

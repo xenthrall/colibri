@@ -654,6 +654,7 @@ export const en: Texts = {
       cleaning: "Cleanup",
       tuning: "Tuning",
       voice: "Voice change",
+      choir: "Backing vocals",
       equalizer: "Equalizer",
       compressor: "Compressor",
       echo: "Echo",
@@ -737,6 +738,29 @@ export const en: Texts = {
     timbreHint: "The size of the mouth and the throat. Higher sounds like a smaller person",
     breath: "Breath",
     breathHint: "Air that goes along with the voice",
+  },
+
+  choir: {
+    title: "Backing vocals",
+    name: "backing vocals",
+    starts: "Backing vocals to start with",
+    startFrom: (name) => `Start from “${name}”: changes who sings and how loud`,
+    presets: { doubles: "Doubles", harmony: "Harmony", deep: "Deep", full: "Full choir" },
+    singers: {
+      doubles: "Doubles",
+      above: "Third above",
+      below: "Third below",
+      octave: "Octave below",
+    },
+    singerHints: {
+      doubles: "Two voices that sing the same, one on each side. They thicken the voice",
+      above: "A higher voice, in the key of the song",
+      below: "A lower voice, in the key of the song",
+      octave: "The same melody, an octave lower",
+    },
+    width: "Width",
+    widthHint: "How far to the sides they are. The main voice does not move",
+    noKey: "Thirds need the key of the song. They are not heard until you choose it.",
   },
 
   shortcuts: {
@@ -863,6 +887,7 @@ export const en: Texts = {
     onlyAudioIsCleaned: "Only an audio track can be cleaned up.",
     onlyAudioIsTuned: "Only an audio track can be tuned.",
     onlyAudioChangesVoice: "Only an audio track can have its voice changed.",
+    onlyAudioHasChoir: "Only an audio track can have backing vocals.",
     patternNeedsDrums: "That is a drum pattern. Put it on a drum machine.",
     patternNeedsMelodicTrack: "That pattern is a melody. Put it on a synth.",
     patternNeedsChordTrack: "That is a chord pattern. Put it on a guitar.",

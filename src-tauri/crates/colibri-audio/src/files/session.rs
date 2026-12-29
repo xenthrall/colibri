@@ -446,6 +446,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
 mod tests {
     use super::*;
     use crate::files::wav::Audio;
+    use crate::model::choir::ChoirPreset;
     use crate::model::cleaning::Cleaning;
     use crate::model::edit::NewInstrument;
     use crate::model::effects::{Mixer, TrackEffects};
@@ -703,10 +704,13 @@ mod tests {
                 content.entry("cleaning").or_insert(json!({
                     "enabled": false, "noise": 0.0, "gaps": 0.0, "hiss": 0.0, "evenness": 0.0,
                 }));
-                content.insert(
-                    "tuning".into(),
-                    json!({ "enabled": false, "amount": 0.8, "quickness": 0.4 }),
-                );
+                content.entry("tuning").or_insert(json!({
+                    "enabled": false, "amount": 0.8, "quickness": 0.4,
+                }));
+                content.entry("choir").or_insert(json!({
+                    "enabled": false,
+                    "doubles": 0.6, "above": 0.0, "below": 0.0, "octave": 0.0, "width": 0.8,
+                }));
             }
             if let Some(instrument) = track.pointer_mut("/content/instrument")
                 && instrument["type"] == "drums"
@@ -884,6 +888,33 @@ mod tests {
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_choir_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v13.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        let before = session.project().clone();
+        let of_audio = |track: &&Track| track.choir().is_some();
+        let track = before.tracks.iter().find(of_audio).unwrap().id;
+        let preset = ChoirPreset::Full;
+        session
+            .edit(&Edit::SetChoirPreset { track, preset })
+            .unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        let choir = opened.project().track(track).unwrap().choir();
+        assert_eq!(choir, Some(preset.choir()));
+
+        session.undo();
+        assert_eq!(session.project(), &before);
     }
 
     #[test]

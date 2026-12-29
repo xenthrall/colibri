@@ -13,6 +13,7 @@ pub use patterns::NewInstrument;
 use serde::Deserialize;
 
 use crate::files::source::Sources;
+use crate::model::choir::{Choir, ChoirPreset};
 use crate::model::cleaning::Cleaning;
 use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
 use crate::model::guitar::{Guitar, GuitarPreset};
@@ -288,6 +289,14 @@ pub enum Edit {
         track: TrackId,
         preset: VoicePreset,
     },
+    SetChoir {
+        track: TrackId,
+        choir: Choir,
+    },
+    SetChoirPreset {
+        track: TrackId,
+        preset: ChoirPreset,
+    },
     SetEqualizer {
         track: TrackId,
         equalizer: Equalizer,
@@ -346,6 +355,7 @@ impl Edit {
             Edit::SetCleaning { track, .. } => Some(format!("cleaning {track}")),
             Edit::SetTuning { track, .. } => Some(format!("tuning {track}")),
             Edit::SetVoice { track, .. } => Some(format!("voice {track}")),
+            Edit::SetChoir { track, .. } => Some(format!("choir {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
             Edit::SetSend { track, send, .. } => Some(format!("send {track} {send:?}")),
@@ -389,6 +399,8 @@ impl Edit {
                 | Edit::SetTuningPreset { .. }
                 | Edit::SetVoice { .. }
                 | Edit::SetVoicePreset { .. }
+                | Edit::SetChoir { .. }
+                | Edit::SetChoirPreset { .. }
                 | Edit::SetEqualizer { .. }
                 | Edit::SetCompressor { .. }
                 | Edit::SetEffectsPreset { .. }
@@ -562,6 +574,12 @@ impl Edit {
             }
             Edit::SetVoicePreset { track, preset } => {
                 *project.track_mut(track)?.voice_mut()? = preset.voice();
+            }
+            Edit::SetChoir { track, choir } => {
+                *project.track_mut(track)?.choir_mut()? = choir.limited();
+            }
+            Edit::SetChoirPreset { track, preset } => {
+                *project.track_mut(track)?.choir_mut()? = preset.choir();
             }
             Edit::SetEqualizer { track, equalizer } => {
                 project.track_mut(track)?.effects.equalizer = equalizer.limited();
@@ -845,12 +863,20 @@ mod tests {
         edit(r#"{"type":"setTuning","track":2,"tuning":{"enabled":true,"amount":5,"quickness":0.5}}"#)
             .unwrap();
         assert!(edit(r#"{"type":"setTuningPreset","track":1,"preset":"natural"}"#).is_err());
+        edit(
+            r#"{"type":"setChoir","track":2,"choir":
+            {"enabled":true,"doubles":3,"above":0.5,"below":-1,"octave":0,"width":1}}"#,
+        )
+        .unwrap();
+        assert!(edit(r#"{"type":"setChoirPreset","track":1,"preset":"full"}"#).is_err());
 
         let cleaning = project.track(2).unwrap().cleaning().unwrap();
         assert_eq!((cleaning.noise, cleaning.gaps), (1.0, 0.0));
         assert_eq!((cleaning.hiss, cleaning.evenness), (0.5, 0.2));
         let tuning = project.track(2).unwrap().tuning().unwrap();
         assert_eq!((tuning.amount, tuning.quickness), (1.0, 0.5));
+        let choir = project.track(2).unwrap().choir().unwrap();
+        assert_eq!((choir.doubles, choir.above, choir.below), (1.0, 0.5, 0.0));
     }
 
     #[test]

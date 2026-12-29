@@ -246,6 +246,7 @@ export interface Singing {
 export interface Presets {
   voice: Record<VoicePreset, VoiceChange>;
   tuning: Record<TuningPreset, Tuning>;
+  choir: Record<ChoirPreset, Choir>;
   effects: Record<EffectsPreset, TrackEffects>;
 }
 
@@ -259,6 +260,18 @@ export interface VoiceChange {
 }
 
 export type VoicePreset = "feminine" | "highFeminine" | "deep" | "child";
+
+/** How loud each singer is, from 0 to 1. They are explained in `model/choir.rs`. */
+export interface Choir {
+  enabled: boolean;
+  doubles: number;
+  above: number;
+  below: number;
+  octave: number;
+  width: number;
+}
+
+export type ChoirPreset = "doubles" | "harmony" | "deep" | "full";
 
 export interface TrackEffects {
   equalizer: Equalizer;
@@ -325,7 +338,7 @@ export interface Mixer {
 }
 
 export type TrackContent =
-  | { type: "audio"; cleaning: Cleaning; tuning: Tuning; voice: VoiceChange; clips: Clip[] }
+  | { type: "audio"; cleaning: Cleaning; tuning: Tuning; voice: VoiceChange; choir: Choir; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
 
 export interface Track {
@@ -590,6 +603,8 @@ export type Edit =
   | { type: "setTuningPreset"; track: number; preset: TuningPreset }
   | { type: "setVoice"; track: number; voice: VoiceChange }
   | { type: "setVoicePreset"; track: number; preset: VoicePreset }
+  | { type: "setChoir"; track: number; choir: Choir }
+  | { type: "setChoirPreset"; track: number; preset: ChoirPreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }
   | { type: "setCompressor"; track: number; compressor: Compressor }
   | { type: "setEffectsPreset"; track: number; preset: EffectsPreset }

@@ -51,6 +51,10 @@ impl Source {
         Ok(Self::new(samples, audio.channels, sample_rate))
     }
 
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
     pub fn frames(&self) -> u64 {
         (self.samples.len() / self.channels) as u64
     }

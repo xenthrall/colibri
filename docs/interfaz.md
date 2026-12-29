@@ -126,7 +126,7 @@ Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
 - Cada ajuste es un `EffectSection`: apagado solo muestra su nombre y sus puntos de partida.
 - El punto de partida elegido queda marcado mientras nada cambie. Rust dice qué contiene
   cada uno (`presets`), así los valores no se repiten aquí.
-- Limpiar, afinar y cambiar la voz van primero, solo en las pistas de audio.
+- Limpiar, afinar, cambiar la voz y los coros van primero, solo en las pistas de audio.
 - Con la afinación encendida, `SungNotes` dibuja en el clip lo cantado y sus notas.
 
 ## Piano roll

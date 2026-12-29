@@ -335,9 +335,10 @@ impl Studio {
             Edit::ImproveVoice { track } => (track, true, false),
             Edit::SetTuning { track, tuning } => (track, false, tuning.is_heard()),
             Edit::SetVoice { track, voice } => (track, false, voice.is_heard()),
-            Edit::SetTuningPreset { track, .. } | Edit::SetVoicePreset { track, .. } => {
-                (track, false, true)
-            }
+            Edit::SetChoir { track, choir } => (track, false, choir.is_heard()),
+            Edit::SetTuningPreset { track, .. }
+            | Edit::SetVoicePreset { track, .. }
+            | Edit::SetChoirPreset { track, .. } => (track, false, true),
             _ => return None,
         };
         let session = self.session.as_ref()?;

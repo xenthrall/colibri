@@ -705,6 +705,7 @@ export const es = {
       cleaning: "Limpieza",
       tuning: "Afinación",
       voice: "Cambio de voz",
+      choir: "Coros",
       equalizer: "Ecualizador",
       compressor: "Compresor",
       echo: "Eco",
@@ -795,6 +796,29 @@ export const es = {
       "El tamaño de la boca y la garganta. Más alto suena a una persona más pequeña",
     breath: "Aire",
     breathHint: "Un soplo que acompaña a la voz",
+  },
+
+  choir: {
+    title: "Coros",
+    name: "los coros",
+    starts: "Coros para empezar",
+    startFrom: (name: string) => `Empezar desde «${name}»: cambia quién canta y cuánto se oye`,
+    presets: { doubles: "Dobles", harmony: "Armonía", deep: "Grave", full: "Coro completo" },
+    singers: {
+      doubles: "Dobles",
+      above: "Tercera arriba",
+      below: "Tercera abajo",
+      octave: "Octava abajo",
+    },
+    singerHints: {
+      doubles: "Dos voces que cantan lo mismo, una a cada lado. Engordan la voz",
+      above: "Una voz más aguda, en la tonalidad de la canción",
+      below: "Una voz más grave, en la tonalidad de la canción",
+      octave: "La misma melodía, una octava más grave",
+    },
+    width: "Apertura",
+    widthHint: "Qué tan a los lados están. La voz principal no se mueve",
+    noKey: "Las terceras necesitan la tonalidad de la canción. Hasta que la elijas no se oyen.",
   },
 
   shortcuts: {
@@ -932,6 +956,7 @@ export const es = {
     onlyAudioIsCleaned: "Solo se puede limpiar una pista de audio.",
     onlyAudioIsTuned: "Solo se puede afinar una pista de audio.",
     onlyAudioChangesVoice: "Solo se puede cambiar la voz de una pista de audio.",
+    onlyAudioHasChoir: "Solo una pista de audio puede tener coros.",
     patternNeedsDrums: "Ese patrón es de batería. Ponlo en una caja de ritmos.",
     patternNeedsMelodicTrack: "Ese patrón es una melodía. Ponlo en un sintetizador.",
     patternNeedsChordTrack: "Ese patrón es de acordes. Ponlo en una guitarra.",
