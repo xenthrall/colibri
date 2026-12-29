@@ -206,6 +206,11 @@ pub enum Edit {
         track: TrackId,
         preset: DrumPreset,
     },
+    /// From 0 to 1.
+    SetHumanize {
+        track: TrackId,
+        amount: f32,
+    },
     SetPadVolume {
         track: TrackId,
         sound: DrumSound,
@@ -299,6 +304,7 @@ impl Edit {
         match self {
             Edit::SetVolume { track, .. } => Some(format!("volume {track}")),
             Edit::SetPan { track, .. } => Some(format!("pan {track}")),
+            Edit::SetHumanize { track, .. } => Some(format!("humanize {track}")),
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
             Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
@@ -330,6 +336,7 @@ impl Edit {
                 | Edit::SetMuted { .. }
                 | Edit::SetSoloed { .. }
                 | Edit::SetDrumPreset { .. }
+                | Edit::SetHumanize { .. }
                 | Edit::SetPadVolume { .. }
                 | Edit::SetPadMuted { .. }
                 | Edit::SetPadSoloed { .. }
@@ -451,6 +458,9 @@ impl Edit {
 
             Edit::SetDrumPreset { track, preset } => {
                 patterns::kit(project, track)?.preset = preset;
+            }
+            Edit::SetHumanize { track, amount } => {
+                patterns::kit(project, track)?.humanize = amount.clamp(0.0, 1.0);
             }
             Edit::SetPadVolume { track, sound, db } => {
                 patterns::kit(project, track)?.pad_mut(sound).volume_db = volume(db);

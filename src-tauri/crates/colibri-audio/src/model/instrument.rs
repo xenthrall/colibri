@@ -109,6 +109,9 @@ pub enum DrumPreset {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DrumKit {
     pub preset: DrumPreset,
+    /// How far from a machine it plays, from 0 to 1: hits arrive a little late
+    /// and none is as strong as the last one.
+    pub humanize: f32,
     /// Only the sounds that exist in the file; the rest use the defaults, so
     /// adding sounds never breaks old projects.
     pub pads: Vec<Pad>,
@@ -139,6 +142,7 @@ impl Default for DrumKit {
     fn default() -> Self {
         Self {
             preset: DrumPreset::Electronic,
+            humanize: 0.0,
             pads: DrumSound::ALL.map(Pad::new).to_vec(),
         }
     }

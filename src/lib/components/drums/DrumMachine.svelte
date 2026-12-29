@@ -7,7 +7,7 @@
   import { DRUM_CREDITS, DRUM_PRESETS, DRUM_SOUNDS, RHYTHMS } from "$lib/drums";
   import { TICKS_PER_STEP, ticksPerBar } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
-  import { formatDb } from "$lib/units";
+  import { formatDb, formatPercent } from "$lib/units";
   import type { DrumKit, DrumSound, Pad, Pattern, Project, Track } from "$lib/types";
 
   interface Props {
@@ -70,6 +70,22 @@
     hint={(name) => `Usar la batería ${name}. El ritmo no cambia`}
     onchoose={(preset) => studio.chooseDrums(track.id, preset)}
   />
+  <div class="flex shrink-0 items-center gap-2">
+    <span class="text-label text-muted">Humanizar</span>
+    <div class="w-36">
+      <Slider
+        inline
+        label="Humanizar: retrasa y varía un poco la fuerza de cada golpe, como una persona"
+        min={0}
+        max={1}
+        step={0.01}
+        value={kit.humanize}
+        format={formatPercent}
+        onslide={(amount) =>
+          studio.editContinuously({ type: "setHumanize", track: track.id, amount })}
+      />
+    </div>
+  </div>
   <p class="min-w-0 truncate text-label text-faint" title={DRUM_CREDITS[kit.preset]}>
     {DRUM_CREDITS[kit.preset]}
   </p>

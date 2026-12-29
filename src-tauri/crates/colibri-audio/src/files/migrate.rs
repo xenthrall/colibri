@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 9;
+pub const FORMAT_VERSION: u64 = 10;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -39,6 +39,9 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     // songs, but an older Colibrí has to know that it cannot open the new ones.
     if version < 9 {
         add_drum_presets(&mut file);
+    }
+    if version < 10 {
+        add_humanize(&mut file);
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)
@@ -84,12 +87,21 @@ fn add_movement(file: &mut Value) {
 
 /// Version 9: real drum kits. Until then there was only the electronic one.
 fn add_drum_presets(file: &mut Value) {
+    set_in_drums(file, "preset", &json!("electronic"));
+}
+
+/// Version 10: drums that do not play like a machine, turned off.
+fn add_humanize(file: &mut Value) {
+    set_in_drums(file, "humanize", &json!(0.0));
+}
+
+fn set_in_drums(file: &mut Value, name: &str, value: &Value) {
     let tracks = file.get_mut("tracks").and_then(Value::as_array_mut);
     for track in tracks.into_iter().flatten() {
         if let Some(instrument) = track.pointer_mut("/content/instrument")
             && instrument["type"] == "drums"
         {
-            instrument["preset"] = json!("electronic");
+            instrument[name] = value.clone();
         }
     }
 }

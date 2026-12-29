@@ -122,7 +122,18 @@ export type DrumSound =
   | "crash"
   | "ride";
 export type DrumPreset = "electronic" | "acoustic" | "rock" | "jazz";
-export type ExamplePattern = "pop" | "ballad" | "hipHop" | "chords" | "arpeggio" | "bassLine";
+export type ExamplePattern = 
+  | "pop"
+  | "ballad"
+  | "hipHop"
+  | "rock"
+  | "funk"
+  | "rimBallad"
+  | "jazz"
+  | "tomFill"
+  | "chords"
+  | "arpeggio"
+  | "bassLine";
 
 export interface Pad {
   sound: DrumSound;
@@ -174,7 +185,7 @@ export interface Synth {
   tone: Envelope;
 }
 
-export type DrumKit = { type: "drums"; preset: DrumPreset; pads: Pad[] };
+export type DrumKit = { type: "drums"; preset: DrumPreset; humanize: number; pads: Pad[] };
 export type PianoPreset = "concert" | "intimate" | "bright";
 
 /** What each value does is explained in `model/piano.rs`. */
@@ -463,6 +474,7 @@ export type Edit =
   | { type: "setStrumming"; pattern: number; strumming: Strumming }
   | { type: "setSteps"; pattern: number; steps: Step[] }
   | { type: "setDrumPreset"; track: number; preset: DrumPreset }
+  | { type: "setHumanize"; track: number; amount: number }
   | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }
   | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean }

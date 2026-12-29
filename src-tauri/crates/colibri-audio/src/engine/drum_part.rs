@@ -20,6 +20,11 @@ use crate::model::tempo::{Clock, Tempo};
 const CUT_SECONDS: f32 = 0.004;
 /// The same when real cymbals close.
 const CLOSE_SECONDS: f32 = 0.03;
+/// What a hand is late, at most. Never early: the first hit of a song or of a
+/// loop would begin before there is anything to hear.
+const LATE_SECONDS: f32 = 0.012;
+/// How much the strength of a hit can go up or down.
+const UNEVENNESS: f32 = 0.25;
 
 pub struct DrumPart {
     sounds: Arc<DrumSounds>,
@@ -34,18 +39,20 @@ pub struct DrumPart {
     counts: [usize; DrumSound::ALL.len()],
     longest: u64,
     cut_frames: f32,
+    humanize: f32,
 }
 
 struct Hit {
     tick: u64,
     sound: DrumSound,
-    /// From 0 to 1.
+    /// From 0 to 1, as it is written.
     velocity: f32,
-    gain: f32,
+    /// Volume of its pad.
+    volume: f32,
     /// How many of the same sound come before.
     take: usize,
-    /// Tick of the hit that silences this one.
-    cut: Option<u64>,
+    /// The hit that silences this one, which may be late.
+    cut: Option<(u64, DrumSound)>,
 }
 
 /// What is heard when a drum is hit.
@@ -88,7 +95,7 @@ impl DrumPart {
                 add_clip(&mut hits, clip, pattern, project.tempo, kit);
             }
         }
-        Self::new(hits, None, project.clock(), kit.preset, sounds)
+        Self::new(hits, None, project.clock(), kit, sounds)
     }
 
     /// One pattern that never stops repeating.
@@ -108,18 +115,18 @@ impl DrumPart {
         };
         let mut hits = Vec::new();
         add_clip(&mut hits, &clip, pattern, project.tempo, kit);
-        Self::new(hits, Some(cycle), project.clock(), kit.preset, sounds)
+        Self::new(hits, Some(cycle), project.clock(), kit, sounds)
     }
 
     fn new(
         mut hits: Vec<Hit>,
         cycle: Option<u64>,
         clock: Clock,
-        preset: DrumPreset,
+        kit: &DrumKit,
         sounds: Arc<DrumSounds>,
     ) -> Self {
         hits.sort_by_key(|hit| hit.tick);
-        find_cuts(&mut hits, cycle, preset);
+        find_cuts(&mut hits, cycle, kit.preset);
         let mut counts = [0; DrumSound::ALL.len()];
         for hit in &mut hits {
             let count = &mut counts[hit.sound as usize];
@@ -127,7 +134,7 @@ impl DrumPart {
             *count += 1;
         }
 
-        let recordings = drum_kit::recordings(preset);
+        let recordings = drum_kit::recordings(kit.preset);
         let made = DrumSound::ALL.map(|sound| Strike::Made(sounds.samples(sound)));
         let recorded = recordings.into_iter().flat_map(Set::recordings);
         let recorded = recorded.map(|recording| recorded_strike(recording, clock));
@@ -142,7 +149,9 @@ impl DrumPart {
             hits,
             cycle,
             counts,
-            longest,
+            // A late hit also ends later.
+            longest: longest + (clock.sample_rate as f32 * LATE_SECONDS) as u64,
+            humanize: kit.humanize,
             cut_frames: clock.sample_rate as f32 * cut_seconds,
             recordings,
             sounds,
@@ -150,23 +159,35 @@ impl DrumPart {
     }
 
     /// The sound of a hit, the time number `repeat` that the cycle passes.
-    fn strike(&self, hit: &Hit, repeat: u64) -> Strike<'_> {
+    fn strike(&self, hit: &Hit, velocity: f32, repeat: u64) -> Strike<'_> {
         let take = hit.take + repeat as usize * self.counts[hit.sound as usize];
         let recording = self
             .recordings
-            .and_then(|set| drum_kit::hit(set, hit.sound, hit.velocity, take));
+            .and_then(|set| drum_kit::hit(set, hit.sound, velocity, take));
         match recording {
             Some(recording) => recorded_strike(recording, self.clock),
             None => Strike::Made(self.sounds.samples(hit.sound)),
         }
     }
 
+    /// The sample where a hit is heard. What the hand does depends only on the
+    /// place in the song, which is why it can be calculated from anywhere.
+    fn moment(&self, tick: u64, sound: DrumSound) -> u64 {
+        let late = chance(tick, sound, 0) * self.humanize * LATE_SECONDS;
+        self.clock.samples(tick) + (late * self.clock.sample_rate as f32) as u64
+    }
+
+    fn velocity(&self, hit: &Hit, tick: u64) -> f32 {
+        let change = 2.0 * chance(tick, hit.sound, 1) - 1.0;
+        (hit.velocity * (1.0 + change * self.humanize * UNEVENNESS)).min(1.0)
+    }
+
     /// First sample where everything is silent again.
     pub fn end(&self) -> u64 {
-        let ends = self
-            .hits
-            .iter()
-            .map(|hit| self.clock.samples(hit.tick) + self.strike(hit, 0).length());
+        let ends = self.hits.iter().map(|hit| {
+            let velocity = self.velocity(hit, hit.tick);
+            self.moment(hit.tick, hit.sound) + self.strike(hit, velocity, 0).length()
+        });
         ends.max().unwrap_or(0)
     }
 
@@ -187,14 +208,16 @@ impl DrumPart {
                 if tick > to {
                     break;
                 }
-                let start = self.clock.samples(tick);
-                if !span.includes_start(start) {
+                if !span.includes_start(self.clock.samples(tick)) {
                     continue;
                 }
-                let strike = self.strike(hit, repeat);
+                let start = self.moment(tick, hit.sound);
+                let velocity = self.velocity(hit, tick);
+                let gain = hit.volume * velocity.powf(1.5);
+                let strike = self.strike(hit, velocity, repeat);
                 let cut = hit
                     .cut
-                    .map_or(u64::MAX, |cut| self.clock.samples(cut + shift));
+                    .map_or(u64::MAX, |(tick, sound)| self.moment(tick + shift, sound));
                 let last = (start + strike.length()).min(end);
                 for at in start.max(position)..last {
                     let fade = 1.0 - at.saturating_sub(cut) as f32 / self.cut_frames;
@@ -203,8 +226,8 @@ impl DrumPart {
                     }
                     let [left, right] = strike.at(at - start);
                     let index = (at - position) as usize * 2;
-                    out[index] += left * hit.gain * fade;
-                    out[index + 1] += right * hit.gain * fade;
+                    out[index] += left * gain * fade;
+                    out[index + 1] += right * gain * fade;
                 }
             }
         }
@@ -254,22 +277,35 @@ fn add_clip(
                 sound,
                 velocity,
                 take: 0,
-                gain: db_to_gain(kit.pad(sound).volume_db) * velocity.powf(1.5),
+                volume: db_to_gain(kit.pad(sound).volume_db),
                 cut: None,
             });
         }
     }
 }
 
+/// A number from 0 to 1 that seems random and is always the same in the same
+/// place (splitmix64).
+fn chance(tick: u64, sound: DrumSound, what: u64) -> f32 {
+    let place = (tick << 8) | (sound as u64) << 1 | what;
+    let mut mixed = place.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((mixed ^ (mixed >> 31)) >> 48) as f32 / f32::from(u16::MAX)
+}
+
 fn find_cuts(hits: &mut [Hit], cycle: Option<u64>, preset: DrumPreset) {
     for index in 0..hits.len() {
         let (tick, sound) = (hits[index].tick, hits[index].sound);
         let cuts = |other: &&Hit| other.tick > tick && other.sound.cuts(sound, preset);
-        let later = hits[index..].iter().find(cuts).map(|hit| hit.tick);
+        let later = hits[index..]
+            .iter()
+            .find(cuts)
+            .map(|hit| (hit.tick, hit.sound));
         // In a loop, the first hits also cut the last ones.
         let next_round = cycle.and_then(|cycle| {
             let first = hits.iter().find(|other| other.sound.cuts(sound, preset));
-            first.map(|hit| hit.tick + cycle)
+            first.map(|hit| (hit.tick + cycle, hit.sound))
         });
         // Both hats at once: the closed one wins from the very beginning.
         let first = hits.partition_point(|other| other.tick < tick);
@@ -277,7 +313,7 @@ fn find_cuts(hits: &mut [Hit], cycle: Option<u64>, preset: DrumPreset) {
         let together = sound == DrumSound::OpenHat
             && same_time.any(|other| other.sound == DrumSound::ClosedHat);
         hits[index].cut = if together {
-            Some(tick)
+            Some((tick, DrumSound::ClosedHat))
         } else {
             later.or(next_round)
         };
@@ -337,9 +373,15 @@ mod tests {
 
     #[test]
     fn a_clip_repeats_its_pattern_and_can_be_split_anywhere() {
+        repeats_and_splits(0.0);
+        repeats_and_splits(0.5);
+    }
+
+    fn repeats_and_splits(humanize: f32) {
         let mut project = testing::drum_project();
         project.patterns[0].swing = 70;
         project.patterns[0].set_step(DrumSound::OpenHat, 15, 90);
+        kit(&mut project).humanize = humanize;
         let edit = |project: &mut Project, edit: Edit| {
             edit.apply(project, &testing::sources()).unwrap();
         };
@@ -350,9 +392,10 @@ mod tests {
                 to: 3 * 3840,
             },
         );
-        let frames = 3 * 128_000 + 24_000;
+        let frames = 3 * 128_000 + 25_000;
         let whole = render(&project, frames);
-        assert_eq!(whole[2 * 128_000 + 2_000], whole[4 * 128_000 + 2_000]);
+        let repeats = whole[2 * 128_000 + 2_000] == whole[4 * 128_000 + 2_000];
+        assert_eq!(repeats, humanize == 0.0);
 
         for at in [1_000, 128_000, 130_001, 200_000] {
             let mut split = project.clone();
@@ -392,6 +435,7 @@ mod tests {
         project.patterns[0].set_step(Snare, 4, 30);
         project.patterns[0].set_step(Snare, 5, 120);
         kit(&mut project).preset = DrumPreset::Acoustic;
+        kit(&mut project).humanize = 0.7;
         let whole = render(&project, 60_000);
         let mix = Mix::new(&project, &testing::bank());
         for size in [64, 777, 10_000] {
@@ -431,13 +475,45 @@ mod tests {
     fn a_pattern_alone_repeats_like_a_very_long_clip() {
         for preset in [DrumPreset::Electronic, DrumPreset::Rock] {
             drum_kit::prepare(preset).unwrap();
-            repeats_like_a_very_long_clip(preset);
+            repeats_like_a_very_long_clip(preset, 0.0);
+            repeats_like_a_very_long_clip(preset, 1.0);
         }
     }
 
-    fn repeats_like_a_very_long_clip(preset: DrumPreset) {
+    #[test]
+    fn a_human_is_late_and_uneven_but_only_a_little() {
+        let mut project = hats(&[]);
+        for step in 0..16 {
+            project.patterns[0].set_step(DrumSound::ClosedHat, step, 90);
+        }
+        let hits = |project: &Project| {
+            let sound = render(project, 128_000);
+            let bars = sound.as_chunks::<{ 2 * 8_000 }>().0.iter();
+            let hits = bars.map(|step| {
+                let begins = step.iter().position(|sample| sample.abs() > 0.001);
+                let loudest = step.iter().fold(0.0_f32, |max, s| max.max(s.abs()));
+                (begins.unwrap() / 2, loudest)
+            });
+            hits.collect::<Vec<_>>()
+        };
+        let machine = hits(&project);
+        assert!(machine.iter().all(|hit| *hit == machine[0]));
+
+        kit(&mut project).humanize = 1.0;
+        let human = hits(&project);
+        assert_eq!(human, hits(&project));
+        let late = human.iter().map(|hit| hit.0 - machine[0].0);
+        assert!(late.clone().all(|late| late <= 580), "{human:?}");
+        assert!(late.clone().max().unwrap() > late.min().unwrap() + 200);
+        let forces = human.iter().map(|hit| hit.1 / machine[0].1);
+        assert!(forces.clone().all(|force| (0.6..1.45).contains(&force)));
+        assert!(forces.clone().any(|force| force < 0.9) && forces.clone().any(|f| f > 1.1));
+    }
+
+    fn repeats_like_a_very_long_clip(preset: DrumPreset, humanize: f32) {
         let mut project = testing::drum_project();
         kit(&mut project).preset = preset;
+        kit(&mut project).humanize = humanize;
         project.patterns[0].set_step(DrumSound::OpenHat, 15, 110);
         project.patterns[0].set_step(DrumSound::ClosedHat, 0, 110);
         let forever = Mix::of_pattern(&project, 1, 1, &SoundBank::new(testing::RATE)).unwrap();

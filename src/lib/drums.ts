@@ -35,4 +35,9 @@ export const RHYTHMS: Partial<Record<ExamplePattern, string>> = {
   pop: "Pop",
   ballad: "Balada",
   hipHop: "Hip hop",
+  rock: "Rock",
+  funk: "Funk",
+  rimBallad: "Balada con aro",
+  jazz: "Jazz",
+  tomFill: "Redoble de toms",
 };

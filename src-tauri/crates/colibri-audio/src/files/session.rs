@@ -676,7 +676,8 @@ mod tests {
         assert!(saved == old);
     }
 
-    /// An old file as it is once open: its drums are the electronic ones.
+    /// An old file as it is once open: its drums are the electronic ones,
+    /// unless it says otherwise, and play like a machine.
     fn as_opened(old: &str) -> Value {
         let mut old: Value = serde_json::from_str(old).unwrap();
         old.as_object_mut().unwrap().remove("version");
@@ -684,7 +685,9 @@ mod tests {
             if let Some(instrument) = track.pointer_mut("/content/instrument")
                 && instrument["type"] == "drums"
             {
-                instrument["preset"] = "electronic".into();
+                let instrument = instrument.as_object_mut().unwrap();
+                instrument.entry("preset").or_insert("electronic".into());
+                instrument.insert("humanize".into(), 0.0.into());
             }
         }
         old
@@ -831,6 +834,24 @@ mod tests {
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
         assert!(drum_kit::recordings(preset).is_some());
+    }
+
+    #[test]
+    fn a_project_from_before_the_human_drums_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v9.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        let track = session.project().tracks.last().unwrap().id;
+        let amount = 0.4;
+        session.edit(&Edit::SetHumanize { track, amount }).unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
     }
 
     #[test]

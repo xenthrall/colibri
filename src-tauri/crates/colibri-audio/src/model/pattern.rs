@@ -180,6 +180,12 @@ pub enum ExamplePattern {
     Pop,
     Ballad,
     HipHop,
+    Rock,
+    Funk,
+    RimBallad,
+    Jazz,
+    /// A bar that leads to another part, going down the toms.
+    TomFill,
     Chords,
     Arpeggio,
     BassLine,
@@ -188,12 +194,10 @@ pub enum ExamplePattern {
 impl ExamplePattern {
     pub fn create(self, id: PatternId) -> Pattern {
         match self {
-            ExamplePattern::Pop | ExamplePattern::Ballad | ExamplePattern::HipHop => {
-                self.create_rhythm(id)
-            }
             ExamplePattern::Chords | ExamplePattern::Arpeggio | ExamplePattern::BassLine => {
                 self.create_melody(id)
             }
+            _ => self.create_rhythm(id),
         }
     }
 
@@ -263,9 +267,12 @@ impl ExamplePattern {
     }
 
     fn create_rhythm(self, id: PatternId) -> Pattern {
-        use DrumSound::{Clap, ClosedHat, Kick, OpenHat, Snare};
+        use DrumSound::{
+            Clap, ClosedHat, HighTom, Kick, LowTom, MidTom, OpenHat, Ride, Rim, Snare,
+        };
 
-        // One character per sixteenth: `X` strong, `x` normal, `o` soft.
+        // One character per sixteenth: `X` strong, `x` normal, `o` soft and `g`
+        // almost nothing, what a drummer plays without thinking.
         let (name, swing, rows): (_, _, &[(DrumSound, &str)]) = match self {
             ExamplePattern::Pop => (
                 "Pop",
@@ -287,6 +294,58 @@ impl ExamplePattern {
                     (ClosedHat, "x.o.o.o.x.o.o.o."),
                 ],
             ),
+            ExamplePattern::Rock => (
+                "Rock",
+                0,
+                &[
+                    (Kick, "X.....x.X.x.....X.....x.X......x"),
+                    (Snare, "....X.......X.......X..g....X.g."),
+                    (ClosedHat, "x.o.x.o.x.o.x.o.x.o.x.o.x.o.x..."),
+                    (OpenHat, "..............................x."),
+                ],
+            ),
+            ExamplePattern::Funk => (
+                "Funk",
+                15,
+                &[
+                    (Kick, "X.x.......x..x..X.x.......x....."),
+                    (Snare, "....X..g.g..X..g....X..g.g.gX..g"),
+                    (ClosedHat, "x.o.x.o.x.o.x.o.x.o.x.o.x.o.x..."),
+                    (OpenHat, "..............................o."),
+                ],
+            ),
+            ExamplePattern::RimBallad => (
+                "Balada con aro",
+                0,
+                &[
+                    (Kick, "X.....o.x.......X.....o.x.....o."),
+                    (Rim, "....x.......x.......x.......x..o"),
+                    (ClosedHat, "x.o.o.o.x.o.o.o.x.o.o.o.x.o.o.o."),
+                ],
+            ),
+            // Two bars of jazz in each one: the eighths are its quarters.
+            ExamplePattern::Jazz => (
+                "Jazz",
+                100,
+                &[
+                    (Kick, "o.g.g.g.o.g.g.g.o.g.g.g.o.g.g..o"),
+                    (Snare, ".......g.....g.......g.o.....g.."),
+                    (Ride, "o.xoo.xoo.xoo.xoo.xoo.xoo.xoo.xo"),
+                    (ClosedHat, "..o...o...o...o...o...o...o...o."),
+                ],
+            ),
+            ExamplePattern::TomFill => (
+                "Redoble de toms",
+                0,
+                &[
+                    (Kick, "X.....x.X.....x."),
+                    (Snare, "....X...xX......"),
+                    (HighTom, "..........xX...."),
+                    (MidTom, "............xX.."),
+                    (LowTom, "..............xX"),
+                    (ClosedHat, "x.o.x.o........."),
+                ],
+            ),
             _ => (
                 "Hip hop",
                 55,
@@ -301,6 +360,7 @@ impl ExamplePattern {
 
         let mut pattern = Pattern {
             swing,
+            bars: (rows[0].1.len() / 16) as u32,
             ..Pattern::new(id, name.into(), PatternKind::Drums)
         };
         for (sound, row) in rows {
@@ -309,6 +369,7 @@ impl ExamplePattern {
                     'X' => 120,
                     'x' => 95,
                     'o' => 50,
+                    'g' => 22,
                     _ => 0,
                 };
                 pattern.set_step(*sound, step, velocity);
@@ -384,11 +445,16 @@ mod tests {
     }
 
     #[test]
-    fn examples_fit_in_one_bar() {
+    fn example_rhythms_fit_in_their_bars() {
         for example in [
             ExamplePattern::Pop,
             ExamplePattern::Ballad,
             ExamplePattern::HipHop,
+            ExamplePattern::Rock,
+            ExamplePattern::Funk,
+            ExamplePattern::RimBallad,
+            ExamplePattern::Jazz,
+            ExamplePattern::TomFill,
         ] {
             let pattern = example.create(1);
             let end = pattern.length(Tempo::default());

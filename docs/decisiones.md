@@ -67,6 +67,8 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **La batería real es otro sonido de la misma caja de ritmos.** Cambiarla no toca el ritmo
   ni el volumen de cada pieza. Las tres se pueden usar con crédito (CC BY 4.0) o sin él
   (CC0), y también van aparte.
+- **«Humanizar» es de la pista, no del patrón**: describe a quien toca, y vale para todo lo
+  que toque. Empieza apagado.
 - **Acordes y melodía son dos clases de patrón, no dos instrumentos.** Una misma guitarra
   toca ambos, y cualquier sonido melódico también.
 - **El rasgueo es de un compás y se repite.** Para variarlo se duplica el patrón.

@@ -35,7 +35,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | --- | --- |
 | Ticks a muestras, sin deriva | `model/tempo.rs` |
 | Golpes exactos, bucle, tamaño de bloque, chasquidos, metrónomo | `engine/sequencer.rs` |
-| Repetición, corte de platillos, mezcla de sonidos | `engine/drum_part.rs` |
+| Repetición, corte de platillos, mezcla de sonidos, humanizar | `engine/drum_part.rs` |
 | Notas en cualquier posición, clips divididos, voces | `engine/note_part.rs` |
 | Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Piano: afinación, fuerzas, soltar sin saltos | `instruments/piano.rs` |

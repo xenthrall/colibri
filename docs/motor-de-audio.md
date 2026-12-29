@@ -152,6 +152,9 @@ son archivos junto al programa y `drum_kit::prepare` lee solo la pedida.
   del ciclo si se repite un patrón, así que no dependen de dónde se empiece.
 - Un tambor real no se calla al golpearlo otra vez: los golpes se suman. Solo el platillo
   cerrado corta al abierto, en 30 ms.
+- `DrumKit.humanize`, también en la electrónica, retrasa cada golpe hasta 12 ms y cambia
+  su fuerza hasta un 25 %. Nunca lo adelanta: el primero de una canción o de un bucle se
+  perdería. El azar sale del lugar del golpe (`chance`), así que siempre suena igual.
 - Lo que una batería no tiene, como las palmas, o cuyos archivos faltan, suena como la
   electrónica.
 
