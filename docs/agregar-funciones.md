@@ -50,8 +50,7 @@ nombre en `src/lib/synth.ts`.
 4. Edición para crear la pista, y su editor en una carpeta de componentes.
 5. Las pruebas de `note_part.rs` y `sequencer.rs` sirven de modelo.
 
-Los patrones ya guardan altura, duración e intensidad: un piano roll puede editar
-los mismos `Pattern`.
+Si toca melodías, el piano roll le sirve tal como está.
 
 ## Efectos
 

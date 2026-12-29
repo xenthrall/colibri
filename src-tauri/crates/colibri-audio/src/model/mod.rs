@@ -4,6 +4,7 @@
 pub mod edit;
 pub mod history;
 pub mod instrument;
+pub mod key;
 pub mod pattern;
 pub mod project;
 pub mod synth;

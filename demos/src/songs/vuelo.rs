@@ -42,12 +42,12 @@ pub fn compose(folder: &Path) -> Result<Song> {
             (Snare, "o.o. o.o. xxxx XXXX"),
         ],
     )?;
-    song.drums(drums, pulse, 5, 7)?;
-    song.drums(drums, rise, 12, 1)?;
-    song.drums(drums, chorus, 13, 8)?;
-    song.drums(drums, pulse, 23, 1)?;
-    song.drums(drums, rise, 24, 1)?;
-    song.drums(drums, chorus, 25, 8)?;
+    song.repeat(drums, pulse, 5, 7)?;
+    song.repeat(drums, rise, 12, 1)?;
+    song.repeat(drums, chorus, 13, 8)?;
+    song.repeat(drums, pulse, 23, 1)?;
+    song.repeat(drums, rise, 24, 1)?;
+    song.repeat(drums, chorus, 25, 8)?;
 
     let bass = song.audio_track("Bajo", -8.0, 0.0)?;
     song.phrase(

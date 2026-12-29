@@ -305,6 +305,14 @@ pub fn play_pattern(
     app.change(|studio| studio.play_pattern(track, pattern))
 }
 
+/// Plays one note, to hear what is being written.
+#[tauri::command(async)]
+pub fn preview_note(app: State<'_, App>, track: TrackId, pitch: u8, velocity: u8) -> Result<()> {
+    app.studio()
+        .preview_note(track, pitch, velocity)
+        .map_err(|error| error.to_string())
+}
+
 /// Starts recording, or finishes the current recording.
 #[tauri::command(async)]
 pub fn record(app: State<'_, App>) -> Result<StudioState> {

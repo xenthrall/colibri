@@ -44,12 +44,12 @@ pub fn compose(folder: &Path) -> Result<Song> {
             (ClosedHat, "x.o. x.o. x... ...."),
         ],
     )?;
-    song.drums(drums, soft, 3, 2)?;
-    song.drums(drums, base, 5, 15)?;
-    song.drums(drums, fill, 20, 1)?;
-    song.drums(drums, soft, 21, 3)?;
-    song.drums(drums, fill, 24, 1)?;
-    song.drums(drums, base, 25, 8)?;
+    song.repeat(drums, soft, 3, 2)?;
+    song.repeat(drums, base, 5, 15)?;
+    song.repeat(drums, fill, 20, 1)?;
+    song.repeat(drums, soft, 21, 3)?;
+    song.repeat(drums, fill, 24, 1)?;
+    song.repeat(drums, base, 25, 8)?;
 
     let bass = song.audio_track("Bajo", -7.0, 0.0)?;
     song.phrase(

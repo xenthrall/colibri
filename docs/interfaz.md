@@ -13,6 +13,8 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/music.ts`, `grid.ts`, `time.ts` | Tiempo musical, líneas de la regla y textos |
 | `src/lib/clip-drag.svelte.ts` | Seguir el puntero al arrastrar cualquier clip |
 | `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
+| `src/lib/notes.ts` | Nombres, escalas y cómo se mueve un grupo de notas |
+| `src/lib/note-editor.svelte.ts` | Selección y acciones del piano roll |
 | `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
 
 ## Componentes
@@ -25,6 +27,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `timeline/` | Regla, bucle, pistas y clips |
 | `pattern/` | Barra común de los editores de patrones |
 | `drums/` | Caja de ritmos |
+| `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `synth/` | Ajustes del sintetizador |
 
 Un editor nuevo es una carpeta nueva y se abre en el panel inferior, sin tapar la
@@ -40,6 +43,19 @@ línea de tiempo. `studio.editor` dice qué pista y qué patrón muestra, y
 
 Mientras algo suena, la interfaz consulta `status` en cada cuadro para mover el
 cursor e iluminar el paso. Eso solo dibuja: nunca decide cuándo suena algo.
+
+Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
+`answer`, y `studio` descarta las viejas para que ninguna borre algo más nuevo.
+
+## Piano roll
+
+`NoteGrid` traduce el ratón y el teclado a acciones de `NoteEditor`; las cuentas
+están en `notes.ts`. Un cambio manda todas las notas del patrón con `setNotes`.
+Si se mantiene una tecla, `continuous` los junta en un solo deshacer.
+
+La app corre en WebKit y se ve distinta de Chrome en los detalles: los fondos
+repetidos se redondean y se separan de lo que está encima. Las líneas se dibujan
+una por una.
 
 ## Aspecto
 

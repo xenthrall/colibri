@@ -3,7 +3,7 @@
 
 use super::Step;
 use crate::model::instrument::{DrumKit, Instrument};
-use crate::model::pattern::{ExamplePattern, Pattern, PatternId, PatternKind};
+use crate::model::pattern::{ExamplePattern, Note, Pattern, PatternId, PatternKind};
 use crate::model::project::{ClipId, PatternClip, Project, TrackId};
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::TICKS_PER_STEP;
@@ -15,21 +15,17 @@ const MIN_LENGTH: u64 = TICKS_PER_STEP;
 pub fn add_drum_track(project: &mut Project) {
     let instrument = Instrument::Drums(DrumKit::default());
     project.add_instrument_track("Batería".into(), instrument);
-    if !has(project, PatternKind::Drums) {
+    let has_one = |pattern: &Pattern| pattern.kind == PatternKind::Drums;
+    if !project.patterns.iter().any(has_one) {
         add(project, PatternKind::Drums);
     }
 }
 
+/// Each one brings its own melody: writing in it must not change another track.
 pub fn add_synth_track(project: &mut Project) {
     let instrument = Instrument::Synth(SynthPreset::ElectricPiano.synth());
     project.add_instrument_track("Sintetizador".into(), instrument);
-    if !has(project, PatternKind::Melody) {
-        add_example(project, ExamplePattern::Chords);
-    }
-}
-
-fn has(project: &Project, kind: PatternKind) -> bool {
-    project.patterns.iter().any(|pattern| pattern.kind == kind)
+    add(project, PatternKind::Melody);
 }
 
 pub fn add(project: &mut Project, kind: PatternKind) {
@@ -85,6 +81,14 @@ pub fn set_steps(project: &mut Project, id: PatternId, steps: &[Step]) -> Result
         pattern.set_step(step.sound, step.step, step.velocity);
     }
     Ok(())
+}
+
+pub fn set_notes(project: &mut Project, id: PatternId, notes: &[Note]) -> Result<()> {
+    let pattern = project.pattern_mut(id)?;
+    if pattern.kind != PatternKind::Melody {
+        return Err(Error::Invalid("Las notas son de las melodías."));
+    }
+    pattern.set_notes(notes)
 }
 
 pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
@@ -262,6 +266,21 @@ mod tests {
             assert!(edit.apply(&mut project, &Sources::new()).is_err());
         }
         assert_eq!(project, before);
+    }
+
+    #[test]
+    fn notes_only_go_in_melodies() {
+        let mut project = edited(&[Edit::AddSynthTrack]);
+        let notes = |pattern: u64| -> Edit {
+            let note =
+                serde_json::json!({ "start": 0, "length": 960, "pitch": 60, "velocity": 90 });
+            let edit =
+                serde_json::json!({ "type": "setNotes", "pattern": pattern, "notes": [note] });
+            serde_json::from_value(edit).unwrap()
+        };
+        assert!(notes(1).apply(&mut project, &Sources::new()).is_err());
+        notes(2).apply(&mut project, &Sources::new()).unwrap();
+        assert_eq!(project.patterns[1].notes.len(), 1);
     }
 
     #[test]

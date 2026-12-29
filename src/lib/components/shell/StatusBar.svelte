@@ -4,7 +4,7 @@
   import Magnet from "@lucide/svelte/icons/magnet";
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
-  import { SHORTCUTS } from "$lib/shortcuts";
+  import { NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
   import type { SnapStep } from "$lib/types";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
@@ -18,6 +18,18 @@
     ["sixteenth", "Semicorchea"],
   ];
 </script>
+
+{#snippet shortcuts(title: string, list: [keys: string, action: string][])}
+  <section>
+    <h3 class="mb-2 text-label text-faint">{title}</h3>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-body">
+      {#each list as [keys, action] (keys)}
+        <dt class="font-semibold">{keys}</dt>
+        <dd class="text-muted">{action}</dd>
+      {/each}
+    </dl>
+  </section>
+{/snippet}
 
 <footer
   class="flex h-(--statusbar-height) shrink-0 items-center gap-1 border-t border-line bg-panel px-3 text-label"
@@ -66,12 +78,10 @@
   {/if}
   <Popover label="Atajos de teclado">
     {#snippet trigger()}<Keyboard size={17} />{/snippet}
-    <dl class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 p-3 text-body">
-      {#each SHORTCUTS as [keys, action] (keys)}
-        <dt class="font-semibold">{keys}</dt>
-        <dd class="text-muted">{action}</dd>
-      {/each}
-    </dl>
+    <div class="flex max-h-[70vh] gap-4 overflow-y-auto p-3">
+      {@render shortcuts("En toda la app", SHORTCUTS)}
+      {@render shortcuts("Al escribir notas", NOTE_SHORTCUTS)}
+    </div>
   </Popover>
 
   <ThemeMenu />

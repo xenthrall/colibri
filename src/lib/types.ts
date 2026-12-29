@@ -135,10 +135,26 @@ export interface Track {
   content: TrackContent;
 }
 
+export type Scale =
+  | "major"
+  | "minor"
+  | "harmonicMinor"
+  | "dorian"
+  | "majorPentatonic"
+  | "minorPentatonic"
+  | "blues";
+
+export interface Key {
+  /** Semitones above C, from 0 to 11. */
+  root: number;
+  scale: Scale;
+}
+
 export interface Project {
   name: string;
   sampleRate: number;
   tempo: Tempo;
+  key: Key | null;
   loop: LoopRegion;
   patterns: Pattern[];
   tracks: Track[];
@@ -180,6 +196,8 @@ export interface StudioState {
   settings: Settings;
   notices: string[];
   revision: number;
+  /** Grows with every answer from Rust. */
+  answer: number;
 }
 
 export type Transport = "stopped" | "playing" | "pattern" | "countIn" | "recording";
@@ -221,6 +239,7 @@ export type Edit =
   | { type: "setBpm"; centiBpm: number }
   | { type: "setSignature"; beats: number; beatUnit: number }
   | { type: "setLoop"; loop: LoopRegion }
+  | { type: "setKey"; key: Key | null }
   | { type: "addTrack" }
   | { type: "addDrumTrack" }
   | { type: "addSynthTrack" }
@@ -251,6 +270,8 @@ export type Edit =
   | { type: "deletePattern"; pattern: number }
   | { type: "setPatternBars"; pattern: number; bars: number }
   | { type: "setSwing"; pattern: number; swing: number }
+  /** `continuous` joins it with the previous one in a single undo. */
+  | { type: "setNotes"; pattern: number; notes: Note[]; continuous: boolean }
   | { type: "setSteps"; pattern: number; steps: Step[] }
   | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }

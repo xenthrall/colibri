@@ -24,6 +24,9 @@ pub struct State {
     pub settings: Settings,
     pub notices: Vec<String>,
     pub revision: u64,
+    /// Grows with every answer. They may arrive out of order, and an old one
+    /// must not replace a newer one.
+    pub answer: u64,
 }
 
 /// What changes many times per second.

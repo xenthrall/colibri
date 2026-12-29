@@ -5,6 +5,7 @@ normal: se abre, se escucha, se edita y se exporta desde la app.
 
 | Canción | Qué muestra |
 | --- | --- |
+| Luciérnagas | Electrónica tranquila, 100 BPM. Toda con el sintetizador: sus notas se editan en el piano roll |
 | Noche violeta | Hip hop lento, 82 BPM. Swing, patrones de dos compases y remates |
 | Vuelo | Pop, 118 BPM. Capas que entran una por una |
 | Vals de la pluma | 3/4, 132 BPM. Patrones de 12 pasos por compás |
@@ -57,6 +58,6 @@ cuál.
 
 Es un crate, `colibri-demos`, que usa las mismas ediciones que la app, así que los
 proyectos siempre salen en el formato actual. La batería queda editable paso a
-paso. Bajo, piano y melodía llegan como audio, creados por los sintetizadores
-pequeños de `synth.rs`: la app todavía no tiene instrumentos melódicos. Cuando los
-tenga, las demos deben usarlos.
+paso. Una demo nueva debe usar `synth_track` y `melody`, que dejan notas que se
+pueden editar; «Luciérnagas» sirve de ejemplo. Las tres primeras se hicieron antes
+del sintetizador: su bajo, piano y melodía son audio creado por `synth.rs`.

@@ -643,6 +643,14 @@ mod tests {
         for pattern in saved["patterns"].as_array_mut().unwrap() {
             pattern.as_object_mut().unwrap().remove("kind");
         }
+        assert!(
+            saved
+                .as_object_mut()
+                .unwrap()
+                .remove("key")
+                .unwrap()
+                .is_null()
+        );
         let mut old: Value = serde_json::from_str(old).unwrap();
         old.as_object_mut().unwrap().remove("version");
         assert!(saved == old);

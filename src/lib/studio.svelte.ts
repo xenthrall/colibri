@@ -194,6 +194,9 @@ class Studio {
   }
 
   private receive(state: StudioState) {
+    state.notices.forEach((notice) => this.notify(notice));
+    // Commands run at the same time, so an old answer can arrive late.
+    if (this.state && state.answer < this.state.answer) return;
     if (state.folder !== this.folder) {
       forgetPeaks();
       this.selectedClipId = null;
@@ -201,7 +204,6 @@ class Studio {
       this.cursor = 0;
     }
     this.state = state;
-    state.notices.forEach((notice) => this.notify(notice));
     this.wakePolling();
   }
 
@@ -347,9 +349,11 @@ class Studio {
   };
 
   addInstrument = async (type: "addDrumTrack" | "addSynthTrack") => {
+    const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
     if (!(await this.edit({ type }))) return;
     const track = this.project?.tracks.at(-1);
-    if (track) this.openEditor(track.id);
+    const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
+    if (track) this.openEditor(track.id, created?.id);
   };
 
   /** Runs an edit that creates a pattern, and shows it. */
@@ -376,6 +380,17 @@ class Studio {
     const editor = this.editor;
     if (!editor) return this.notify("Abre un instrumento para escuchar su patrón.");
     return this.run(() => api.playPattern(editor.track.id, editor.pattern.id));
+  };
+
+  private previewing = false;
+
+  /** Lets a note be heard while it is written. When they come too fast, some
+   *  are skipped instead of piling up. */
+  previewNote = async (track: number, pitch: number, velocity: number) => {
+    if (this.previewing || this.isSounding) return;
+    this.previewing = true;
+    await api.previewNote(track, pitch, velocity).catch((error) => this.fail(error));
+    this.previewing = false;
   };
 
   /** Puts the open pattern on the timeline: in the bar of the playhead, or

@@ -22,7 +22,7 @@ pub fn compose(folder: &Path) -> Result<Song> {
             (ClosedHat, ".... x... x... .... x... x..."),
         ],
     )?;
-    song.drums(drums, waltz, 9, 24)?;
+    song.repeat(drums, waltz, 9, 24)?;
 
     let guitar = song.audio_track("Acompañamiento", -9.0, -0.25)?;
     song.phrase(

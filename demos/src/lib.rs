@@ -22,7 +22,12 @@ pub struct Demo {
     compose: fn(&Path) -> Result<Song>,
 }
 
-pub const DEMOS: [Demo; 3] = [
+pub const DEMOS: [Demo; 4] = [
+    Demo {
+        name: "Luciérnagas",
+        description: "Electrónica tranquila con sintetizador, 100 BPM",
+        compose: songs::luciernagas::compose,
+    },
     Demo {
         name: "Noche violeta",
         description: "Hip hop lento con swing, 82 BPM",

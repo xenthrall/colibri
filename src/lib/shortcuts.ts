@@ -19,6 +19,19 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ["Esc", "Quitar la selección"],
 ];
 
+/** Only while the piano roll has the focus. `NoteGrid.svelte` handles them. */
+export const NOTE_SHORTCUTS: [keys: string, action: string][] = [
+  ["Entrar", "Escribir una nota y avanzar"],
+  ["Flechas", "Mover el cursor o la selección"],
+  ["Mayús + ↑ ↓", "Mover una octava"],
+  ["Mayús + ← →", "Acortar o alargar"],
+  ["+ y −", "Más o menos intensidad"],
+  ["Clic derecho o Supr", "Borrar"],
+  ["Mayús + arrastrar", "Seleccionar varias"],
+  ["Ctrl + A", "Seleccionar todas"],
+  ["Ctrl + C, X, V", "Copiar, cortar y pegar"],
+];
+
 export function handleShortcut(event: KeyboardEvent) {
   if (event.altKey || isTyping(event.target)) return;
   const action = actionFor(event);

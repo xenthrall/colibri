@@ -18,7 +18,7 @@ use crate::engine::sequencer::Plan;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::model::edit::Edit;
-use crate::model::pattern::PatternId;
+use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY, Note, PatternId};
 use crate::model::project::TrackId;
 use crate::settings::Settings;
 use crate::{Error, Result};
@@ -30,6 +30,8 @@ pub struct Studio {
     player: Option<Player>,
     /// The pattern the player is repeating, instead of the song.
     previewing: Option<(TrackId, PatternId)>,
+    /// A note that is being tried in the editor.
+    note_preview: Option<Player>,
     input: Option<Input>,
     armed: Option<TrackId>,
     take: Option<ActiveTake>,
@@ -41,6 +43,8 @@ pub struct Studio {
     notices: Vec<String>,
     /// Changes whenever the interface has to ask for the state again.
     revision: u64,
+    /// How many times the interface has received the state.
+    answers: u64,
 }
 
 impl Studio {
@@ -51,6 +55,7 @@ impl Studio {
             session: None,
             player: None,
             previewing: None,
+            note_preview: None,
             input: None,
             armed: None,
             take: None,
@@ -58,12 +63,14 @@ impl Studio {
             return_to: 0,
             notices: Vec::new(),
             revision: 0,
+            answers: 0,
         }
     }
 
     // ----- What the interface shows
 
     pub fn state(&mut self) -> State {
+        self.answers += 1;
         let mut notices = std::mem::take(&mut self.notices);
         if let Some(session) = &mut self.session {
             notices.extend(session.take_notices());
@@ -85,6 +92,7 @@ impl Studio {
             settings: self.settings.clone(),
             notices,
             revision: self.revision,
+            answer: self.answers,
         }
     }
 
@@ -376,6 +384,45 @@ impl Studio {
         Ok(())
     }
 
+    /// Plays a note that is being written. While something else sounds it stays
+    /// quiet: the note will be heard in its place.
+    pub fn preview_note(&mut self, track: TrackId, pitch: u8, velocity: u8) -> Result<()> {
+        const SECONDS: f32 = 0.35;
+        if self.player.is_some() {
+            return Ok(());
+        }
+        let project = self.session()?.project();
+        let clock = project.clock();
+        let note = Note {
+            start: 0,
+            length: clock.ticks((clock.sample_rate as f32 * SECONDS) as u64),
+            pitch: pitch.min(MAX_PITCH),
+            velocity: velocity.clamp(1, MAX_VELOCITY),
+        };
+        let plan = Plan {
+            mix: Mix::of_note(project, track, note)?,
+            clock,
+            metronome: None,
+            loop_region: None,
+            endless: false,
+        };
+        let start = Start {
+            position: 0,
+            count_in: None,
+        };
+        let player = Player::start(plan, start)?;
+        self.replace_preview(Some(player));
+        Ok(())
+    }
+
+    /// Closing the sound card takes a moment. Nobody has to wait for it when
+    /// several notes are tried in a row.
+    fn replace_preview(&mut self, player: Option<Player>) {
+        if let Some(old) = std::mem::replace(&mut self.note_preview, player) {
+            std::thread::spawn(move || drop(old));
+        }
+    }
+
     fn silence(&mut self) {
         self.player = None;
         self.previewing = None;
@@ -421,6 +468,7 @@ impl Studio {
     }
 
     fn start_player(&mut self, plan: Plan, position: u64) -> Result<()> {
+        self.replace_preview(None);
         let start = Start {
             position,
             count_in: None,
@@ -453,6 +501,10 @@ impl Studio {
         }
         if self.player.as_ref().is_some_and(Player::has_failed) {
             self.interrupt(&Error::Device("La salida de sonido se desconectó.".into()));
+        }
+        let finished = |player: &Player| player.has_ended() || player.has_failed();
+        if self.note_preview.as_ref().is_some_and(finished) {
+            self.replace_preview(None);
         }
         if self.player.as_ref().is_some_and(Player::has_ended) {
             self.player = None;

@@ -6,13 +6,18 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::instrument::DrumSound;
-use crate::model::tempo::{TICKS_PER_STEP, Tempo};
+use crate::model::tempo::{MAX_BEATS, TICKS_PER_QUARTER, TICKS_PER_STEP, Tempo};
 use crate::{Error, Result};
 
 pub type PatternId = u64;
 
 pub const MAX_SWING: u8 = 100;
 pub const MAX_VELOCITY: u8 = 127;
+pub const MAX_PITCH: u8 = 127;
+/// Far beyond what a person writes; it protects from a damaged file.
+const MAX_NOTES: usize = 5_000;
+/// Eight of the longest bars.
+const MAX_END: u64 = 8 * (MAX_BEATS as u64 * 2) * TICKS_PER_QUARTER;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,7 +25,7 @@ pub struct Pattern {
     pub id: PatternId,
     pub name: String,
     pub kind: PatternKind,
-    /// 1, 2 or 4. The length in ticks depends on the time signature.
+    /// 1, 2, 4 or 8. The length in ticks depends on the time signature.
     pub bars: u32,
     /// Delay of every second sixteenth: 0 is straight and 100 is a triplet.
     pub swing: u8,
@@ -64,10 +69,10 @@ impl Pattern {
     }
 
     pub fn check_bars(bars: u32) -> Result<()> {
-        if matches!(bars, 1 | 2 | 4) {
+        if matches!(bars, 1 | 2 | 4 | 8) {
             Ok(())
         } else {
-            Err(Error::Invalid("Un patrón dura 1, 2 o 4 compases."))
+            Err(Error::Invalid("Un patrón dura 1, 2, 4 u 8 compases."))
         }
     }
 
@@ -86,6 +91,31 @@ impl Pattern {
             });
             self.notes.sort_by_key(|note| (note.start, note.pitch));
         }
+    }
+
+    /// Replaces every note. Of two in the same place, the last one stays.
+    pub fn set_notes(&mut self, notes: &[Note]) -> Result<()> {
+        if notes.len() > MAX_NOTES {
+            return Err(Error::Invalid("Son demasiadas notas para un patrón."));
+        }
+        let mut kept: Vec<Note> = Vec::with_capacity(notes.len());
+        for &note in notes {
+            let end = note.start.saturating_add(note.length);
+            if note.length == 0 || end > MAX_END || note.pitch > MAX_PITCH {
+                return Err(Error::Invalid("Esa nota queda fuera del patrón."));
+            }
+            kept.push(Note {
+                velocity: note.velocity.clamp(1, MAX_VELOCITY),
+                ..note
+            });
+        }
+        // Stable, so the last one of each place is still the last.
+        kept.sort_by_key(|note| (note.start, note.pitch));
+        kept.reverse();
+        kept.dedup_by_key(|note| (note.start, note.pitch));
+        kept.reverse();
+        self.notes = kept;
+        Ok(())
     }
 
     /// When a note really sounds. Each eighth is stretched like a rubber band:
@@ -269,6 +299,33 @@ mod tests {
 
         pattern.set_step(DrumSound::Snare, 4, 0);
         assert_eq!(pattern.notes.len(), 1);
+    }
+
+    #[test]
+    fn notes_are_ordered_and_the_last_one_wins_its_place() {
+        let mut pattern = Pattern::new(1, "Prueba".into(), PatternKind::Melody);
+        let note = |start, pitch, velocity| Note {
+            start,
+            length: 240,
+            pitch,
+            velocity,
+        };
+        let notes = [note(480, 60, 90), note(0, 64, 0), note(480, 60, 33)];
+        pattern.set_notes(&notes).unwrap();
+        assert_eq!(pattern.notes, [note(0, 64, 1), note(480, 60, 33)]);
+
+        let before = pattern.clone();
+        for wrong in [
+            note(0, 128, 90),
+            note(u64::MAX, 60, 90),
+            Note {
+                length: 0,
+                ..note(0, 60, 90)
+            },
+        ] {
+            assert!(pattern.set_notes(&[wrong]).is_err());
+        }
+        assert_eq!(pattern, before);
     }
 
     #[test]

@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::instrument::Instrument;
+use crate::model::key::Key;
 use crate::model::pattern::{Pattern, PatternId, PatternKind};
 use crate::model::tempo::{Clock, LoopRegion, Tempo};
 use crate::{Error, Result};
@@ -29,6 +30,9 @@ pub struct Project {
     /// `loop` is a reserved word in Rust.
     #[serde(rename = "loop")]
     pub loop_region: LoopRegion,
+    /// Without one, the editor treats every note the same.
+    #[serde(default)]
+    pub key: Option<Key>,
     /// Shared by every clip that uses them.
     pub patterns: Vec<Pattern>,
     pub tracks: Vec<Track>,
@@ -244,6 +248,7 @@ impl Project {
             sample_rate,
             tempo: Tempo::default(),
             loop_region: LoopRegion::default(),
+            key: None,
             patterns: Vec::new(),
             tracks: Vec::new(),
         }
@@ -257,6 +262,7 @@ impl Project {
             ));
         }
         self.tempo.check()?;
+        self.key.map_or(Ok(()), Key::check)?;
         self.patterns
             .iter()
             .try_for_each(|pattern| Pattern::check_bars(pattern.bars))

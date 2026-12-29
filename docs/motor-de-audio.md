@@ -97,3 +97,6 @@ cuándo empieza y se suelta cada una.
   nota, nunca desde el inicio del bloque.
 - Las esquinas de las ondas se redondean y la modulación se limita según la nota,
   para que los agudos no traigan notas falsas.
+
+`Studio::preview_note` toca la nota que se está escribiendo con un `Player` propio,
+de una sola nota. Abrir la salida toma unos 40 ms. Si algo suena, no hace nada.

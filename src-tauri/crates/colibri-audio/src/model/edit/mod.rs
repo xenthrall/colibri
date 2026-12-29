@@ -12,7 +12,8 @@ use serde::Deserialize;
 
 use crate::files::source::Sources;
 use crate::model::instrument::DrumSound;
-use crate::model::pattern::{ExamplePattern, MAX_SWING, Pattern, PatternId, PatternKind};
+use crate::model::key::Key;
+use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
 use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
@@ -40,6 +41,9 @@ pub enum Edit {
     SetSignature {
         beats: u32,
         beat_unit: u32,
+    },
+    SetKey {
+        key: Option<Key>,
     },
     SetLoop {
         #[serde(rename = "loop")]
@@ -167,6 +171,15 @@ pub enum Edit {
         pattern: PatternId,
         swing: u8,
     },
+    /// Every note of a melody at once.
+    SetNotes {
+        pattern: PatternId,
+        notes: Vec<Note>,
+        /// Part of a movement that is undone as a whole, such as holding an
+        /// arrow key.
+        #[serde(default)]
+        continuous: bool,
+    },
     /// All the steps of one brush stroke, so they are undone together.
     SetSteps {
         pattern: PatternId,
@@ -217,6 +230,11 @@ impl Edit {
             Edit::SetPan { track, .. } => Some(format!("pan {track}")),
             Edit::SetPadVolume { track, sound, .. } => Some(format!("pad {track} {sound:?}")),
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
+            Edit::SetNotes {
+                pattern,
+                continuous: true,
+                ..
+            } => Some(format!("notes {pattern}")),
             Edit::SetSwing { pattern, .. } => Some(format!("swing {pattern}")),
             Edit::SetBpm { .. } => Some("bpm".into()),
             _ => None,
@@ -247,6 +265,10 @@ impl Edit {
             Edit::SetBpm { centi_bpm } => project.tempo = project.tempo.with_bpm(centi_bpm),
             Edit::SetSignature { beats, beat_unit } => {
                 project.tempo = project.tempo.with_signature(beats, beat_unit)?;
+            }
+            Edit::SetKey { key } => {
+                key.map_or(Ok(()), Key::check)?;
+                project.key = key;
             }
             Edit::SetLoop { region } => {
                 if region.end < region.start + LoopRegion::MIN_LENGTH {
@@ -321,6 +343,9 @@ impl Edit {
             Edit::SetSwing { pattern, swing } => {
                 project.pattern_mut(pattern)?.swing = swing.min(MAX_SWING);
             }
+            Edit::SetNotes {
+                pattern, ref notes, ..
+            } => patterns::set_notes(project, pattern, notes)?,
             Edit::SetSteps { pattern, ref steps } => {
                 patterns::set_steps(project, pattern, steps)?;
             }

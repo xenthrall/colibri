@@ -6,8 +6,9 @@ use colibri_audio::files::session::{Session, import_file};
 use colibri_audio::files::wav;
 use colibri_audio::model::edit::{Edit, Step};
 use colibri_audio::model::instrument::DrumSound;
-use colibri_audio::model::pattern::{PatternId, PatternKind};
+use colibri_audio::model::pattern::{self, PatternId, PatternKind};
 use colibri_audio::model::project::TrackId;
+use colibri_audio::model::synth::SynthPreset;
 use colibri_audio::model::tempo::{Clock, LoopRegion, TICKS_PER_STEP};
 use colibri_audio::{Error, Result};
 
@@ -50,6 +51,19 @@ impl Song {
     pub fn drum_track(&mut self, db: f32) -> Result<TrackId> {
         self.edit(Edit::AddDrumTrack)?;
         self.set_up_track("Batería", db, 0.0)
+    }
+
+    pub fn synth_track(
+        &mut self,
+        name: &str,
+        preset: SynthPreset,
+        db: f32,
+        pan: f32,
+    ) -> Result<TrackId> {
+        self.edit(Edit::AddSynthTrack)?;
+        let track = self.set_up_track(name, db, pan)?;
+        self.edit(Edit::SetSynthPreset { track, preset })?;
+        Ok(track)
     }
 
     fn set_up_track(&mut self, name: &str, db: f32, pan: f32) -> Result<TrackId> {
@@ -123,14 +137,7 @@ impl Song {
         swing: u8,
         rows: &[(DrumSound, &str)],
     ) -> Result<PatternId> {
-        // The first drum track already brings an empty pattern.
-        let patterns = &self.session.project().patterns;
-        if !matches!(patterns.as_slice(), [only] if only.notes.is_empty()) {
-            self.edit(Edit::AddPattern {
-                kind: PatternKind::Drums,
-            })?;
-        }
-        let pattern = last(&self.session.project().patterns, |pattern| pattern.id)?;
+        let pattern = self.empty_pattern(PatternKind::Drums)?;
         let mut steps = Vec::new();
         for &(sound, row) in rows {
             let marks: Vec<_> = row.chars().filter(|mark| *mark != ' ').collect();
@@ -161,8 +168,58 @@ impl Song {
         Ok(pattern)
     }
 
+    /// A melody for the synthesizer, written like the ones of `phrase`. The
+    /// notes on the beat are a little stronger.
+    pub fn melody(&mut self, name: &str, melody: &str) -> Result<PatternId> {
+        let pattern = self.empty_pattern(PatternKind::Melody)?;
+        let (written, length) = notes::parse(melody);
+        assert!(
+            length.is_multiple_of(self.steps_per_bar()),
+            "«{name}» no completa sus compases: dura {length} semicorcheas"
+        );
+        let notes = written.iter().map(|note| pattern::Note {
+            start: u64::from(note.start) * TICKS_PER_STEP,
+            length: u64::from(note.length) * TICKS_PER_STEP,
+            pitch: note.pitch,
+            velocity: if note.start.is_multiple_of(4) {
+                104
+            } else {
+                84
+            },
+        });
+        let notes = notes.collect();
+        let (name, bars) = (name.into(), length / self.steps_per_bar());
+        self.edit(Edit::RenamePattern { pattern, name })?;
+        self.edit(Edit::SetPatternBars { pattern, bars })?;
+        self.edit(Edit::SetNotes {
+            pattern,
+            notes,
+            continuous: false,
+        })?;
+        Ok(pattern)
+    }
+
+    /// The one that a new instrument brings, or another if it is in use.
+    fn empty_pattern(&mut self, kind: PatternKind) -> Result<PatternId> {
+        let patterns = &self.session.project().patterns;
+        let unused = patterns
+            .iter()
+            .find(|pattern| pattern.kind == kind && pattern.notes.is_empty());
+        if let Some(pattern) = unused {
+            return Ok(pattern.id);
+        }
+        self.edit(Edit::AddPattern { kind })?;
+        last(&self.session.project().patterns, |pattern| pattern.id)
+    }
+
     /// Repeats a pattern from a bar, during a number of bars.
-    pub fn drums(&mut self, track: TrackId, pattern: PatternId, bar: u64, bars: u64) -> Result<()> {
+    pub fn repeat(
+        &mut self,
+        track: TrackId,
+        pattern: PatternId,
+        bar: u64,
+        bars: u64,
+    ) -> Result<()> {
         self.edit(Edit::AddPatternClip {
             track,
             pattern,
@@ -220,7 +277,7 @@ fn play(voice: Voice, notes: &[Note], length: u32, clock: Clock) -> Vec<f32> {
         let seconds = (end - start) as f32 / rate;
         let frames = out[start * 2..(end + tail) * 2].as_chunks_mut::<2>().0;
         for (index, frame) in frames.iter_mut().enumerate() {
-            let (left, right) = voice(index as f32 / rate, seconds, note.frequency);
+            let (left, right) = voice(index as f32 / rate, seconds, note.frequency());
             frame[0] += left;
             frame[1] += right;
         }

@@ -16,7 +16,7 @@ pub const TICKS_PER_STEP: u64 = TICKS_PER_QUARTER / 4;
 
 const MIN_CENTI_BPM: u32 = 3_000;
 const MAX_CENTI_BPM: u32 = 30_000;
-const MAX_BEATS: u32 = 16;
+pub const MAX_BEATS: u32 = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

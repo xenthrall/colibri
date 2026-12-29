@@ -33,6 +33,12 @@ clips. Las notas tienen inicio, duración, altura e intensidad.
 distintas: en una elige el sonido y en otra es la nota. `Track::check_plays` impide
 poner uno en el instrumento del otro.
 
+`Pattern::set_notes` deja una sola nota por inicio y altura. La interfaz cuenta con
+eso para reconocerlas, porque no tienen número propio. Las que quedan fuera al
+acortar el patrón se conservan.
+
+`Project.key` es la tonalidad. Solo guía al editor: nunca cambia lo que suena.
+
 ## Ediciones
 
 Todo cambio es una variante de `Edit` (`model/edit/mod.rs`); el trabajo está en

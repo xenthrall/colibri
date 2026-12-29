@@ -7,7 +7,14 @@ pub struct Note {
     /// Sixteenths from the beginning of the phrase.
     pub start: u32,
     pub length: u32,
-    pub frequency: f32,
+    /// Semitones, as in the project: 60 is the middle C.
+    pub pitch: u8,
+}
+
+impl Note {
+    pub fn frequency(&self) -> f32 {
+        440.0 * 2.0_f32.powf((f32::from(self.pitch) - 69.0) / 12.0)
+    }
 }
 
 /// The notes and the total length, in sixteenths. Panics with a clear message
@@ -25,7 +32,7 @@ pub fn parse(text: &str) -> (Vec<Note>, u32) {
             notes.push(Note {
                 start,
                 length,
-                frequency: frequency(name),
+                pitch: pitch(name),
             });
         }
         start += length;
@@ -33,7 +40,7 @@ pub fn parse(text: &str) -> (Vec<Note>, u32) {
     (notes, start)
 }
 
-fn frequency(name: &str) -> f32 {
+fn pitch(name: &str) -> u8 {
     let (letter, rest) = name.split_at(1);
     let semitone = match letter {
         "C" => 0,
@@ -55,7 +62,6 @@ fn frequency(name: &str) -> f32 {
     let Ok(octave) = octave.parse::<i32>() else {
         panic!("«{name}» necesita su octava, como A3");
     };
-    // A4 is 440 Hz.
-    let from_a4 = (octave - 4) * 12 + semitone + accidental - 9;
-    440.0 * 2.0_f32.powf(from_a4 as f32 / 12.0)
+    let pitch = (octave + 1) * 12 + semitone + accidental;
+    u8::try_from(pitch).unwrap_or_else(|_| panic!("«{name}» es demasiado grave o aguda"))
 }

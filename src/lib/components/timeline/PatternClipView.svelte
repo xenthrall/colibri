@@ -130,9 +130,7 @@
   tabindex="0"
   aria-pressed={selected}
   aria-label="{pattern.name}, en {track.name}, compás {formatBar(clip.start, project.tempo)}"
-  title={pattern.kind === "drums"
-    ? "Doble clic para editar el patrón"
-    : "Doble clic para abrir el sintetizador"}
+  title="Doble clic para editar el patrón"
   onfocus={() => (studio.selectedClipId = savedClip.id)}
   ondblclick={(event) => {
     event.stopPropagation();

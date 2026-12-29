@@ -89,13 +89,13 @@
       onrename={(name) => studio.edit({ type: "renamePattern", pattern: pattern.id, name })}
     />
   </h2>
-  {#if pattern.kind === "drums"}
-    <IconButton
-      label="Patrón nuevo"
-      disabled={blocked}
-      onclick={() => studio.createPattern({ type: "addPattern", kind: pattern.kind })}><Plus size={17} /></IconButton
-    >
-  {/if}
+  <IconButton
+    label="Patrón nuevo"
+    disabled={blocked}
+    onclick={() => studio.createPattern({ type: "addPattern", kind: pattern.kind })}
+  >
+    <Plus size={17} />
+  </IconButton>
   <IconButton
     label="Duplicar el patrón para hacer una variación"
     disabled={blocked}
@@ -116,7 +116,7 @@
     role="group"
     aria-label="Compases del patrón"
   >
-    {#each [1, 2, 4] as bars (bars)}
+    {#each [1, 2, 4, 8] as bars (bars)}
       <button
         type="button"
         class="digits h-7 min-w-8 rounded-[6px] px-2 {bars === pattern.bars

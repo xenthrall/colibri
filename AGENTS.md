@@ -26,7 +26,7 @@ cuando una función real la necesita.
   - `lib/api.ts`: único archivo que llama a Rust.
   - `lib/studio.svelte.ts`: estado de la interfaz.
   - `lib/components/`: `ui`, `shell`, `transport`, `timeline`, `pattern`,
-    `drums` y `synth`.
+    `drums`, `piano` y `synth`.
 - `src-tauri/`: comandos delgados, sin lógica de audio.
 - `src-tauri/crates/colibri-audio/src/`: todo lo demás, sin depender de Tauri.
   - `model/`: qué es una canción, ediciones y deshacer.
@@ -75,7 +75,7 @@ Código:
 - Un cambio que contradiga `docs/` lo actualiza en el mismo commit.
 - No hacer commit ni push sin aprobación.
 
-Fuera de alcance por ahora: plugins, MIDI, piano roll, SoundFont, efectos,
+Fuera de alcance por ahora: plugins, MIDI, SoundFont, efectos,
 afinación, nube, cuentas.
 
 ## Identidad

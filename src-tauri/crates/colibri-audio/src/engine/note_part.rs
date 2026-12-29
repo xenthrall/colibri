@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use crate::engine::span::Span;
 use crate::instruments::synth::{Tone, Voice};
-use crate::model::pattern::{MAX_VELOCITY, Pattern};
+use crate::model::pattern::{self, MAX_VELOCITY, Pattern};
 use crate::model::project::{PatternClip, Project};
 use crate::model::synth::Synth;
 use crate::model::tempo::{Clock, Tempo};
@@ -98,6 +98,17 @@ impl NotePart {
             }
         }
         Self::new(notes, None, project.clock())
+    }
+
+    /// One note at the beginning of everything.
+    pub fn single(project: &Project, note: pattern::Note, synth: Synth) -> Self {
+        let velocity = f32::from(note.velocity) / f32::from(MAX_VELOCITY);
+        let note = Note {
+            ticks: 0..note.length,
+            pitch: note.pitch,
+            tone: Tone::new(synth, note.pitch, velocity, project.sample_rate),
+        };
+        Self::new(vec![note], None, project.clock())
     }
 
     /// One pattern that never stops repeating.

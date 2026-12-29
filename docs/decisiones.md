@@ -47,6 +47,12 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   dividir un clip no cambia el sonido, y recortarlo no apaga una nota ya empezada.
 - **Una nota larga se oye aunque se empiece en medio de ella**; un golpe de batería,
   no.
+- **Cada sintetizador nuevo trae su melodía**, para que escribir en él no cambie la
+  de otra pista.
+- **«Solo sus notas» mueve por grados de la escala**, no por semitonos: un acorde
+  conserva su forma sin salirse de la tonalidad.
+- **Al escribir se oye cada nota solo si nada más suena.** Si suena la canción, la
+  nota se oye en su lugar.
 - **Repetir una tecla suelta la anterior**, como en un piano.
 - **Los sonidos se generan con código.** No hay muestras que descargar ni
   licencias que cuidar.

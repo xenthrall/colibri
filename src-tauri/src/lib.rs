@@ -40,6 +40,7 @@ pub fn run() -> tauri::Result<()> {
             commands::redo,
             commands::play,
             commands::play_pattern,
+            commands::preview_note,
             commands::pause,
             commands::stop,
             commands::seek,
