@@ -11,6 +11,7 @@ mod tracks;
 use serde::Deserialize;
 
 use crate::files::source::Sources;
+use crate::model::cleaning::Cleaning;
 use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
 use crate::model::guitar::{Guitar, GuitarPreset};
 use crate::model::instrument::{DrumPreset, DrumSound, Instrument};
@@ -256,6 +257,14 @@ pub enum Edit {
     },
 
     /// Every setting at once, as with the instruments.
+    SetCleaning {
+        track: TrackId,
+        cleaning: Cleaning,
+    },
+    /// Cleans it with settings that suit almost any voice.
+    ImproveVoice {
+        track: TrackId,
+    },
     SetVoice {
         track: TrackId,
         voice: VoiceChange,
@@ -319,6 +328,7 @@ impl Edit {
             Edit::SetSynth { track, .. } => Some(format!("synth {track}")),
             Edit::SetPiano { track, .. } => Some(format!("piano {track}")),
             Edit::SetGuitar { track, .. } => Some(format!("guitar {track}")),
+            Edit::SetCleaning { track, .. } => Some(format!("cleaning {track}")),
             Edit::SetVoice { track, .. } => Some(format!("voice {track}")),
             Edit::SetEqualizer { track, .. } => Some(format!("equalizer {track}")),
             Edit::SetCompressor { track, .. } => Some(format!("compressor {track}")),
@@ -357,6 +367,8 @@ impl Edit {
                 | Edit::SetPianoPreset { .. }
                 | Edit::SetGuitar { .. }
                 | Edit::SetGuitarPreset { .. }
+                | Edit::SetCleaning { .. }
+                | Edit::ImproveVoice { .. }
                 | Edit::SetVoice { .. }
                 | Edit::SetVoicePreset { .. }
                 | Edit::SetEqualizer { .. }
@@ -508,6 +520,12 @@ impl Edit {
                 *patterns::melodic(project, track)? = Instrument::Guitar(preset.guitar());
             }
 
+            Edit::SetCleaning { track, cleaning } => {
+                *project.track_mut(track)?.cleaning_mut()? = cleaning.limited();
+            }
+            Edit::ImproveVoice { track } => {
+                *project.track_mut(track)?.cleaning_mut()? = Cleaning::IMPROVED;
+            }
             Edit::SetVoice { track, voice } => {
                 *project.track_mut(track)?.voice_mut()? = voice.limited();
             }
@@ -768,6 +786,29 @@ mod tests {
         assert_eq!(project.mixer.volume_db, 6.0);
         assert_eq!(project.mixer.echo.feedback, 0.85);
         assert_eq!(project.mixer.reverb.seconds, 5.5);
+    }
+
+    #[test]
+    fn the_voice_is_cleaned_and_changed_only_in_audio_tracks() {
+        let mut project = Project::new("x".into(), 48_000);
+        let mut edit = |json: &str| {
+            let edit: Edit = serde_json::from_str(json).unwrap();
+            edit.apply(&mut project, &Sources::default())
+        };
+        edit(r#"{"type":"addSynthTrack"}"#).unwrap();
+        assert!(edit(r#"{"type":"improveVoice","track":1}"#).is_err());
+        assert!(edit(r#"{"type":"setVoicePreset","track":1,"preset":"deep"}"#).is_err());
+
+        edit(r#"{"type":"addTrack"}"#).unwrap();
+        edit(r#"{"type":"improveVoice","track":2}"#).unwrap();
+        edit(
+            r#"{"type":"setCleaning","track":2,"cleaning":
+            {"enabled":true,"noise":7,"gaps":-1,"hiss":0.5,"evenness":0.2}}"#,
+        )
+        .unwrap();
+        let cleaning = project.track(2).unwrap().cleaning().unwrap();
+        assert_eq!((cleaning.noise, cleaning.gaps), (1.0, 0.0));
+        assert_eq!((cleaning.hiss, cleaning.evenness), (0.5, 0.2));
     }
 
     #[test]

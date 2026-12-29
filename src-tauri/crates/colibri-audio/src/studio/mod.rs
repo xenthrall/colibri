@@ -25,11 +25,13 @@ use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
+use crate::model::cleaning::Cleaning;
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
+use crate::model::voice::VoiceChange;
 use crate::settings::Settings;
 use crate::{Error, Result};
 
@@ -57,6 +59,21 @@ pub struct Studio {
     revision: u64,
     /// How many times the interface has received the state.
     answers: u64,
+}
+
+/// See [`Studio::voice_work`].
+pub struct VoiceWork {
+    recordings: Vec<Arc<Source>>,
+    cleaning: Cleaning,
+    voice: VoiceChange,
+}
+
+impl VoiceWork {
+    pub fn run(self) {
+        for recording in self.recordings {
+            recording.prepare(self.cleaning, self.voice);
+        }
+    }
 }
 
 impl Studio {
@@ -278,20 +295,23 @@ impl Studio {
         Ok(())
     }
 
-    /// The recordings that have to be analyzed before an edit changes their
-    /// voice. Doing it apart avoids that everything else waits.
-    pub fn voices_of(&self, edit: &Edit) -> Vec<Arc<Source>> {
-        let track = match *edit {
-            Edit::SetVoice { track, voice } if voice.is_heard() => track,
-            Edit::SetVoicePreset { track, .. } => track,
-            _ => return Vec::new(),
+    /// What an edit of a voice needs from its recordings. It is slow, so it is
+    /// done apart: everything else does not have to wait.
+    pub fn voice_work(&self, edit: &Edit) -> Option<VoiceWork> {
+        let (track, cleaning, voice) = match *edit {
+            Edit::SetCleaning { track, cleaning } => (track, cleaning, VoiceChange::default()),
+            Edit::ImproveVoice { track } => (track, Cleaning::IMPROVED, VoiceChange::default()),
+            Edit::SetVoice { track, voice } => (track, Cleaning::default(), voice),
+            Edit::SetVoicePreset { track, preset } => (track, Cleaning::default(), preset.voice()),
+            _ => return None,
         };
-        let session = self.session.as_ref();
-        let sources = session.and_then(|session| {
-            let track = session.project().track(track).ok()?;
-            Some(session.sources_of(track).cloned().collect())
-        });
-        sources.unwrap_or_default()
+        let session = self.session.as_ref()?;
+        let track = session.project().track(track).ok()?;
+        Some(VoiceWork {
+            recordings: session.sources_of(track).cloned().collect(),
+            cleaning,
+            voice,
+        })
     }
 
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {

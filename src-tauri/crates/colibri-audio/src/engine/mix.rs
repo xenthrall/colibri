@@ -5,13 +5,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::engine::cleaning::CleanVoice;
 use crate::engine::desk::{Channel, Desk, Memory};
 use crate::engine::drum_part::DrumPart;
 use crate::engine::head::Head;
 use crate::engine::note_part::NotePart;
 use crate::engine::span::Span;
 use crate::engine::voice::ChangedVoice;
-use crate::files::source::{Source, Sources};
+use crate::files::source::Sources;
 use crate::instruments::drums::DrumSounds;
 use crate::instruments::melodic::Melodic;
 use crate::model::instrument::Instrument;
@@ -63,14 +64,14 @@ enum Part {
 /// What a clip points at.
 #[derive(Clone)]
 enum Recorded {
-    AsItWas(Arc<Source>),
+    InItsVoice(Arc<CleanVoice>),
     Changed(Arc<ChangedVoice>),
 }
 
 impl Recorded {
     fn frame(&self, position: u64) -> (f32, f32) {
         match self {
-            Recorded::AsItWas(source) => source.frame(position),
+            Recorded::InItsVoice(voice) => voice.frame(position),
             Recorded::Changed(voice) => voice.frame(position),
         }
     }
@@ -222,17 +223,22 @@ impl Mix {
 impl Part {
     fn new(project: &Project, track: &Track, bank: &SoundBank) -> Self {
         match &track.content {
-            TrackContent::Audio { voice, clips } => {
+            TrackContent::Audio {
+                cleaning,
+                voice,
+                clips,
+            } => {
                 // A recording may be divided into many clips.
                 let mut recorded = HashMap::new();
                 let clips = clips.iter().filter_map(|clip| {
                     let source = bank.audio.get(&clip.source)?;
                     let sound = recorded.entry(&clip.source).or_insert_with(|| {
-                        let source = Arc::clone(source);
+                        // Clean first, so that the noise does not change its voice.
+                        let clean = CleanVoice::new(Arc::clone(source), *cleaning);
                         if voice.is_heard() {
-                            Recorded::Changed(Arc::new(ChangedVoice::new(source, *voice)))
+                            Recorded::Changed(Arc::new(ChangedVoice::new(clean, *voice)))
                         } else {
-                            Recorded::AsItWas(source)
+                            Recorded::InItsVoice(Arc::new(clean))
                         }
                     });
                     Some((clip.clone(), sound.clone()))
@@ -276,6 +282,8 @@ pub fn db_to_gain(db: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::engine::note_part::Voices;
+    use crate::files::source::Source;
+    use crate::model::cleaning::Cleaning;
     use crate::model::project::Fade;
     use crate::model::voice::VoicePreset;
     use crate::testing;
@@ -361,6 +369,7 @@ mod tests {
         project.tracks[0].audio_clips_mut().unwrap()[0].length = 20_000;
         let original = Mix::new(&project, &bank);
         *project.tracks[0].voice_mut().unwrap() = VoicePreset::Feminine.voice();
+        *project.tracks[0].cleaning_mut().unwrap() = Cleaning::IMPROVED;
         let mix = Mix::new(&project, &bank);
         assert_eq!(mix.length(), original.length());
 

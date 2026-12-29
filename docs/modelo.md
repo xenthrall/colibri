@@ -20,7 +20,8 @@ final. `src/lib/music.ts` repite la cuenta con decimales solo para dibujar.
 
 `Track.content` dice de qué tipo es la pista:
 
-- `audio`: clips que apuntan a un archivo de `audio/`, y cómo cambia su voz (`voice`).
+- `audio`: clips que apuntan a un archivo de `audio/`, cómo se limpia
+  (`cleaning`) y cómo cambia su voz (`voice`).
 - `instrument`: un instrumento con sus ajustes y clips que apuntan a un patrón.
 
 Un clip de patrón guarda `offset`: en qué punto del patrón empieza. Si dura más

@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 cpal = "0.18.2"
 hound = "3.5.1"
+realfft = "3.5.1"
 rtrb = "0.4.1"
 rubato = "5.2.0"
 serde = { version = "1", features = ["derive"] }

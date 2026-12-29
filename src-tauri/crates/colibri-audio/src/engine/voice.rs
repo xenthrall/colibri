@@ -10,10 +10,9 @@
 //! then any sample can be calculated without the ones before it.
 
 use std::f32::consts::PI;
-use std::sync::Arc;
 
+use crate::engine::cleaning::CleanVoice;
 use crate::engine::pitch;
-use crate::files::source::Source;
 use crate::model::voice::VoiceChange;
 
 /// The strongest breath, compared with the voice.
@@ -142,19 +141,20 @@ struct Grain {
 
 /// A recording with another voice. It lasts the same.
 pub struct ChangedVoice {
-    source: Arc<Source>,
+    voice: CleanVoice,
     grains: Vec<Grain>,
     longest: f64,
     change: VoiceChange,
 }
 
 impl ChangedVoice {
-    pub fn new(source: Arc<Source>, change: VoiceChange) -> Self {
+    pub fn new(voice: CleanVoice, change: VoiceChange) -> Self {
         let change = change.limited();
+        let source = voice.source();
         let grains = place_grains(source.analysis(), source.frames(), change);
         let longest = grains.iter().fold(0.0, |most, grain| grain.half.max(most));
         Self {
-            source,
+            voice,
             grains,
             longest: f64::from(longest),
             change,
@@ -177,14 +177,15 @@ impl ChangedVoice {
                 continue;
             }
             let place = grain.from + f64::from(distance * self.change.timbre);
-            let sample = between(&self.source, place);
+            let sample = between(&self.voice, place);
             let gain = grain.gain * (0.5 + 0.5 * (PI * distance / grain.half).cos());
             left += sample.0 * gain;
             right += sample.1 * gain;
         }
         if self.change.air > 0.0 {
-            let strength = self.change.air * MAX_AIR * self.source.analysis().loudness(position);
-            let air = breath(position) * strength;
+            let loudness = self.voice.source().analysis().loudness(position);
+            let strength = self.change.air * MAX_AIR * loudness;
+            let air = breath(position) * strength * self.voice.gain(position);
             left += air;
             right += air;
         }
@@ -239,7 +240,7 @@ fn place_grains(analysis: &Analysis, frames: u64, change: VoiceChange) -> Vec<Gr
 }
 
 /// The recording between two of its samples, with a curve through four.
-fn between(source: &Source, place: f64) -> (f32, f32) {
+fn between(voice: &CleanVoice, place: f64) -> (f32, f32) {
     let whole = place.floor();
     let part = (place - whole) as f32;
     let [a, b, c, d] = [-1.0, 0.0, 1.0, 2.0].map(|offset| {
@@ -247,7 +248,7 @@ fn between(source: &Source, place: f64) -> (f32, f32) {
         if index < 0.0 {
             (0.0, 0.0)
         } else {
-            source.frame(index as u64)
+            voice.frame(index as u64)
         }
     });
     let curve = |a: f32, b: f32, c: f32, d: f32| {
@@ -270,12 +271,17 @@ fn breath(position: u64) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::files::source::Source;
+    use crate::model::cleaning::Cleaning;
     use crate::testing::{RATE, spoken};
 
     fn changed(samples: Vec<f32>, change: VoiceChange) -> Vec<f32> {
         let frames = samples.len() as u64;
-        let voice = ChangedVoice::new(Arc::new(Source::new(samples, 1, RATE)), change);
+        let source = Arc::new(Source::new(samples, 1, RATE));
+        let voice = ChangedVoice::new(CleanVoice::new(source, Cleaning::default()), change);
         (0..frames).map(|at| voice.frame(at).0).collect()
     }
 

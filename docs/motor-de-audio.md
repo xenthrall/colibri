@@ -118,6 +118,24 @@ oyó la posición inicial con cuándo entró la primera muestra (`align` en
 `studio/recording.rs`). El sobrante queda escondido en el clip, no se borra. La
 cuenta de entrada dura un compás y al grabar se ignora el bucle.
 
+## Limpiar la voz
+
+Una pista de audio puede sonar más limpia (`Cleaning`, en `model/cleaning.rs`). El WAV no
+cambia: se limpia al mezclar, en `engine/cleaning.rs`, antes de cambiar la voz.
+
+- **Ruido.** Los momentos más callados de la grabación enseñan cómo suena el cuarto. Se
+  resta frecuencia por frecuencia, también debajo de la voz. Si no hay silencios al menos
+  12 dB por debajo de la voz, no se aprende nada y no se quita nada.
+- **Pausas.** Lo que queda 24 dB por debajo de la voz se baja. Abre un poco antes de cada
+  frase y cierra un poco después, para no cortarla.
+- **Eses.** Solo baja la banda aguda, y solo cuando sobresale.
+- **Emparejar.** Acerca cada frase al volumen usual de la toma, 9 dB como máximo.
+- `Listened` hace lo lento una sola vez por grabación: guarda la toma sin ruido y su banda
+  aguda, así que ocupa dos veces más memoria. Queda en su `Source`.
+- `CleanVoice` decide cuánto se oye de cada cosa con cada edición, en un instante. Cada
+  muestra se calcula sola, como en el cambio de voz.
+- La forma de onda de la línea de tiempo sigue mostrando la grabación original.
+
 ## Cambiar la voz
 
 Una pista de audio puede sonar con otra voz (`VoiceChange`, en `model/voice.rs`). El WAV
@@ -131,8 +149,8 @@ no cambia: la voz nueva se calcula al mezclar, en `engine/voice.rs`.
 - `ChangedVoice` coloca los granos con cada edición, en un instante. Cada muestra se
   calcula sola, así que es una fuente como las demás: no depende del bloque ni recuerda.
 - Las consonantes no tienen altura: conservan su tono y solo cambian de timbre.
-- `Studio::voices_of` dice qué grabaciones analizar antes de editar, para que la
-  interfaz no espere.
+- `Studio::voice_work` dice qué preparar antes de editar, para que la interfaz no espere.
+  También sirve para la limpieza.
 - Espera una sola voz. Con música o ruido alto de fondo, el resultado se ensucia.
 - Mientras se graba, el monitoreo sigue siendo la voz original.
 

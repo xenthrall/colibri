@@ -10,8 +10,9 @@ cuando una función real la necesita.
 
 - Tauri 2, SvelteKit (Svelte 5, modo SPA), TypeScript, Tailwind CSS 4, npm.
 - Audio en Rust: cpal (dispositivos), hound (WAV), rtrb (paso de muestras entre
-  hilos), rubato (cambio de frecuencia), symphonia (importar MP3, FLAC, OGG,
-  M4A, AIFF y WAV) y serde. Cada dependencia se agrega cuando una función la usa.
+  hilos), rubato (cambio de frecuencia), realfft (separar frecuencias),
+  symphonia (importar MP3, FLAC, OGG, M4A, AIFF y WAV) y serde. Cada
+  dependencia se agrega cuando una función la usa.
 - Iconos: solo Lucide. Fuentes incluidas: Outfit (títulos),
   Instrument Sans (texto) y Martian Mono (números).
 

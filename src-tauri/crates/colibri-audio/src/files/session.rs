@@ -24,7 +24,6 @@ use crate::model::edit::Edit;
 use crate::model::history::History;
 use crate::model::instrument::Instrument;
 use crate::model::project::{Clip, Fade, Project, Track, TrackId};
-use crate::model::voice::VoiceChange;
 use crate::{Error, Result, files::decode, files::wav};
 
 const PROJECT_FILE: &str = "project.json";
@@ -127,10 +126,9 @@ impl Session {
         session.load_sources();
         session.recover_recording();
         for track in &session.project.tracks {
-            if track.voice().is_some_and(VoiceChange::is_heard) {
-                session.sources_of(track).for_each(|source| {
-                    source.analysis();
-                });
+            if let (Some(cleaning), Some(voice)) = (track.cleaning(), track.voice()) {
+                let sources = session.sources_of(track);
+                sources.for_each(|source| source.prepare(cleaning, voice));
             }
         }
         for instrument in session.project.instruments() {
@@ -257,13 +255,12 @@ impl Session {
         }
 
         let source = Arc::new(source);
-        let track = self.project.track(take.track);
-        if track.is_ok_and(|track| track.voice().is_some_and(VoiceChange::is_heard)) {
+        if let Ok(track) = self.project.track(take.track)
+            && let (Some(cleaning), Some(voice)) = (track.cleaning(), track.voice())
+        {
             // Ahead of time, so that listening to the take does not have to wait.
             let source = Arc::clone(&source);
-            std::thread::spawn(move || {
-                source.analysis();
-            });
+            std::thread::spawn(move || source.prepare(cleaning, voice));
         }
         self.bank.audio.insert(take.file.clone(), source);
         self.change(None, |project, _| {
@@ -461,6 +458,7 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
 mod tests {
     use super::*;
     use crate::files::wav::Audio;
+    use crate::model::cleaning::Cleaning;
     use crate::model::effects::{Mixer, TrackEffects};
     use crate::model::instrument::DrumPreset;
     use crate::model::pattern::{Pattern, PatternKind};
@@ -708,9 +706,16 @@ mod tests {
         old.as_object_mut().unwrap().remove("version");
         for track in old["tracks"].as_array_mut().unwrap() {
             if track["content"]["type"] == "audio" {
-                track["content"]["voice"] = json!({
+                let content = track["content"].as_object_mut().unwrap();
+                content.entry("voice").or_insert(json!({
                     "enabled": false, "pitch": 0.0, "timbre": 1.0, "air": 0.0,
-                });
+                }));
+                content.insert(
+                    "cleaning".into(),
+                    json!({
+                        "enabled": false, "noise": 0.0, "gaps": 0.0, "hiss": 0.0, "evenness": 0.0,
+                    }),
+                );
             }
             if let Some(instrument) = track.pointer_mut("/content/instrument")
                 && instrument["type"] == "drums"
@@ -882,6 +887,30 @@ mod tests {
         session.save().unwrap();
         let opened = Session::open(root.path()).unwrap();
         assert_eq!(opened.project(), session.project());
+    }
+
+    #[test]
+    fn a_project_from_before_the_cleaning_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v11.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        let before = session.project().clone();
+        let of_audio = |track: &&Track| track.cleaning().is_some();
+        let track = before.tracks.iter().find(of_audio).unwrap().id;
+        session.edit(&Edit::ImproveVoice { track }).unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        let cleaning = opened.project().track(track).unwrap().cleaning();
+        assert_eq!(cleaning, Some(Cleaning::IMPROVED));
+
+        session.undo();
+        assert_eq!(session.project(), &before);
     }
 
     #[test]

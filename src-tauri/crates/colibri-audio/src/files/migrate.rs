@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Error, Result};
 
 /// Written in every `project.json`.
-pub const FORMAT_VERSION: u64 = 11;
+pub const FORMAT_VERSION: u64 = 12;
 
 pub fn upgrade(mut file: Value) -> Result<Value> {
     let version = file.get("version").and_then(Value::as_u64);
@@ -45,6 +45,9 @@ pub fn upgrade(mut file: Value) -> Result<Value> {
     }
     if version < 11 {
         add_voices(&mut file);
+    }
+    if version < 12 {
+        add_cleaning(&mut file);
     }
     file["version"] = json!(FORMAT_VERSION);
     Ok(file)
@@ -100,17 +103,29 @@ fn add_humanize(file: &mut Value) {
 
 /// Version 11: voices that can be changed, turned off.
 fn add_voices(file: &mut Value) {
+    let nothing = json!({ "enabled": false, "pitch": 0.0, "timbre": 1.0, "air": 0.0 });
+    set_in_audio(file, "voice", &nothing);
+}
+
+/// Version 12: voices that can be cleaned, turned off.
+fn add_cleaning(file: &mut Value) {
+    let nothing = json!({
+        "enabled": false,
+        "noise": 0.0,
+        "gaps": 0.0,
+        "hiss": 0.0,
+        "evenness": 0.0,
+    });
+    set_in_audio(file, "cleaning", &nothing);
+}
+
+fn set_in_audio(file: &mut Value, name: &str, value: &Value) {
     let tracks = file.get_mut("tracks").and_then(Value::as_array_mut);
     for track in tracks.into_iter().flatten() {
         if let Some(content) = track.get_mut("content")
             && content["type"] == "audio"
         {
-            content["voice"] = json!({
-                "enabled": false,
-                "pitch": 0.0,
-                "timbre": 1.0,
-                "air": 0.0,
-            });
+            content[name] = value.clone();
         }
     }
 }

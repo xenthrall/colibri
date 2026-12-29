@@ -27,7 +27,7 @@
 </script>
 
 <section class="flex flex-col gap-1.5" aria-label="Cambiar la voz">
-  <div class="flex items-center gap-2 pr-8">
+  <div class="flex items-center gap-2">
     <PowerButton
       name="el cambio de voz"
       on={voice.enabled}

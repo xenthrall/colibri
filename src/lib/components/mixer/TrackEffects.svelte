@@ -1,6 +1,7 @@
 <!-- The effects of one track, in the order in which the sound goes through. -->
 <script lang="ts">
   import Settings2 from "@lucide/svelte/icons/settings-2";
+  import CleaningSettings from "$lib/components/mixer/CleaningSettings.svelte";
   import EqualizerCurve from "$lib/components/mixer/EqualizerCurve.svelte";
   import PowerButton from "$lib/components/mixer/PowerButton.svelte";
   import Reduction from "$lib/components/mixer/Reduction.svelte";
@@ -29,6 +30,8 @@
 </script>
 
 {#if track.content.type === "audio"}
+  <CleaningSettings track={track.id} cleaning={track.content.cleaning} />
+  <hr class="border-line" />
   <VoiceSettings track={track.id} voice={track.content.voice} />
   <hr class="border-line" />
 {/if}

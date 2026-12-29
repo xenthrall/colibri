@@ -222,6 +222,15 @@ export type KeyEvent =
   | { type: "releaseAll" };
 
 /** What each value does is explained in `model/effects.rs`. */
+/** Every remedy goes from 0 to 1. They are explained in `model/cleaning.rs`. */
+export interface Cleaning {
+  enabled: boolean;
+  noise: number;
+  gaps: number;
+  hiss: number;
+  evenness: number;
+}
+
 /** What each value means is explained in `model/voice.rs`. */
 export interface VoiceChange {
   enabled: boolean;
@@ -298,7 +307,7 @@ export interface Mixer {
 }
 
 export type TrackContent =
-  | { type: "audio"; voice: VoiceChange; clips: Clip[] }
+  | { type: "audio"; cleaning: Cleaning; voice: VoiceChange; clips: Clip[] }
   | { type: "instrument"; instrument: Instrument; clips: PatternClip[] };
 
 export interface Track {
@@ -495,6 +504,8 @@ export type Edit =
   | { type: "setPianoPreset"; track: number; preset: PianoPreset }
   | { type: "setGuitar"; track: number; guitar: Guitar }
   | { type: "setGuitarPreset"; track: number; preset: GuitarPreset }
+  | { type: "setCleaning"; track: number; cleaning: Cleaning }
+  | { type: "improveVoice"; track: number }
   | { type: "setVoice"; track: number; voice: VoiceChange }
   | { type: "setVoicePreset"; track: number; preset: VoicePreset }
   | { type: "setEqualizer"; track: number; equalizer: Equalizer }

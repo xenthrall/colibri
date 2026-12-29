@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::cleaning::Cleaning;
 use crate::model::effects::{Mixer, TrackEffects};
 use crate::model::instrument::Instrument;
 use crate::model::key::Key;
@@ -62,6 +63,7 @@ pub struct Track {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TrackContent {
     Audio {
+        cleaning: Cleaning,
         voice: VoiceChange,
         clips: Vec<Clip>,
     },
@@ -92,6 +94,23 @@ impl Track {
             TrackContent::Instrument { .. } => Err(Error::Invalid(
                 "Esa pista es de instrumento. El audio va en una pista de audio.",
             )),
+        }
+    }
+
+    /// Only an audio track has one.
+    pub fn cleaning(&self) -> Option<Cleaning> {
+        match &self.content {
+            TrackContent::Audio { cleaning, .. } => Some(*cleaning),
+            TrackContent::Instrument { .. } => None,
+        }
+    }
+
+    pub fn cleaning_mut(&mut self) -> Result<&mut Cleaning> {
+        match &mut self.content {
+            TrackContent::Audio { cleaning, .. } => Ok(cleaning),
+            TrackContent::Instrument { .. } => {
+                Err(Error::Invalid("Solo se puede limpiar una pista de audio."))
+            }
         }
     }
 
@@ -370,6 +389,7 @@ impl Project {
         self.insert_track(
             name,
             TrackContent::Audio {
+                cleaning: Cleaning::default(),
                 voice: VoiceChange::default(),
                 clips: Vec::new(),
             },

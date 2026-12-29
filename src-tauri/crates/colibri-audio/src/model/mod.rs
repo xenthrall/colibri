@@ -1,6 +1,7 @@
 //! What a song is, and every change that can be made to it. Nothing here
 //! touches the disk, the sound card or the clock.
 
+pub mod cleaning;
 pub mod edit;
 pub mod effects;
 pub mod guitar;

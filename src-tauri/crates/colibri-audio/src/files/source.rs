@@ -4,9 +4,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use crate::engine::cleaning::Listened;
 use crate::engine::resample::resample;
 use crate::engine::voice::Analysis;
 use crate::files::peaks::PeakPyramid;
+use crate::model::cleaning::Cleaning;
+use crate::model::voice::VoiceChange;
 use crate::{Result, files::wav};
 
 /// Loaded audio by file name. `Arc` lets the playback thread share the samples
@@ -21,6 +24,8 @@ pub struct Source {
     peaks: PeakPyramid,
     /// Only needed to change the voice.
     analysis: OnceLock<Analysis>,
+    /// Only needed to clean it.
+    listened: OnceLock<Listened>,
 }
 
 impl Source {
@@ -32,6 +37,7 @@ impl Source {
             sample_rate,
             peaks,
             analysis: OnceLock::new(),
+            listened: OnceLock::new(),
         }
     }
 
@@ -54,12 +60,7 @@ impl Source {
     /// Left and right values. A mono source sounds equal on both sides.
     /// Positions after the end are silent.
     pub fn frame(&self, position: u64) -> (f32, f32) {
-        let first = position as usize * self.channels;
-        match self.samples.get(first..first + self.channels) {
-            Some([mono]) => (*mono, *mono),
-            Some([left, right, ..]) => (*left, *right),
-            _ => (0.0, 0.0),
-        }
+        frame(&self.samples, self.channels, position)
     }
 
     /// The first time it takes a moment: about a second for every few minutes
@@ -75,7 +76,33 @@ impl Source {
         })
     }
 
+    /// Slow only the first time, as [`Self::analysis`].
+    pub fn listened(&self) -> &Listened {
+        self.listened
+            .get_or_init(|| Listened::new(&self.samples, self.channels, self.sample_rate))
+    }
+
+    /// Does ahead of time the slow part of what a track asks for.
+    pub fn prepare(&self, cleaning: Cleaning, voice: VoiceChange) {
+        if cleaning.is_heard() {
+            self.listened();
+        }
+        if voice.is_heard() {
+            self.analysis();
+        }
+    }
+
     pub fn peaks(&self) -> &PeakPyramid {
         &self.peaks
+    }
+}
+
+/// Left and right values of some interleaved samples.
+pub fn frame(samples: &[f32], channels: usize, position: u64) -> (f32, f32) {
+    let first = position as usize * channels;
+    match samples.get(first..first + channels) {
+        Some([mono]) => (*mono, *mono),
+        Some([left, right, ..]) => (*left, *right),
+        _ => (0.0, 0.0),
     }
 }
