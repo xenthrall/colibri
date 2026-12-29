@@ -45,6 +45,35 @@
   font-stretch: 80%;
 }
 
+@layer components {
+  .icon-button {
+    display: grid;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: var(--radius-control);
+    color: var(--color-muted);
+    transition:
+      color var(--duration-quick),
+      background-color var(--duration-quick);
+  }
+
+  .icon-button:hover {
+    background: var(--color-hover);
+    color: var(--color-cream);
+  }
+
+  .icon-button[aria-pressed="true"] {
+    color: var(--color-violet-bright);
+  }
+
+  .icon-button:disabled {
+    pointer-events: none;
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

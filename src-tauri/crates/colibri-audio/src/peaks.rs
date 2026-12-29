@@ -40,6 +40,40 @@ impl Peak {
     }
 }
 
+/// Level used to draw a recording while it grows.
+pub const LIVE_LEVEL: u32 = 256;
+
+/// Summarizes a recording as its samples arrive.
+pub struct LivePeaks {
+    block: usize,
+    current: Vec<f32>,
+    peaks: Vec<Peak>,
+}
+
+impl LivePeaks {
+    pub fn new(channels: usize) -> Self {
+        let block = LIVE_LEVEL as usize * channels;
+        Self {
+            block,
+            current: Vec::with_capacity(block),
+            peaks: Vec::new(),
+        }
+    }
+
+    pub fn push(&mut self, sample: f32) {
+        self.current.push(sample);
+        if self.current.len() == self.block {
+            self.peaks.push(Peak::from_samples(&self.current));
+            self.current.clear();
+        }
+    }
+
+    /// Takes the peaks finished since the last call.
+    pub fn take(&mut self) -> Vec<Peak> {
+        std::mem::take(&mut self.peaks)
+    }
+}
+
 /// The same waveform summarized once per entry in [`LEVELS`].
 #[derive(Debug, Clone)]
 pub struct PeakPyramid {
@@ -108,6 +142,19 @@ mod tests {
             assert_eq!(peak.max, i16::MAX, "level {level}");
             assert_eq!(peak.min, -i16::MAX, "level {level}");
         }
+    }
+
+    #[test]
+    fn live_peaks_match_the_final_ones() {
+        let samples: Vec<f32> = (0..5_120).map(|i| (i as f32 * 0.013).sin()).collect();
+        let mut live = LivePeaks::new(2);
+        for &sample in &samples {
+            live.push(sample);
+        }
+
+        let pyramid = PeakPyramid::new(&samples, 2);
+        assert_eq!(live.take(), pyramid.level(LIVE_LEVEL).unwrap());
+        assert!(live.take().is_empty());
     }
 
     #[test]

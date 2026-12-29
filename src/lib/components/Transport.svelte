@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
   import SkipBack from "@lucide/svelte/icons/skip-back";
   import Square from "@lucide/svelte/icons/square";
@@ -7,47 +8,65 @@
   import IconButton from "./IconButton.svelte";
 
   const clock = $derived(formatClock(studio.cursor, studio.project?.sampleRate ?? 48_000));
+  const playing = $derived(studio.transport === "playing");
+  const disabled = $derived(!studio.project);
 </script>
 
 <div class="flex items-center gap-5">
   <div class="flex items-center gap-1.5">
-    <IconButton label="Ir al inicio" onclick={() => studio.seek(0)}>
+    <IconButton
+      label="Ir al inicio (Inicio)"
+      disabled={disabled || studio.isRecording}
+      onclick={() => studio.seek(0)}
+    >
       <SkipBack size={18} />
     </IconButton>
-    <IconButton label="Detener" onclick={() => studio.announce("Detener", 2)}>
+    <IconButton
+      label="Detener y volver a donde empezó"
+      disabled={!studio.isSounding}
+      onclick={studio.stop}
+    >
       <Square size={17} />
     </IconButton>
     <button
       type="button"
-      class="grid size-12 place-items-center rounded-full bg-violet text-cream transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95"
-      title="Reproducir (Espacio)"
-      aria-label="Reproducir"
-      onclick={() => studio.announce("Reproducir", 2)}
+      class="grid size-12 place-items-center rounded-full bg-violet text-cream transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+      title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"}
+      aria-label={playing ? "Pausar" : "Reproducir"}
+      disabled={disabled || studio.isRecording}
+      onclick={studio.togglePlay}
     >
-      <Play size={21} fill="currentColor" class="translate-x-px" />
+      {#if playing}
+        <Pause size={21} fill="currentColor" />
+      {:else}
+        <Play size={21} fill="currentColor" class="translate-x-px" />
+      {/if}
     </button>
     <button
       type="button"
       class={[
-        "ml-1 grid size-12 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec",
+        "ml-1 grid size-12 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
         { recording: studio.isRecording },
       ]}
-      title={studio.isRecording ? "Terminar la grabación (R)" : "Grabar (R)"}
+      title={studio.isRecording ? "Terminar la grabación (R)" : "Grabar desde el cursor (R)"}
       aria-label={studio.isRecording ? "Terminar la grabación" : "Grabar"}
-      onclick={() => studio.announce("Grabar", 2)}
+      {disabled}
+      onclick={studio.record}
     >
       <span class="dot size-4.5 rounded-full bg-rec"></span>
     </button>
   </div>
 
-  <div class="flex flex-col gap-1.5">
+  <div class="relative w-52">
     <span
-      class={["digits text-clock font-medium", { "text-rec": studio.isRecording }]}
+      class={["digits block text-clock font-medium", { "text-rec": studio.isRecording }]}
       role="timer"
       aria-label="Posición del cursor">{clock}</span
     >
     {#if studio.isRecording}
-      <span class="text-label font-semibold text-rec">Grabando</span>
+      <span class="absolute top-full left-0 text-label font-semibold text-rec" role="status">
+        {studio.countdown ? `Empieza en ${studio.countdown}…` : "Grabando"}
+      </span>
     {/if}
   </div>
 </div>

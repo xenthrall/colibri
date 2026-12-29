@@ -1,13 +1,61 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
-import type { Project } from "./types";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import type { Edit, InputDevice, Settings, Status, StudioState } from "./types";
 
-export function loadDemoProject(): Promise<Project> {
-  return invoke("demo_project");
-}
+type Changed = Promise<StudioState>;
+/** `null` when the user closed the dialog without choosing. */
+type Chosen<T> = Promise<T | null>;
+
+export const getState = (): Changed => invoke("state");
+export const getStatus = (): Promise<Status> => invoke("status");
+
+export const newProject = (): Chosen<StudioState> => invoke("new_project");
+export const openProject = (folder: string | null): Chosen<StudioState> =>
+  invoke("open_project", { folder });
+export const save = (): Changed => invoke("save");
+export const importAudio = (
+  paths: string[] | null,
+  track: number | null,
+  at: number,
+): Chosen<StudioState> => invoke("import_audio", { paths, track, at });
+export const exportMix = (): Chosen<string> => invoke("export_mix");
+
+export const edit = (edit: Edit): Changed => invoke("edit", { edit });
+export const undo = (): Changed => invoke("undo");
+export const redo = (): Changed => invoke("redo");
+
+export const play = (): Changed => invoke("play");
+export const pause = (): Changed => invoke("pause");
+export const stop = (): Changed => invoke("stop");
+export const seek = (position: number): Promise<void> => invoke("seek", { position });
+export const record = (): Changed => invoke("record");
+export const arm = (track: number | null): Changed => invoke("arm", { track });
+
+export const inputDevices = (): Promise<InputDevice[]> => invoke("input_devices");
+export const changeSettings = (settings: Settings): Changed =>
+  invoke("change_settings", { settings });
 
 /** Pairs of `min, max` with 16 bits each. */
-export async function loadPeaks(source: string, samplesPerPeak: number): Promise<Int16Array> {
-  const bytes = await invoke<ArrayBuffer>("source_peaks", { source, samplesPerPeak });
-  return new Int16Array(bytes);
+export async function sourcePeaks(source: string, samplesPerPeak: number): Promise<Int16Array> {
+  return new Int16Array(await invoke<ArrayBuffer>("source_peaks", { source, samplesPerPeak }));
+}
+
+/** The peaks recorded since the last call. */
+export async function livePeaks(): Promise<Int16Array> {
+  return new Int16Array(await invoke<ArrayBuffer>("live_peaks"));
+}
+
+/** Calls `ondrop` when files are dropped on the window, in CSS pixels. */
+export function onFilesDropped(
+  onhover: (hovering: boolean) => void,
+  ondrop: (paths: string[], x: number, y: number) => void,
+): Promise<() => void> {
+  return getCurrentWebview().onDragDropEvent(({ payload }) => {
+    onhover(payload.type === "enter" || payload.type === "over");
+    if (payload.type === "drop") {
+      const { x, y } = payload.position.toLogical(window.devicePixelRatio);
+      ondrop(payload.paths, x, y);
+    }
+  });
 }

@@ -1,30 +1,64 @@
-import { loadDemoProject } from "./api";
-import type { Clip, Project, Track } from "./types";
+import * as api from "./api";
+import { forgetPeaks, LivePeaks } from "./peaks";
+import type {
+  Clip,
+  Edit,
+  LiveTake,
+  Project,
+  Settings,
+  StudioState,
+  Track,
+  Transport,
+} from "./types";
 
-export const MIN_ZOOM = 8;
-export const MAX_ZOOM = 800;
+export const MIN_ZOOM = 4;
+export const MAX_ZOOM = 1200;
 
-/** Phase 1 only: screens that can be previewed with the sample data. */
-export type Preview = "tracks" | "no-tracks" | "no-project" | "no-microphone" | "recording" | "error";
+const CLIP_WARNING_MS = 2000;
+const NOTICE_MS = 7000;
+const IDLE_POLL_MS = 500;
 
-/** What the interface is showing. The project itself will live in Rust. */
+export interface Toast {
+  id: number;
+  text: string;
+  kind: "info" | "error";
+}
+
+/**
+ * What the interface is showing. Rust owns the project: this class asks for
+ * changes and keeps the last answer.
+ */
 class Studio {
-  status = $state<"loading" | "ready" | "error">("loading");
-  error = $state("");
-  project = $state.raw<Project | null>(null);
+  loading = $state(true);
+  private state = $state.raw<StudioState | null>(null);
 
-  microphone = $state<string | null>(null);
-  isRecording = $state(false);
+  project = $derived<Project | null>(this.state?.project ?? null);
+  settings = $derived<Settings | null>(this.state?.settings ?? null);
+  dirty = $derived(this.state?.dirty ?? false);
+  canUndo = $derived(this.state?.canUndo ?? false);
+  canRedo = $derived(this.state?.canRedo ?? false);
+  armedTrack = $derived(this.state?.armedTrack ?? null);
+  folder = $derived(this.state?.folder ?? null);
+
+  transport = $state<Transport>("stopped");
+  countdown = $state<number | null>(null);
+  level = $state(0);
+  clipped = $state(false);
+  take = $state.raw<LiveTake | null>(null);
+  livePeaks = $state.raw<Int16Array>(new Int16Array());
 
   /** Position of the playhead, in samples. */
   cursor = $state(0);
-  pixelsPerSecond = $state(26);
+  pixelsPerSecond = $state(40);
   showGrid = $state(true);
   selectedClipId = $state<number | null>(null);
 
-  /** Short message shown in the status bar. */
-  notice = $state("");
-  preview = $state<Preview>("tracks");
+  toasts = $state<Toast[]>([]);
+  /** Slow work in progress, such as importing. */
+  busy = $state("");
+
+  isSounding = $derived(this.transport !== "stopped");
+  isRecording = $derived(this.transport === "recording" || this.transport === "countIn");
 
   selection = $derived.by((): { track: Track; clip: Clip } | null => {
     for (const track of this.project?.tracks ?? []) {
@@ -35,55 +69,227 @@ class Studio {
   });
 
   /** Length of the project, in samples. */
-  length = $derived(
-    Math.max(
-      0,
-      ...(this.project?.tracks ?? []).flatMap((track) =>
-        track.clips.map((clip) => clip.timelineStart + clip.length),
-      ),
-    ),
-  );
+  length = $derived.by(() => {
+    const clips = (this.project?.tracks ?? []).flatMap((track) => track.clips);
+    const ends = clips.map((clip) => clip.timelineStart + clip.length);
+    return Math.max(0, ...ends, this.take ? this.take.timelineStart + this.take.length : 0);
+  });
 
-  async load() {
-    this.status = "loading";
-    try {
-      this.project = await loadDemoProject();
-      this.microphone = "Micrófono de ejemplo";
-      this.status = "ready";
-    } catch (error) {
-      this.fail(error);
+  private recorded = new LivePeaks();
+  private clippedAt = -Infinity;
+  /** While the user moves the playhead, Rust's answers about it are old. */
+  private seeking = 0;
+  private nextToast = 0;
+  private wakePolling: () => void = () => {};
+
+  // ----- Starting and following Rust
+
+  async start() {
+    await this.run(api.getState);
+    this.loading = false;
+    void this.poll();
+  }
+
+  private async poll() {
+    for (;;) {
+      try {
+        await this.readStatus();
+      } catch (error) {
+        this.fail(error);
+      }
+      const active = this.isSounding || this.armedTrack !== null;
+      await new Promise<void>((resolve) => {
+        this.wakePolling = resolve;
+        if (active) requestAnimationFrame(() => resolve());
+        else setTimeout(resolve, IDLE_POLL_MS);
+      });
     }
   }
 
+  private async readStatus() {
+    const seeking = this.seeking;
+    const status = await api.getStatus();
+    // Asked before showing anything, so the wave and the playhead move together.
+    const peaks = status.take ? await api.livePeaks() : null;
+
+    this.transport = status.transport;
+    this.countdown = status.countdown;
+    // The meter falls smoothly, so short peaks can be seen.
+    this.level = Math.max(status.level, this.level * 0.88);
+    if (this.level < 0.0005) this.level = 0;
+    if (status.clipped) this.clippedAt = performance.now();
+    this.clipped = performance.now() - this.clippedAt < CLIP_WARNING_MS;
+    if (seeking === 0 && this.seeking === 0) this.cursor = status.position;
+
+    if (peaks) {
+      if (!this.take) this.recorded = new LivePeaks();
+      this.recorded.append(peaks);
+      this.livePeaks = this.recorded.view();
+    }
+    this.take = status.take;
+    if (this.state && status.revision !== this.state.revision) await this.run(api.getState);
+  }
+
+  private receive(state: StudioState) {
+    if (state.folder !== this.folder) {
+      forgetPeaks();
+      this.selectedClipId = null;
+      this.cursor = 0;
+    }
+    this.state = state;
+    state.notices.forEach((notice) => this.notify(notice));
+    this.wakePolling();
+  }
+
+  /** Runs a command and shows its result. Returns whether it worked. */
+  private async run(command: () => Promise<StudioState | null>): Promise<boolean> {
+    try {
+      const state = await command();
+      if (state) this.receive(state);
+      return true;
+    } catch (error) {
+      this.fail(error);
+      // Rust may have changed something before failing.
+      await api.getState().then(
+        (state) => this.receive(state),
+        () => {},
+      );
+      return false;
+    }
+  }
+
+  private async runSlowly(label: string, command: () => Promise<StudioState | null>) {
+    this.busy = label;
+    await this.run(command);
+    this.busy = "";
+  }
+
+  // ----- Messages
+
+  notify(text: string, kind: Toast["kind"] = "info") {
+    if (this.toasts.some((toast) => toast.text === text)) return;
+    const id = this.nextToast++;
+    this.toasts = [...this.toasts.slice(-3), { id, text, kind }];
+    // Errors stay until they are read.
+    if (kind === "info") setTimeout(() => this.dismiss(id), NOTICE_MS);
+  }
+
+  dismiss(id: number) {
+    this.toasts = this.toasts.filter((toast) => toast.id !== id);
+  }
+
   fail(error: unknown) {
-    this.error = error instanceof Error ? error.message : String(error);
-    this.status = "error";
+    this.notify(error instanceof Error ? error.message : String(error), "error");
+  }
+
+  // ----- Projects
+
+  newProject = () => this.run(api.newProject);
+  openProject = (folder: string | null = null) =>
+    this.runSlowly("Abriendo proyecto…", () => api.openProject(folder));
+  save = () => (this.project ? this.run(api.save) : Promise.resolve(false));
+
+  importAudio = (paths: string[] | null = null, track: number | null = null, at = this.cursor) =>
+    this.runSlowly("Importando audio…", () => api.importAudio(paths, track, at));
+
+  exportMix = async () => {
+    this.busy = "Exportando la mezcla…";
+    try {
+      const message = await api.exportMix();
+      if (message) this.notify(message);
+    } catch (error) {
+      this.fail(error);
+    }
+    this.busy = "";
+  };
+
+  // ----- Editing
+
+  edit = (edit: Edit) => this.run(() => api.edit(edit));
+  undo = () => this.run(api.undo);
+  redo = () => this.run(api.redo);
+
+  private slide: { waiting: Edit | null; running: Promise<void> | null } = {
+    waiting: null,
+    running: null,
+  };
+
+  /** For sliders: sends only the newest value, one at a time and in order. */
+  editContinuously(edit: Edit): Promise<void> {
+    this.slide.waiting = edit;
+    this.slide.running ??= (async () => {
+      while (this.slide.waiting) {
+        const next = this.slide.waiting;
+        this.slide.waiting = null;
+        await this.edit(next);
+      }
+      this.slide.running = null;
+    })();
+    return this.slide.running;
+  }
+
+  splitSelected = () => {
+    if (!this.selection) return this.notify("Selecciona un clip para dividirlo en el cursor.");
+    return this.edit({ type: "splitClip", clip: this.selection.clip.id, at: this.cursor });
+  };
+
+  duplicateSelected = async () => {
+    if (!this.selection) return;
+    const before = new Set(this.selection.track.clips.map((clip) => clip.id));
+    const trackId = this.selection.track.id;
+    if (!(await this.edit({ type: "duplicateClip", clip: this.selection.clip.id }))) return;
+    const track = this.project?.tracks.find((track) => track.id === trackId);
+    const copy = track?.clips.find((clip) => !before.has(clip.id));
+    if (copy) this.selectedClipId = copy.id;
+  };
+
+  deleteSelected = () => {
+    if (this.selection) return this.edit({ type: "deleteClip", clip: this.selection.clip.id });
+  };
+
+  // ----- Transport
+
+  togglePlay = () => this.run(this.isSounding ? api.pause : api.play);
+  stop = () => this.run(api.stop);
+  record = () => this.run(api.record);
+  arm = (track: number | null) => this.run(() => api.arm(track));
+
+  /** Moves the playhead on screen. Call `commitSeek` to make it effective. */
+  previewSeek(samples: number) {
+    if (this.isRecording) return;
+    if (this.seeking === 0) this.seeking = 1;
+    this.cursor = Math.max(0, Math.round(samples));
+  }
+
+  async commitSeek() {
+    if (this.seeking === 0) return;
+    const current = ++this.seeking;
+    try {
+      await api.seek(this.cursor);
+    } catch (error) {
+      this.fail(error);
+    }
+    if (this.seeking === current) this.seeking = 0;
   }
 
   seek(samples: number) {
-    this.cursor = Math.max(0, Math.round(samples));
+    this.previewSeek(samples);
+    void this.commitSeek();
   }
+
+  // ----- View and preferences
 
   zoomTo(pixelsPerSecond: number) {
     this.pixelsPerSecond = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pixelsPerSecond));
   }
 
-  /** For controls that are already designed but do not work yet. */
-  announce(feature: string, phase: number) {
-    this.notice = `${feature}: disponible en la fase ${phase}.`;
-  }
+  changeSettings = (changes: Partial<Settings>) => {
+    const settings = this.settings;
+    if (settings) return this.run(() => api.changeSettings({ ...settings, ...changes }));
+  };
 
-  async showPreview(preview: Preview) {
-    await this.load();
-    if (this.status === "error") return;
-
-    this.preview = preview;
-    this.selectedClipId = null;
-    this.isRecording = preview === "recording";
-    if (preview === "no-tracks" && this.project) this.project = { ...this.project, tracks: [] };
-    if (preview === "no-project") this.project = null;
-    if (preview === "no-microphone") this.microphone = null;
-    if (preview === "error") this.fail("Este es un error de ejemplo. No ha pasado nada malo.");
+  sourceLength(source: string): number {
+    return this.state?.sourceLengths[source] ?? 0;
   }
 }
 

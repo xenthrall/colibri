@@ -6,6 +6,13 @@
 
 <p align="center">Estudio de producción musical de escritorio, libre y de código abierto.</p>
 
+## Qué puedes hacer
+
+- Grabar con el micrófono, una capa sobre otra, escuchando las demás pistas.
+- Importar MP3, FLAC, OGG, M4A, AIFF y WAV.
+- Mover, recortar, dividir, duplicar y fundir clips sin tocar el audio original.
+- Mezclar con volumen, paneo, silencio y solo, y exportar a WAV.
+
 ## Tecnología
 
 El audio y el modelo del proyecto están escritos en Rust. La interfaz usa

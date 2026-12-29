@@ -9,8 +9,9 @@ cuando una función real la necesita.
 ## Stack
 
 - Tauri 2, SvelteKit (Svelte 5, modo SPA), TypeScript, Tailwind CSS 4, npm.
-- Audio en Rust: cpal, hound, rtrb, rubato y serde. Cada dependencia se agrega
-  cuando una función la usa; hoy solo está serde.
+- Audio en Rust: cpal (dispositivos), hound (WAV), rtrb (paso de muestras entre
+  hilos), rubato (cambio de frecuencia), symphonia (importar MP3, FLAC, OGG,
+  M4A, AIFF y WAV) y serde. Cada dependencia se agrega cuando una función la usa.
 - Iconos: solo Lucide. Fuentes incluidas: Outfit (títulos),
   Instrument Sans (texto) y Martian Mono (números).
 
@@ -19,10 +20,17 @@ cuando una función real la necesita.
 - `src/`: interfaz.
   - `lib/api.ts`: único archivo que llama a Rust.
   - `lib/studio.svelte.ts`: estado de la interfaz.
+  - `lib/dragging.ts`: cómo se ve un clip mientras se arrastra.
+  - `lib/shortcuts.ts`: atajos de teclado.
   - `lib/time.ts`: conversión de muestras a texto y cuadrícula.
   - `lib/styles/tokens.css`: colores, espacios, radios y tipografía.
 - `src-tauri/`: comandos delgados, sin lógica de audio.
 - `src-tauri/crates/colibri-audio/`: motor y modelo, sin depender de Tauri.
+  - `studio.rs`: lo que la app puede hacer; une todo lo demás.
+  - `project.rs`, `edit.rs`, `history.rs`: modelo, ediciones y deshacer.
+  - `session.rs`: carpeta del proyecto, autoguardado, recuperación e importar.
+  - `mix.rs`, `export.rs`: la mezcla, igual para escuchar y para exportar.
+  - `player.rs`, `input.rs`, `devices.rs`: salida, micrófono y dispositivos.
 
 ## Comandos
 
@@ -83,13 +91,36 @@ Fuera de alcance por ahora: plugins, MIDI, piano roll, efectos, afinación, nube
   pantalla y un margen, aunque el clip dure una hora.
 - **Los colores de pista se guardan por nombre**, y la interfaz decide el tono.
 - **Cuadrícula en segundos.** No hay tempo ni compases en el alcance.
-- **Fundidos lineales.** La onda dibujada ya los refleja.
+- **Fundidos lineales.** La onda dibujada ya los refleja. Al dividir un clip en
+  medio de un fundido, `skipped` guarda la parte que quedó en el otro lado, para
+  que suene idéntico.
+- **Los clips que se cruzan se suman.** Los cortos se dibujan encima.
+- **El paneo solo baja el lado contrario**; en el centro no cambia el volumen.
+- **Deshacer guarda copias del proyecto**, que son pequeñas porque el audio va
+  aparte. Los movimientos seguidos de un control cuentan como uno.
+- **El audio se carga en memoria** a la frecuencia del proyecto. Los archivos de
+  `audio/` conservan la suya.
+- **La pista armada no es parte del proyecto**: no se guarda ni se deshace, y al
+  abrir un proyecto el micrófono sigue apagado. Se arma una sola a la vez.
+- **Las tomas se alinean solas** con las marcas de tiempo de los dispositivos
+  (`align` en `studio.rs`). La corrección manual se suma a eso.
+- **Nada de lo grabado se borra**: el sobrante del inicio queda escondido en el
+  clip.
+
+## Carpeta de un proyecto
+
+- `project.json`: lo guardado por el usuario, con número de versión.
+- `audio/`: grabaciones y copias de lo importado.
+- `autosave.json`: solo existe si hay cambios sin guardar.
+- `recording.json`: solo existe mientras se graba. Permite recuperar la toma si
+  la app se cierra de golpe.
+
+## Probar el audio
+
+Las pruebas no necesitan tarjeta de sonido. Para probar grabación sin abrir el
+micrófono sirve un cable virtual de PipeWire (`pw-loopback`), comprobando con
+`pw-link -l` que la app quedó conectada a él antes de grabar.
 - **`colibri-audio` se compila con optimización también en desarrollo**, porque
   el audio sin optimizar es demasiado lento.
 - **Movimiento reducido quita las transiciones** en lugar de acortarlas: una
   duración corta sobre `*` termina animando `width` y `left`.
-
-## Provisional
-
-`demo.rs`, `demo_project`, `DemoBar.svelte` y `Preview` en `studio.svelte.ts`
-son datos de ejemplo. Se retiran cuando exista la grabación.

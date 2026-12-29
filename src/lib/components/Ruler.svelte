@@ -1,6 +1,6 @@
 <script lang="ts">
   import { studio } from "$lib/studio.svelte";
-  import { formatClock, formatRuler, type GridStep } from "$lib/time";
+  import { formatClock, formatRuler, gridSamples, type GridStep } from "$lib/time";
 
   interface Props {
     sampleRate: number;
@@ -16,7 +16,7 @@
 
   function seekToPointer(event: PointerEvent & { currentTarget: HTMLElement }) {
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    studio.seek(x / pixelsPerSample);
+    studio.previewSeek(x / pixelsPerSample);
   }
 
   function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -27,7 +27,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    const jump = Math.round((step.seconds / step.parts) * sampleRate);
+    const jump = Math.round(gridSamples(step, sampleRate));
     if (event.key === "ArrowRight") studio.seek(studio.cursor + jump);
     else if (event.key === "ArrowLeft") studio.seek(studio.cursor - jump);
     else if (event.key === "Home") studio.seek(0);
@@ -48,7 +48,10 @@
   title="Haz clic para mover el cursor"
   {onpointerdown}
   onpointermove={(event) => dragging && seekToPointer(event)}
-  onlostpointercapture={() => (dragging = false)}
+  onlostpointercapture={() => {
+    dragging = false;
+    void studio.commitSeek();
+  }}
   {onkeydown}
 >
   {#each marks as seconds (seconds)}

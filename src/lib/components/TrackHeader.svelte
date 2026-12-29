@@ -1,28 +1,59 @@
 <script lang="ts">
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import FileMusic from "@lucide/svelte/icons/file-music";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
   import { formatDb, formatPan } from "$lib/time";
-  import type { Track } from "$lib/types";
+  import { TRACK_COLORS, type Track, type TrackColor } from "$lib/types";
+  import EditableName from "./EditableName.svelte";
+  import MenuItem from "./MenuItem.svelte";
+  import Popover from "./Popover.svelte";
+  import Slider from "./Slider.svelte";
 
-  let { track }: { track: Track } = $props();
+  interface Props {
+    track: Track;
+    index: number;
+    count: number;
+  }
 
+  let { track, index, count }: Props = $props();
+
+  const armed = $derived(studio.armedTrack === track.id);
+  const colors = Object.entries(TRACK_COLORS) as [TrackColor, string][];
   const toggle =
-    "grid size-7 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover";
+    "grid size-7 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
+
+  function choose(close: () => void, action: () => unknown) {
+    return () => {
+      close();
+      action();
+    };
+  }
 </script>
 
 <div
-  class="flex h-(--track-height) flex-col justify-between border-b border-line bg-panel py-3 pr-3 pl-4"
+  class="flex h-(--track-height) flex-col justify-between border-b border-line bg-panel py-2.5 pr-2 pl-4"
   style:--track={`var(--color-track-${track.color})`}
 >
-  <div class="flex items-center gap-2.5">
-    <span class="size-2.5 shrink-0 rounded-full bg-(--track)"></span>
-    <h2 class="min-w-0 flex-1 truncate font-semibold" title={track.name}>{track.name}</h2>
+  <div class="flex items-center gap-0.5">
+    <span class="mr-1 size-2.5 shrink-0 rounded-full bg-(--track)"></span>
+    <h2 class="min-w-0 flex-1 font-semibold">
+      <EditableName
+        value={track.name}
+        label="Nombre de la pista"
+        onrename={(name) => studio.edit({ type: "renameTrack", track: track.id, name })}
+      />
+    </h2>
     <button
       type="button"
       class={[toggle, track.muted ? "bg-raised text-track-gold" : "text-faint"]}
       title="Silenciar la pista"
       aria-label="Silenciar {track.name}"
       aria-pressed={track.muted}
-      onclick={() => studio.announce("Silenciar", 3)}>M</button
+      onclick={() => studio.edit({ type: "setMuted", track: track.id, muted: !track.muted })}
+      >M</button
     >
     <button
       type="button"
@@ -30,62 +61,91 @@
       title="Escuchar solo esta pista"
       aria-label="Escuchar solo {track.name}"
       aria-pressed={track.soloed}
-      onclick={() => studio.announce("Solo", 3)}>S</button
+      onclick={() => studio.edit({ type: "setSoloed", track: track.id, soloed: !track.soloed })}
+      >S</button
     >
     <button
       type="button"
       class={toggle}
-      title={track.armed ? "Aquí se grabará" : "Preparar la pista para grabar"}
-      aria-label="Preparar {track.name} para grabar"
-      aria-pressed={track.armed}
-      onclick={() => studio.announce("Armar pista", 2)}
+      title={armed
+        ? "Aquí se grabará. Haz clic para cerrar el micrófono"
+        : "Armar: abre el micrófono y graba en esta pista"}
+      aria-label="Armar {track.name} para grabar"
+      aria-pressed={armed}
+      disabled={studio.isRecording}
+      onclick={() => studio.arm(armed ? null : track.id)}
     >
-      <span
-        class="size-3 rounded-full border-2 {track.armed ? 'border-rec bg-rec' : 'border-control'}"
+      <span class="size-3 rounded-full border-2 {armed ? 'border-rec bg-rec' : 'border-control'}"
       ></span>
     </button>
+
+    <Popover label="Opciones de {track.name}" triggerClass="{toggle} text-faint">
+      {#snippet trigger()}<EllipsisVertical size={16} />{/snippet}
+      {#snippet children(close)}
+        <div class="flex gap-1 p-1.5" role="group" aria-label="Color">
+          {#each colors as [color, name] (color)}
+            <button
+              type="button"
+              class="grid size-7 place-items-center rounded-full border-2 {color === track.color
+                ? 'border-cream'
+                : 'border-transparent hover:border-control'}"
+              title={name}
+              aria-label={name}
+              aria-pressed={color === track.color}
+              onclick={choose(close, () => studio.edit({ type: "setColor", track: track.id, color }))}
+            >
+              <span
+                class="size-4.5 rounded-full"
+                style:background={`var(--color-track-${color})`}
+              ></span>
+            </button>
+          {/each}
+        </div>
+        <hr class="my-1.5 border-line" />
+        <MenuItem onclick={choose(close, () => studio.importAudio(null, track.id))}>
+          <FileMusic size={16} /> Importar audio aquí…
+        </MenuItem>
+        <MenuItem
+          disabled={index === 0}
+          onclick={choose(close, () =>
+            studio.edit({ type: "moveTrack", track: track.id, index: index - 1 }),
+          )}
+        >
+          <ArrowUp size={16} /> Subir
+        </MenuItem>
+        <MenuItem
+          disabled={index === count - 1}
+          onclick={choose(close, () =>
+            studio.edit({ type: "moveTrack", track: track.id, index: index + 1 }),
+          )}
+        >
+          <ArrowDown size={16} /> Bajar
+        </MenuItem>
+        <MenuItem onclick={choose(close, () => studio.edit({ type: "deleteTrack", track: track.id }))}>
+          <Trash2 size={16} /> Eliminar pista
+        </MenuItem>
+      {/snippet}
+    </Popover>
   </div>
 
-  <div class="grid grid-cols-[1fr_4.5rem] gap-x-4 gap-y-1">
-    <input
-      type="range"
-      min="-60"
-      max="6"
-      step="0.5"
+  <div class="grid grid-cols-[1fr_4.5rem] gap-x-4 pr-2">
+    <Slider
+      label="Volumen de {track.name}"
+      min={-60}
+      max={6}
+      step={0.5}
       value={track.volumeDb}
-      disabled
-      aria-label="Volumen de {track.name}"
-      title="Volumen: disponible en la fase 3"
+      format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
+      onslide={(db) => studio.editContinuously({ type: "setVolume", track: track.id, db })}
     />
-    <input
-      type="range"
-      min="-1"
-      max="1"
-      step="0.05"
+    <Slider
+      label="Paneo de {track.name}"
+      min={-1}
+      max={1}
+      step={0.05}
       value={track.pan}
-      disabled
-      aria-label="Paneo de {track.name}"
-      title="Paneo: disponible en la fase 3"
+      format={formatPan}
+      onslide={(pan) => studio.editContinuously({ type: "setPan", track: track.id, pan })}
     />
-    <span class="digits text-[0.6875rem] text-faint">{formatDb(track.volumeDb)}</span>
-    <span class="digits text-[0.6875rem] text-faint">{formatPan(track.pan)}</span>
   </div>
 </div>
-
-<style>
-  input[type="range"] {
-    appearance: none;
-    width: 100%;
-    height: 1rem;
-    background: linear-gradient(var(--color-control), var(--color-control)) center / 100% 2px
-      no-repeat;
-  }
-
-  input[type="range"]::-webkit-slider-thumb {
-    appearance: none;
-    width: 6px;
-    height: 16px;
-    border-radius: 3px;
-    background: var(--color-cream);
-  }
-</style>

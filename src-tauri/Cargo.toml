@@ -26,6 +26,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 colibri-audio = { path = "crates/colibri-audio" }
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2.9.0"
 
 # Audio code is unusably slow without optimizations, even while developing.
 [profile.dev.package.colibri-audio]

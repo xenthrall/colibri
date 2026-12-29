@@ -61,3 +61,8 @@ export function formatPan(pan: number): string {
 function pad(value: number, width: number): string {
   return String(value).padStart(width, "0");
 }
+
+/** Length of the smallest division of the grid, in samples. */
+export function gridSamples(step: GridStep, sampleRate: number): number {
+  return (step.seconds / step.parts) * sampleRate;
+}

@@ -1,46 +1,80 @@
 <script lang="ts">
-  import Mic from "@lucide/svelte/icons/mic";
-  import MicOff from "@lucide/svelte/icons/mic-off";
+  import Download from "@lucide/svelte/icons/download";
+  import Redo2 from "@lucide/svelte/icons/redo-2";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import mark from "$lib/assets/colibri-mark.svg";
   import { studio } from "$lib/studio.svelte";
+  import EditableName from "./EditableName.svelte";
+  import IconButton from "./IconButton.svelte";
   import InputMeter from "./InputMeter.svelte";
+  import MicrophonePanel from "./MicrophonePanel.svelte";
+  import ProjectMenu from "./ProjectMenu.svelte";
   import Transport from "./Transport.svelte";
 </script>
 
 <header
-  class="grid h-(--topbar-height) shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6 bg-panel px-5"
+  class="grid h-(--topbar-height) shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 bg-panel px-4"
 >
-  <div class="flex min-w-0 items-center gap-3">
-    <img src={mark} alt="" class="size-12 shrink-0" />
-    <div class="min-w-0">
-      <h1 class="truncate font-display text-lg font-semibold">{studio.project?.name ?? "Colibrí"}</h1>
-      <p class="truncate text-label text-faint">
-        {studio.project ? "Datos de ejemplo, sin guardar" : "Ningún proyecto abierto"}
+  <div class="flex min-w-0 items-center gap-2">
+    <img src={mark} alt="" class="size-11 shrink-0" />
+    <div class="min-w-0 flex-1">
+      <h1 class="font-display text-lg font-semibold">
+        {#if studio.project}
+          <EditableName
+            value={studio.project.name}
+            label="Nombre del proyecto"
+            onrename={(name) => studio.edit({ type: "renameProject", name })}
+          />
+        {:else}
+          <span class="px-1">Colibrí</span>
+        {/if}
+      </h1>
+      <p class="truncate px-1 text-label text-faint">
+        {#if !studio.project}
+          Ningún proyecto abierto
+        {:else if studio.dirty}
+          Cambios sin guardar
+        {:else}
+          Guardado
+        {/if}
       </p>
+    </div>
+    <div class="flex shrink-0">
+      <ProjectMenu />
+      <IconButton
+        label="Deshacer (Ctrl+Z)"
+        disabled={!studio.canUndo || studio.isRecording}
+        onclick={studio.undo}><Undo2 size={18} /></IconButton
+      >
+      <IconButton
+        label="Rehacer (Ctrl+Mayús+Z)"
+        disabled={!studio.canRedo || studio.isRecording}
+        onclick={studio.redo}><Redo2 size={18} /></IconButton
+      >
     </div>
   </div>
 
   <Transport />
 
-  <div class="flex min-w-0 flex-col items-end gap-2">
-    {#if studio.microphone}
-      <button
-        type="button"
-        class="flex max-w-full items-center gap-2 rounded-control px-2 py-1 text-muted transition-colors hover:bg-hover hover:text-cream"
-        title="Elegir micrófono"
-        onclick={() => studio.announce("Elegir micrófono", 2)}
-      >
-        <Mic size={16} class="shrink-0" />
-        <span class="truncate">{studio.microphone}</span>
-      </button>
-      <InputMeter level={studio.isRecording ? 0.99 : 0} clipped={studio.isRecording} />
-    {:else}
-      <p class="flex items-center gap-2 px-2 font-medium text-track-gold">
-        <MicOff size={16} class="shrink-0" /> No hay micrófono
-      </p>
-      <p class="px-2 text-right text-label text-faint">
-        Conecta uno para grabar. Puedes seguir editando.
-      </p>
+  <div class="flex min-w-0 items-center justify-end gap-3">
+    {#if studio.settings}
+      <div class="flex min-w-0 flex-col items-end gap-2">
+        <MicrophonePanel settings={studio.settings} />
+        <InputMeter
+          open={studio.armedTrack !== null}
+          level={studio.level}
+          clipped={studio.clipped}
+        />
+      </div>
     {/if}
+    <button
+      type="button"
+      class="flex h-9 shrink-0 items-center gap-2 rounded-control bg-raised px-3 font-semibold transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
+      title="Exportar la mezcla a un archivo WAV"
+      disabled={studio.length === 0 || studio.isRecording || studio.busy !== ""}
+      onclick={studio.exportMix}
+    >
+      <Download size={16} /> <span class="max-[1150px]:sr-only">Exportar</span>
+    </button>
   </div>
 </header>

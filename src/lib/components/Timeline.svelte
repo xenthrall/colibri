@@ -1,12 +1,14 @@
 <script lang="ts">
   import Layers from "@lucide/svelte/icons/layers";
+  import FileMusic from "@lucide/svelte/icons/file-music";
   import Plus from "@lucide/svelte/icons/plus";
   import { studio } from "$lib/studio.svelte";
-  import { gridStepFor } from "$lib/time";
+  import { gridSamples, gridStepFor } from "$lib/time";
   import type { Project } from "$lib/types";
   import ClipView from "./ClipView.svelte";
   import EmptyState from "./EmptyState.svelte";
   import IconButton from "./IconButton.svelte";
+  import LiveClip from "./LiveClip.svelte";
   import Ruler from "./Ruler.svelte";
   import TextButton from "./TextButton.svelte";
   import TrackHeader from "./TrackHeader.svelte";
@@ -60,6 +62,18 @@
     scrollLeft = scroller.scrollLeft;
   });
 
+  // The view follows the playhead by pages while something sounds.
+  $effect(() => {
+    if (!studio.isSounding) return;
+    const x = studio.cursor * pixelsPerSample;
+    const visible = viewportWidth - headerWidth;
+    if (x < scroller.scrollLeft || x > scroller.scrollLeft + visible - 24) {
+      scroller.scrollLeft = x - visible * 0.1;
+    }
+  });
+
+  const addTrack = () => studio.edit({ type: "addTrack" });
+
   function onwheel(event: WheelEvent) {
     if (!event.ctrlKey) return;
     event.preventDefault();
@@ -68,8 +82,9 @@
     studio.zoomTo(studio.pixelsPerSecond * Math.exp(-event.deltaY * 0.002));
   }
 
-  function clearSelection(event: MouseEvent) {
-    if (!(event.target as Element).closest(".clip")) studio.selectedClipId = null;
+  function clearSelection(event: PointerEvent) {
+    const target = event.target as Element;
+    if (target.closest(".lane") || target === event.currentTarget) studio.selectedClipId = null;
   }
 </script>
 
@@ -89,9 +104,18 @@
       class="sticky left-0 z-10 flex w-(--track-header-width) shrink-0 items-center justify-between border-r border-line bg-panel pr-3 pl-4"
     >
       <span class="font-semibold text-muted">Pistas</span>
-      <IconButton label="Agregar pista" onclick={() => studio.announce("Agregar pista", 3)}>
-        <Plus size={18} />
-      </IconButton>
+      <div class="flex">
+        <IconButton
+          label="Importar audio en pistas nuevas"
+          disabled={studio.isRecording || studio.busy !== ""}
+          onclick={() => studio.importAudio()}
+        >
+          <FileMusic size={17} />
+        </IconButton>
+        <IconButton label="Agregar pista" disabled={studio.isRecording} onclick={addTrack}>
+          <Plus size={18} />
+        </IconButton>
+      </div>
     </div>
     <div class="relative flex-1">
       <Ruler {sampleRate} {pixelsPerSample} {step} {marks} />
@@ -106,32 +130,34 @@
     <div class="body sticky left-0 flex" style:width={`${viewportWidth}px`}>
       <EmptyState
         title="Tu primera capa empieza aquí"
-        text="Agrega una pista, ármala y graba. Después podrás sumar otra encima mientras escuchas la primera."
+        text="Graba con el micrófono o importa un audio. Después podrás sumar otra capa mientras escuchas la primera."
       >
         {#snippet icon()}<Layers size={36} strokeWidth={1.5} />{/snippet}
-        <TextButton primary onclick={() => studio.announce("Agregar pista", 3)}>
-          <Plus size={17} /> Agregar pista
+        <TextButton primary onclick={addTrack}><Plus size={17} /> Agregar pista</TextButton>
+        <TextButton onclick={() => studio.importAudio()}>
+          <FileMusic size={17} /> Importar audio
         </TextButton>
       </EmptyState>
     </div>
   {:else}
     <!-- Clicking the empty space only clears the selection; Escape does the same. -->
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="body relative"
       style:width={`${headerWidth + laneWidth}px`}
-      onclick={clearSelection}
+      onpointerdown={clearSelection}
     >
-      {#each project.tracks as track (track.id)}
+      {#each project.tracks as track, index (track.id)}
         <div class="flex">
           <div class="sticky left-0 z-10 w-(--track-header-width) shrink-0 border-r border-line">
-            <TrackHeader {track} />
+            <TrackHeader {track} {index} count={project.tracks.length} />
           </div>
           <div
             class={[
               "lane relative h-(--track-height) flex-1 border-b border-line",
-              { recording: studio.isRecording && track.armed },
+              { recording: studio.isRecording && studio.armedTrack === track.id },
             ]}
+            data-track={track.id}
           >
             {#if studio.showGrid}
               {#each marks as seconds (seconds)}
@@ -141,16 +167,22 @@
                 ></span>
               {/each}
             {/if}
-            {#each track.clips as clip (clip.id)}
+            <!-- Short clips go last, on top, so none is ever hidden by another. -->
+            {#each track.clips.toSorted((a, b) => b.length - a.length) as clip (clip.id)}
               <ClipView
                 {clip}
                 {track}
-                {sampleRate}
+                trackIndex={index}
+                {project}
                 {pixelsPerSample}
+                gridSamples={gridSamples(step, sampleRate)}
                 {visibleFrom}
                 {visibleTo}
               />
             {/each}
+            {#if studio.take?.track === track.id}
+              <LiveClip take={studio.take} {pixelsPerSample} {visibleFrom} {visibleTo} />
+            {/if}
           </div>
         </div>
       {/each}
