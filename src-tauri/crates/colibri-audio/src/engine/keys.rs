@@ -6,15 +6,21 @@ use serde::Deserialize;
 
 use crate::effects::limiter::Limiter;
 use crate::engine::desk::{Channel, Desk, Memory};
+use crate::engine::strum::voicing;
 use crate::instruments::melodic::{Melodic, Tone, Voice};
 use crate::instruments::synth::CONTROL_FRAMES;
 use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY};
 use crate::model::project::{Project, TrackContent, TrackId};
+use crate::model::strumming::Chord;
 use crate::model::tempo::Clock;
 use crate::{Error, Result};
 
 /// How long a tapped note is held.
 const TAP_SECONDS: f32 = 0.35;
+/// The same for a chord, and what the hand takes from string to string.
+const STRUM_SECONDS: f32 = 1.4;
+const STRUM_GAP_SECONDS: f32 = 0.012;
+const STRUM_VELOCITY: u8 = 96;
 /// Beyond this, the oldest note is released. With the pedal down they add up.
 const MAX_NOTES: usize = 48;
 
@@ -33,6 +39,11 @@ pub enum KeyEvent {
     Tap {
         pitch: u8,
         velocity: u8,
+    },
+    /// A whole chord on the strings of a guitar, instead of what was sounding.
+    Strum {
+        chord: Chord,
+        capo: u8,
     },
     /// While it is down, released notes go on.
     Pedal {
@@ -85,11 +96,20 @@ struct Key {
     down: bool,
     tone: Tone,
     voice: Voice,
+    /// Silence before it begins, in samples.
+    wait: u64,
     /// `None` until it is known when it ends.
     held: Option<u64>,
 }
 
 impl Key {
+    /// Like `release`, also for a note that already knew its end.
+    fn stop(&mut self) {
+        let planned = self.held.take().unwrap_or(u64::MAX);
+        self.release();
+        self.held = self.held.map(|now| now.min(planned));
+    }
+
     fn release(&mut self) {
         self.down = false;
         if self.held.is_none() {
@@ -138,6 +158,19 @@ impl Keys {
             KeyEvent::Tap { pitch, velocity } => {
                 let held = (self.sound.sample_rate as f32 * TAP_SECONDS) as u64;
                 self.press(pitch, velocity, Some(held));
+            }
+            KeyEvent::Strum { chord, capo } => {
+                self.keys.retain(|key| key.wait == 0);
+                self.keys.iter_mut().for_each(Key::stop);
+                let samples = |seconds: f32| (self.sound.sample_rate as f32 * seconds) as u64;
+                let (gap, held) = (samples(STRUM_GAP_SECONDS), samples(STRUM_SECONDS));
+                let pitches = voicing(chord, capo).into_iter().flatten();
+                for (order, pitch) in (0..).zip(pitches) {
+                    self.press(pitch, STRUM_VELOCITY, Some(held));
+                    if let Some(key) = self.keys.last_mut() {
+                        key.wait = order * gap;
+                    }
+                }
             }
             KeyEvent::Release { pitch } => {
                 for key in self.keys.iter_mut().filter(|key| key.pitch == pitch) {
@@ -189,6 +222,7 @@ impl Keys {
             down: held.is_none(),
             tone,
             voice: Voice::at(&tone, 0, 0),
+            wait: 0,
             held,
         });
     }
@@ -209,9 +243,13 @@ impl Keys {
             self.notes.resize(out.len() / 2, [0.0; 2]);
             let left = key.tone.length(held).saturating_sub(key.voice.age());
             let frames = left.min(self.notes.len() as u64) as usize;
+            let silent = key.wait.min(self.notes.len() as u64) as usize;
+            key.wait -= silent as u64;
+            let frames = frames.min(self.notes.len() - silent);
             let notes = &mut self.notes[..frames];
             key.voice.render(&key.tone, held, notes);
-            for (frame, note) in block.as_chunks_mut::<2>().0.iter_mut().zip(notes) {
+            let places = block.as_chunks_mut::<2>().0.iter_mut().skip(silent);
+            for (frame, note) in places.zip(notes) {
                 frame[0] += note[0];
                 frame[1] += note[1];
             }
@@ -250,6 +288,7 @@ mod tests {
     use super::*;
     use crate::model::edit::Edit;
     use crate::model::piano::PianoPreset;
+    use crate::model::strumming::ChordKind;
     use crate::model::synth::SynthPreset;
     use crate::testing;
 
@@ -264,6 +303,35 @@ mod tests {
             pitch,
             velocity: 100,
         }
+    }
+
+    #[test]
+    fn a_chord_enters_string_by_string_and_silences_the_previous_one() {
+        let chord = |root| KeyEvent::Strum {
+            chord: Chord {
+                root,
+                kind: ChordKind::Major,
+            },
+            capo: 0,
+        };
+        let mut keys = Keys::new(sound(SynthPreset::Organ));
+        keys.play(chord(0));
+        let waits: Vec<_> = keys.keys.iter().map(|key| (key.pitch, key.wait)).collect();
+        assert_eq!(waits[..2], [(48, 0), (52, 576)]);
+        // The size of the blocks does not move the strings.
+        let whole = render(&mut keys, 0.2);
+        let mut again = Keys::new(sound(SynthPreset::Organ));
+        again.play(chord(0));
+        let mut out = vec![0.0; whole.len()];
+        out.chunks_mut(2 * 96).for_each(|block| again.render(block));
+        let close = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-5;
+        assert!(loudest(&whole) > 0.05 && whole.iter().zip(&out).all(close));
+
+        keys.play(chord(7));
+        render(&mut keys, 0.4);
+        assert_eq!(keys.keys.len(), 6);
+        render(&mut keys, 2.0);
+        assert!(keys.is_idle());
     }
 
     fn render(keys: &mut Keys, seconds: f32) -> Vec<f32> {

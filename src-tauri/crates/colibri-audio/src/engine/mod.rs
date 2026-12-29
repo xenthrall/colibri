@@ -23,3 +23,4 @@ pub mod player;
 pub mod resample;
 pub mod sequencer;
 pub(crate) mod span;
+pub(crate) mod strum;

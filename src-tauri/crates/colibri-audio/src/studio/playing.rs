@@ -94,7 +94,7 @@ impl PlayedTake {
                 self.finish(now, |_| true);
             }
             // The editor trying a sound.
-            KeyEvent::Tap { .. } => {}
+            KeyEvent::Tap { .. } | KeyEvent::Strum { .. } => {}
         }
     }
 
@@ -265,7 +265,9 @@ impl Studio {
         let is_melodic = content.kind == PatternKind::Melody;
         project.track(track)?.check_plays(content.kind)?;
         if !is_melodic {
-            return Err(Error::Invalid("Con el teclado solo se graban melodías."));
+            return Err(Error::Invalid(
+                "Lo que tocas se graba en una melodía. Crea una en esta pista o elige otra.",
+            ));
         }
         let length = content.length(project.tempo);
         let take = PlayedTake::new(track, pattern, length, grid);

@@ -8,6 +8,7 @@
 use std::ops::Range;
 
 use crate::engine::span::Span;
+use crate::engine::strum::{Pluck, plucks};
 use crate::instruments::melodic::{Melodic, Tone, Voice};
 use crate::model::pattern::{MAX_PITCH, MAX_VELOCITY, Pattern};
 use crate::model::project::{PatternClip, Project};
@@ -221,8 +222,16 @@ fn add_clip(
     let tempo: Tempo = project.tempo;
     let cycle = pattern.length(tempo);
     let window = clip.offset..clip.offset + clip.length;
+    let written = pattern.notes.iter().map(|note| Pluck {
+        start: note.start,
+        end: note.start + note.length,
+        pitch: note.pitch,
+        velocity: f32::from(note.velocity) / f32::from(MAX_VELOCITY),
+        muted: false,
+    });
+    let written: Vec<_> = written.chain(plucks(pattern, project.clock())).collect();
     for repeat in window.start / cycle..window.end.div_ceil(cycle) {
-        for note in &pattern.notes {
+        for note in &written {
             let begin = repeat * cycle;
             let start = begin + pattern.swung(note.start);
             // Notes beyond the end wait there, hidden, in case the pattern or
@@ -230,13 +239,17 @@ fn add_clip(
             if note.start >= cycle || !window.contains(&start) {
                 continue;
             }
-            let end = begin + pattern.swung(note.start + note.length);
+            let end = begin + pattern.swung(note.end);
             let at = |tick: u64| clip.start + tick - clip.offset;
-            let velocity = f32::from(note.velocity) / f32::from(MAX_VELOCITY);
+            let instrument = if note.muted {
+                instrument.muted()
+            } else {
+                instrument
+            };
             notes.push(Note {
                 ticks: at(start)..at(end.max(start + 1)),
                 pitch: note.pitch,
-                tone: instrument.tone(note.pitch, velocity, project.sample_rate),
+                tone: instrument.tone(note.pitch, note.velocity, project.sample_rate),
             });
         }
     }
@@ -306,7 +319,9 @@ mod tests {
     use crate::engine::mix::Mix;
     use crate::model::edit::Edit;
     use crate::model::guitar::GuitarPreset;
+    use crate::model::strumming::{Chord, ChordKind, PlacedChord, Stroke, Strumming};
     use crate::model::synth::SynthPreset;
+    use crate::studio::Studio;
     use crate::testing;
 
     /// Two bars at 90 BPM and what rings afterwards.
@@ -377,6 +392,55 @@ mod tests {
         .apply(&mut split, &testing::sources())
         .unwrap();
         assert!(render(&split, 512) == whole);
+    }
+
+    #[test]
+    fn chords_sound_the_same_whatever_the_blocks_and_the_cuts() {
+        let mut project = testing::synth_project(SynthPreset::Organ);
+        let sources = testing::sources();
+        let chord = |start, root| PlacedChord {
+            start,
+            chord: Chord {
+                root,
+                kind: ChordKind::Major,
+            },
+        };
+        let mut strumming = Strumming {
+            chords: vec![chord(0, 0), chord(3_840, 7)],
+            ..Strumming::default()
+        };
+        strumming.strokes[10] = Stroke::Muted;
+        Studio::prepare(&Edit::AddChordTrack).unwrap();
+        for edit in [
+            Edit::AddChordTrack,
+            Edit::DeleteTrack { track: 1 },
+            Edit::SetStrumming {
+                pattern: 2,
+                strumming,
+            },
+            Edit::SetSwing {
+                pattern: 2,
+                swing: 40,
+            },
+            Edit::AddPatternClip {
+                track: 2,
+                pattern: 2,
+                start: 0,
+            },
+        ] {
+            edit.apply(&mut project, &sources).unwrap();
+        }
+        let whole = render(&project, 512);
+        assert!(whole.iter().any(|sample| sample.abs() > 0.05));
+        assert!(render(&project, 64) == whole);
+        assert!(render(&project, 1_024) == whole);
+        // In the middle of a strum, when only some strings have sounded.
+        let clip = project.tracks[0].pattern_clips()[0].id;
+        let at = project.clock().samples(3_840 + 20);
+        Edit::SplitClip { clip, at }
+            .apply(&mut project, &sources)
+            .unwrap();
+        assert!(render(&project, 512) == whole);
     }
 
     #[test]

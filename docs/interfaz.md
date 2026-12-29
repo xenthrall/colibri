@@ -33,6 +33,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `timeline/` | Regla, bucle, pistas y clips |
 | `pattern/` | Barra común de los editores de patrones |
 | `drums/` | Caja de ritmos |
+| `chords/` | Editor de acordes: dónde va cada uno y el rasgueo |
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |
 | `synth/` | Ajustes del sintetizador |
@@ -81,6 +82,12 @@ Las respuestas de Rust pueden llegar en desorden. Cada una trae un número,
 están en `notes.ts`. Un cambio manda todas las notas del patrón con `setNotes`.
 Si se mantiene una tecla, `continuous` los junta en un solo deshacer.
 
+## Acordes
+
+`strumming.ts` sabe los nombres, qué acordes son de la tonalidad, y las progresiones y
+ritmos para empezar. Cada cambio manda todo el `strumming`. Las posiciones de los dedos
+solo las conoce Rust.
+
 ## Teclas y «Tocar»
 
 - `keyboard` lleva qué presiona cada dedo; el ratón es uno más. Manda un mensaje a la
@@ -118,5 +125,7 @@ una por una.
 - Los atajos no actúan mientras se escribe.
 - La cuadrícula de pasos es un solo punto de tabulación: flechas para moverse,
   Enter para activar, `+` y `−` para la intensidad, 1 a 4 para los redobles.
+- Los acordes y el rasgueo son, cada uno, un solo punto de tabulación: flechas para
+  moverse y Supr para borrar.
 - Con movimiento reducido no hay transiciones.
 - Tamaño mínimo de la ventana: el de `tauri.conf.json`. Nada debe cortarse ahí.

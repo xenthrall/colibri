@@ -2,7 +2,7 @@ import * as api from "./api";
 import { PITCHES } from "./notes";
 import { pen } from "./pen.svelte";
 import { studio } from "./studio.svelte";
-import type { KeyEvent } from "./types";
+import type { Chord, KeyEvent } from "./types";
 
 /** Keys of the computer that play, with the semitones from the first one. They
  *  go by their place, so they are the same whatever the language. */
@@ -121,6 +121,11 @@ class Keyboard {
    *  it stays quiet: the note will be heard in its place. */
   tap(pitch: number, velocity: number) {
     if (!studio.isSounding) void this.send({ type: "tap", pitch, velocity });
+  }
+
+  /** The same with a whole chord. */
+  strum(chord: Chord, capo: number) {
+    if (!studio.isSounding) void this.send({ type: "strum", chord, capo });
   }
 
   private lastTrack: number | null = null;

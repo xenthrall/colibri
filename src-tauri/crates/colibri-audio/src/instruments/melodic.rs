@@ -54,6 +54,27 @@ impl Melodic {
         Ok(())
     }
 
+    /// The same with the hand resting on it: dull, and it stops at once.
+    pub fn muted(self) -> Self {
+        const RELEASE: f32 = 0.05;
+        match self {
+            Self::Synth(mut synth) => {
+                synth.volume.release = RELEASE;
+                Self::Synth(synth)
+            }
+            Self::Piano(piano) => Self::Piano(Piano {
+                brightness: 0.0,
+                release: RELEASE,
+                ..piano
+            }),
+            Self::Guitar(guitar) => Self::Guitar(Guitar {
+                brightness: 0.0,
+                release: RELEASE,
+                ..guitar
+            }),
+        }
+    }
+
     /// `velocity` goes from 0 to 1.
     pub fn tone(self, pitch: u8, velocity: f32, sample_rate: u32) -> Tone {
         match self {

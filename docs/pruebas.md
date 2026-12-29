@@ -40,6 +40,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Piano: afinación, fuerzas, soltar sin saltos | `instruments/piano.rs` |
 | Guitarra: afinación, fuerzas, repeticiones distintas | `instruments/guitar.rs` |
+| Posiciones de los acordes, rasgueos, cuerdas que siguen sonando | `engine/strum.rs` |
 | Teclas y pedal en vivo | `engine/keys.rs` |
 | Dónde queda lo que se toca | `studio/playing.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |

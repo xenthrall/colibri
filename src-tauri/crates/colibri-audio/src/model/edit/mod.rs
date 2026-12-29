@@ -18,6 +18,7 @@ use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
 use crate::model::piano::{Piano, PianoPreset};
 use crate::model::project::{ClipId, Fade, Project, TrackColor, TrackId};
+use crate::model::strumming::Strumming;
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::LoopRegion;
 use crate::{Error, Result};
@@ -62,6 +63,8 @@ pub enum Edit {
     AddPianoTrack,
     /// The same with a guitar.
     AddGuitarTrack,
+    /// A guitar with a first pattern of chords.
+    AddChordTrack,
     DeleteTrack {
         track: TrackId,
     },
@@ -186,6 +189,11 @@ pub enum Edit {
         /// arrow key.
         #[serde(default)]
         continuous: bool,
+    },
+    /// Chords, strokes and capo at once.
+    SetStrumming {
+        pattern: PatternId,
+        strumming: Strumming,
     },
     /// All the steps of one brush stroke, so they are undone together.
     SetSteps {
@@ -361,7 +369,8 @@ impl Edit {
             Edit::AddDrumTrack => patterns::add_drum_track(project),
             Edit::AddSynthTrack => patterns::add_synth_track(project),
             Edit::AddPianoTrack => patterns::add_piano_track(project),
-            Edit::AddGuitarTrack => patterns::add_guitar_track(project),
+            Edit::AddGuitarTrack => patterns::add_guitar_track(project, PatternKind::Melody),
+            Edit::AddChordTrack => patterns::add_guitar_track(project, PatternKind::Chords),
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
                 project.tracks.retain(|other| other.id != track);
@@ -426,6 +435,10 @@ impl Edit {
             Edit::SetNotes {
                 pattern, ref notes, ..
             } => patterns::set_notes(project, pattern, notes)?,
+            Edit::SetStrumming {
+                pattern,
+                ref strumming,
+            } => patterns::set_strumming(project, pattern, strumming.clone())?,
             Edit::SetSteps { pattern, ref steps } => {
                 patterns::set_steps(project, pattern, steps)?;
             }

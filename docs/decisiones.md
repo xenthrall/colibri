@@ -64,6 +64,11 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Las guitarras van en archivos aparte.** La de acero es GPL 3 con una excepción que
   cubre las canciones, no los programas. Separada, con su licencia, Colibrí sigue siendo
   MIT; por eso nunca debe compilarse dentro del programa.
+- **Acordes y melodía son dos clases de patrón, no dos instrumentos.** Una misma guitarra
+  toca ambos, y cualquier sonido melódico también.
+- **El rasgueo es de un compás y se repite.** Para variarlo se duplica el patrón.
+- **La cejilla no cambia los acordes**, solo las posiciones: el nombre escrito es siempre
+  el que se oye.
 - **Tocar usa su propia salida de sonido.** Acortar la reserva de la canción la haría
   frágil.
 - **Las letras tocan solo con «Tocar» encendido.** Si no, dejarían de ser atajos.

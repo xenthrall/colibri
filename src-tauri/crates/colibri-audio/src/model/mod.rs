@@ -10,5 +10,6 @@ pub mod key;
 pub mod pattern;
 pub mod piano;
 pub mod project;
+pub mod strumming;
 pub mod synth;
 pub mod tempo;

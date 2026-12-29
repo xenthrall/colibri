@@ -3,9 +3,10 @@
   import { dragPatternClip, patternEditFor, type DragMode } from "$lib/dragging";
   import { DRUM_SOUNDS } from "$lib/drums";
   import { formatBar, patternLength, TICKS_PER_STEP } from "$lib/music";
+  import { chordLabel } from "$lib/strumming";
   import { studio } from "$lib/studio.svelte";
   import { theme } from "$lib/theme.svelte";
-  import type { Pattern, PatternClip, Project, Track } from "$lib/types";
+  import type { Pattern, PatternClip, PlacedChord, Project, Track } from "$lib/types";
 
   interface Props {
     clip: PatternClip;
@@ -66,6 +67,30 @@
   let height = $state(0);
   const density = window.devicePixelRatio || 1;
 
+  /** A mark where each chord begins, and its name if there is room for it. */
+  function drawChords(context: CanvasRenderingContext2D, chords: PlacedChord[]) {
+    const visible = chords.filter(({ start }) => start < cycle);
+    const x = (tick: number) => (tick - clip.offset) * pixelsPerTick - from;
+    const last = clip.offset + to / pixelsPerTick;
+    context.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+    context.textBaseline = "middle";
+    // One more on the left, whose name may still be seen.
+    const first = Math.floor((clip.offset + from / pixelsPerTick) / cycle);
+    for (let repeat = first; repeat * cycle < last; repeat++) {
+      for (const [index, { start, chord }] of visible.entries()) {
+        const left = x(repeat * cycle + start);
+        const width = x(repeat * cycle + (visible[index + 1]?.start ?? cycle)) - left;
+        context.globalAlpha = 0.35;
+        context.fillRect(left, 0, 1, height);
+        context.globalAlpha = 1;
+        const label = chordLabel(chord);
+        if (context.measureText(label).width + 8 < width) {
+          context.fillText(label, left + 5, height / 2);
+        }
+      }
+    }
+  }
+
   $effect(() => {
     const context = canvas?.getContext("2d");
     if (!canvas || !context || to <= from || height === 0) return;
@@ -74,6 +99,11 @@
     context.scale(density, density);
     void theme.current; // The color changes with it.
     context.fillStyle = getComputedStyle(canvas).color;
+
+    if (pattern.strumming) {
+      drawChords(context, pattern.strumming.chords);
+      return;
+    }
 
     const melody = pattern.kind === "melody";
     // Drums have a row for each sound; melodies, from their highest note down.

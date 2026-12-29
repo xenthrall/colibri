@@ -268,7 +268,7 @@ impl Studio {
     pub fn prepare(edit: &Edit) -> Result<()> {
         match *edit {
             Edit::AddPianoTrack | Edit::SetPianoPreset { .. } => piano::prepare(),
-            Edit::AddGuitarTrack => guitar::prepare(GuitarPreset::Steel)?,
+            Edit::AddGuitarTrack | Edit::AddChordTrack => guitar::prepare(GuitarPreset::Steel)?,
             Edit::SetGuitarPreset { preset, .. } => guitar::prepare(preset)?,
             _ => {}
         }

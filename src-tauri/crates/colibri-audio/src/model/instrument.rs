@@ -22,14 +22,9 @@ pub enum Instrument {
 }
 
 impl Instrument {
-    /// The patterns it can play.
-    pub fn plays(&self) -> PatternKind {
-        match self {
-            Instrument::Drums(_) => PatternKind::Drums,
-            Instrument::Synth(_) | Instrument::Piano(_) | Instrument::Guitar(_) => {
-                PatternKind::Melody
-            }
-        }
+    /// Drums play rhythms, and the rest everything else.
+    pub fn plays(&self, kind: PatternKind) -> bool {
+        matches!(self, Instrument::Drums(_)) == (kind == PatternKind::Drums)
     }
 }
 

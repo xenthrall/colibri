@@ -30,7 +30,7 @@
 
   let { pattern, project, examples, closeLabel, children }: Props = $props();
 
-  const patterns = $derived(project.patterns.filter(({ kind }) => kind === pattern.kind));
+  const patterns = $derived(project.patterns.filter(({ kind }) => (kind === "drums") === (pattern.kind === "drums")));
   /** This pattern, and not the one of another instrument. */
   const alone = $derived(studio.transport === "pattern" && studio.patternTick !== null);
   const blocked = $derived(studio.isRecording);
@@ -65,6 +65,18 @@
             {other.name}
           </MenuItem>
         {/each}
+        {#if pattern.kind !== "drums"}
+          <hr class="my-1.5 border-line" />
+          {#each [["melody", "Melodía nueva"], ["chords", "Acordes nuevos"]] as const as [kind, name] (kind)}
+            <MenuItem
+              disabled={blocked}
+              onclick={choose(() => studio.createPattern({ type: "addPattern", kind }))}
+            >
+              <Plus size={14} />
+              {name}
+            </MenuItem>
+          {/each}
+        {/if}
         <hr class="my-1.5 border-line" />
         <p class="px-2.5 py-1 text-label text-faint">Empezar desde un ejemplo</p>
         {#each Object.entries(examples) as [example, name] (example)}

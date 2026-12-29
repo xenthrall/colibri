@@ -55,6 +55,12 @@
     event.preventDefault();
     event.stopPropagation();
   }
+
+  const EDIT_LABELS = {
+    drums: "Editar el ritmo",
+    melody: "Editar las notas",
+    chords: "Editar los acordes",
+  };
 </script>
 
 <!-- An automatic popover would close when the right button is released. -->
@@ -73,7 +79,7 @@
   {#if selection?.type === "pattern"}
     {const { track, pattern } = $derived(selection)}
     <MenuItem onclick={() => choose(() => studio.openEditor(track.id, pattern.id))}>
-      <PencilLine size={16} /> {pattern.kind === "drums" ? "Editar el ritmo" : "Editar las notas"}
+      <PencilLine size={16} /> {EDIT_LABELS[pattern.kind]}
     </MenuItem>
     <hr class="my-1.5 border-line" />
   {/if}

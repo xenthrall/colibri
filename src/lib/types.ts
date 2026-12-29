@@ -51,8 +51,43 @@ export interface Note {
   velocity: number;
 }
 
-/** Only the instruments of its kind can play a pattern. */
-export type PatternKind = "drums" | "melody";
+/** Drums play rhythms, and any other instrument plays the rest. */
+export type PatternKind = "drums" | "melody" | "chords";
+
+export type ChordKind =
+  | "major"
+  | "minor"
+  | "seventh"
+  | "majorSeventh"
+  | "minorSeventh"
+  | "sus2"
+  | "sus4"
+  | "sixth"
+  | "addNinth"
+  | "power"
+  | "diminished"
+  | "halfDiminished"
+  | "augmented";
+
+export interface Chord {
+  /** Semitones above C, from 0 to 11. */
+  root: number;
+  kind: ChordKind;
+}
+
+export interface PlacedChord {
+  start: number;
+  chord: Chord;
+}
+
+export type Stroke = "rest" | "down" | "up" | "muted" | "bass" | "third" | "second" | "first";
+
+/** What each value means is explained in `model/strumming.rs`. */
+export interface Strumming {
+  chords: PlacedChord[];
+  strokes: Stroke[];
+  capo: number;
+}
 
 export interface Pattern {
   id: number;
@@ -62,6 +97,8 @@ export interface Pattern {
   /** From 0 (straight) to 100 (triplet). */
   swing: number;
   notes: Note[];
+  /** Only in a pattern of chords. */
+  strumming?: Strumming;
 }
 
 export interface PatternClip {
@@ -157,6 +194,7 @@ export type KeyEvent =
   | { type: "press"; pitch: number; velocity: number }
   | { type: "release"; pitch: number }
   | { type: "tap"; pitch: number; velocity: number }
+  | { type: "strum"; chord: Chord; capo: number }
   | { type: "pedal"; down: boolean }
   | { type: "releaseAll" };
 
@@ -380,6 +418,7 @@ export type Edit =
   | { type: "addSynthTrack" }
   | { type: "addPianoTrack" }
   | { type: "addGuitarTrack" }
+  | { type: "addChordTrack" }
   | { type: "deleteTrack"; track: number }
   | { type: "renameTrack"; track: number; name: string }
   | { type: "moveTrack"; track: number; index: number }
@@ -409,6 +448,7 @@ export type Edit =
   | { type: "setSwing"; pattern: number; swing: number }
   /** `continuous` joins it with the previous one in a single undo. */
   | { type: "setNotes"; pattern: number; notes: Note[]; continuous: boolean }
+  | { type: "setStrumming"; pattern: number; strumming: Strumming }
   | { type: "setSteps"; pattern: number; steps: Step[] }
   | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }

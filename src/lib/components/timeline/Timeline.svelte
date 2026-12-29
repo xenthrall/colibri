@@ -168,8 +168,15 @@
               disabled={studio.isRecording}
               onclick={() => {
                 close();
+                void studio.addInstrument("addChordTrack");
+              }}><Guitar size={16} /> Guitarra: acordes</MenuItem
+            >
+            <MenuItem
+              disabled={studio.isRecording}
+              onclick={() => {
+                close();
                 void studio.addInstrument("addGuitarTrack");
-              }}><Guitar size={16} /> Guitarra</MenuItem
+              }}><Guitar size={16} /> Guitarra: melodía</MenuItem
             >
             <MenuItem
               disabled={studio.isRecording}
@@ -211,7 +218,7 @@
         <TextButton onclick={() => studio.addInstrument("addPianoTrack")}>
           <Piano size={17} /> Piano
         </TextButton>
-        <TextButton onclick={() => studio.addInstrument("addGuitarTrack")}>
+        <TextButton onclick={() => studio.addInstrument("addChordTrack")}>
           <Guitar size={17} /> Guitarra
         </TextButton>
         <TextButton onclick={() => studio.addInstrument("addSynthTrack")}>

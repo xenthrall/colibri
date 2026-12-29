@@ -636,7 +636,7 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 7"));
+        assert!(read().contains("\"version\": 8"));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -774,6 +774,26 @@ mod tests {
         assert_eq!(opened.project(), session.project());
         let is_guitar = |instrument: &Instrument| matches!(instrument, Instrument::Guitar(_));
         assert!(opened.project().instruments().any(is_guitar));
+    }
+
+    #[test]
+    fn a_project_from_before_the_chords_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v7.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
+
+        session.edit(&Edit::AddChordTrack).unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        let last = opened.project().patterns.last().unwrap();
+        assert!(last.strumming.is_some());
     }
 
     #[test]

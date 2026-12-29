@@ -105,14 +105,15 @@ impl Track {
     pub fn check_plays(&self, kind: PatternKind) -> Result<()> {
         match (&self.content, kind) {
             (TrackContent::Audio { .. }, _) => Err(NOT_AN_INSTRUMENT),
-            (TrackContent::Instrument { instrument, .. }, _) if instrument.plays() == kind => {
-                Ok(())
-            }
+            (TrackContent::Instrument { instrument, .. }, _) if instrument.plays(kind) => Ok(()),
             (_, PatternKind::Drums) => Err(Error::Invalid(
                 "Ese patrón es de batería. Ponlo en una caja de ritmos.",
             )),
             (_, PatternKind::Melody) => Err(Error::Invalid(
                 "Ese patrón es una melodía. Ponlo en un sintetizador.",
+            )),
+            (_, PatternKind::Chords) => Err(Error::Invalid(
+                "Ese patrón es de acordes. Ponlo en una guitarra.",
             )),
         }
     }
@@ -267,9 +268,7 @@ impl Project {
         }
         self.tempo.check()?;
         self.key.map_or(Ok(()), Key::check)?;
-        self.patterns
-            .iter()
-            .try_for_each(|pattern| Pattern::check_bars(pattern.bars))
+        self.patterns.iter().try_for_each(Pattern::check)
     }
 
     pub fn clock(&self) -> Clock {

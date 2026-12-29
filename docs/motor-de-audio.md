@@ -172,6 +172,22 @@ cada una en su `LEEME.md`). No van dentro del programa: son archivos junto a él
   nota suena igual se empiece donde se empiece. En vivo las cuenta `Keys`.
 - La fuerza elige la grabación si hay varias, y además aclara u opaca el sonido.
 
+## Acordes y rasgueos
+
+`engine/strum.rs` convierte un patrón de acordes en notas sueltas (`Pluck`), y
+`note_part.rs` las trata como las de una melodía. Por eso cualquier instrumento
+melódico puede tocarlos.
+
+- `voicing` elige la posición de los dedos: entre las formas que aprende todo el mundo
+  (`SHAPES`), la que queda más cerca del clavijero. Una prueba revisa las notas de todos
+  los acordes con todas las cejillas.
+- Hacia abajo suenan todas las cuerdas, una cada 10 ms; hacia arriba, solo cuatro, más
+  rápido y más suave.
+- Una cuerda suena hasta que se vuelve a tocar, se apaga o cambia el acorde.
+- La fuerza depende del lugar en el compás, con una irregularidad de hasta un 6 % que sale
+  de una cuenta y no del azar: la canción siempre suena igual.
+- El golpe apagado usa `Melodic::muted`: el mismo instrumento, opaco y sin cola.
+
 ## Tocar en vivo
 
 La canción lleva 0,12 s de reserva para no cortarse. Es demasiado para tocar, así que
@@ -183,7 +199,8 @@ reserva crece sola.
   los efectos y el volumen de la pista.
 - La salida se abre al encender «Tocar» y se cierra tras dos minutos sin uso.
 - `Studio::play_keys` recibe todo lo ocurrido desde la última llamada, en orden.
-- Al escribir en el piano roll se manda `tap`: una nota corta.
+- Al escribir en el piano roll se manda `tap`: una nota corta. Al elegir un acorde,
+  `strum`: el acorde cuerda por cuerda.
 
 ## Grabar lo que se toca
 

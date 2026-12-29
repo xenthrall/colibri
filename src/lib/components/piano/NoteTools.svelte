@@ -1,10 +1,10 @@
 <script lang="ts">
+  import KeyPicker from "$lib/components/pattern/KeyPicker.svelte";
   import Slider from "$lib/components/ui/Slider.svelte";
   import type { NoteEditor } from "$lib/note-editor.svelte";
-  import { NOTE_NAMES, SCALES } from "$lib/notes";
   import { pen } from "$lib/pen.svelte";
   import { studio } from "$lib/studio.svelte";
-  import type { Key, Scale } from "$lib/types";
+  import type { Key } from "$lib/types";
 
   interface Props {
     editor: NoteEditor;
@@ -20,7 +20,6 @@
     [240, "Semicorchea"],
     [120, "Fusa"],
   ];
-  const scales = Object.entries(SCALES) as [Scale, { name: string }][];
   const selected = $derived(editor.selection.length);
   const velocity = $derived(editor.selection[0]?.velocity ?? pen.velocity);
 
@@ -48,33 +47,8 @@
 >
 
 <div class="ml-3 flex items-center gap-1" role="group" aria-label="Tonalidad de la canción">
-  <select
-    class="h-7 rounded-control bg-raised px-1.5 text-label"
-    title="Tonalidad de la canción: resalta las notas que combinan entre sí"
-    aria-label="Nota principal"
-    value={songKey?.root ?? "none"}
-    onchange={(event) => {
-      const { value } = event.currentTarget;
-      const key = { scale: songKey?.scale ?? "minor", root: Number(value) };
-      void studio.edit({ type: "setKey", key: value === "none" ? null : key });
-    }}
-  >
-    <option value="none">Sin tonalidad</option>
-    {#each NOTE_NAMES as name, root (root)}<option value={root}>{name}</option>{/each}
-  </select>
+  <KeyPicker {songKey} />
   {#if songKey}
-    <select
-      class="h-7 rounded-control bg-raised px-1.5 text-label"
-      title="Escala: qué notas acompañan a la principal"
-      aria-label="Escala"
-      value={songKey.scale}
-      onchange={(event) => {
-        const scale = event.currentTarget.value as Scale;
-        void studio.edit({ type: "setKey", key: { ...songKey, scale } });
-      }}
-    >
-      {#each scales as [scale, { name }] (scale)}<option value={scale}>{name}</option>{/each}
-    </select>
     <label
       class="ml-1 flex items-center gap-1.5 text-label"
       title="Lo que escribas o muevas cae siempre en una nota de la tonalidad"

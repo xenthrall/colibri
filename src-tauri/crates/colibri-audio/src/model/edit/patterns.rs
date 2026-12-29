@@ -7,6 +7,7 @@ use crate::model::instrument::{DrumKit, Instrument};
 use crate::model::pattern::{ExamplePattern, Note, Pattern, PatternId, PatternKind};
 use crate::model::piano::{Piano, PianoPreset};
 use crate::model::project::{ClipId, PatternClip, Project, TrackId};
+use crate::model::strumming::Strumming;
 use crate::model::synth::{Synth, SynthPreset};
 use crate::model::tempo::TICKS_PER_STEP;
 use crate::{Error, Result};
@@ -36,10 +37,11 @@ pub fn add_piano_track(project: &mut Project) {
     add(project, PatternKind::Melody);
 }
 
-pub fn add_guitar_track(project: &mut Project) {
+/// The same guitar, ready to write a melody or chords.
+pub fn add_guitar_track(project: &mut Project, first: PatternKind) {
     let instrument = Instrument::Guitar(GuitarPreset::Steel.guitar());
     project.add_instrument_track("Guitarra".into(), instrument);
-    add(project, PatternKind::Melody);
+    add(project, first);
 }
 
 pub fn add(project: &mut Project, kind: PatternKind) {
@@ -47,6 +49,7 @@ pub fn add(project: &mut Project, kind: PatternKind) {
     let name = match kind {
         PatternKind::Drums => format!("Patrón {id}"),
         PatternKind::Melody => format!("Melodía {id}"),
+        PatternKind::Chords => format!("Acordes {id}"),
     };
     project.patterns.push(Pattern::new(id, name, kind));
 }
@@ -103,6 +106,15 @@ pub fn set_notes(project: &mut Project, id: PatternId, notes: &[Note]) -> Result
         return Err(Error::Invalid("Las notas son de las melodías."));
     }
     pattern.set_notes(notes)
+}
+
+pub fn set_strumming(project: &mut Project, id: PatternId, strumming: Strumming) -> Result<()> {
+    let pattern = project.pattern_mut(id)?;
+    if pattern.kind != PatternKind::Chords {
+        return Err(Error::Invalid("Los acordes van en un patrón de acordes."));
+    }
+    pattern.strumming = Some(strumming.tidy()?);
+    Ok(())
 }
 
 pub fn kit(project: &mut Project, track: TrackId) -> Result<&mut DrumKit> {
@@ -317,6 +329,42 @@ mod tests {
         assert!(notes(1).apply(&mut project, &Sources::new()).is_err());
         notes(2).apply(&mut project, &Sources::new()).unwrap();
         assert_eq!(project.patterns[1].notes.len(), 1);
+    }
+
+    #[test]
+    fn chords_go_in_their_own_patterns_and_in_any_melodic_track() {
+        let mut project = edited(&[Edit::AddChordTrack, Edit::AddSynthTrack]);
+        let (chords, melody) = (project.patterns[1].id, project.patterns[2].id);
+        let edit = |pattern: u64, root: u8| -> Edit {
+            let chord = serde_json::json!({ "root": root, "kind": "minorSeventh" });
+            let strumming = serde_json::json!({
+                "chords": [{ "start": 960, "chord": chord }],
+                "strokes": ["down", "rest", "muted"],
+                "capo": 2,
+            });
+            let edit = serde_json::json!({
+                "type": "setStrumming", "pattern": pattern, "strumming": strumming,
+            });
+            serde_json::from_value(edit).unwrap()
+        };
+        let before = project.clone();
+        for wrong in [edit(1, 0), edit(melody, 0), edit(chords, 12)] {
+            assert!(wrong.apply(&mut project, &Sources::new()).is_err());
+        }
+        assert_eq!(project, before);
+        edit(chords, 9)
+            .apply(&mut project, &Sources::new())
+            .unwrap();
+        assert_eq!(project.patterns[1].strumming.as_ref().unwrap().capo, 2);
+
+        let place = |track| Edit::AddPatternClip {
+            track,
+            pattern: chords,
+            start: 0,
+        };
+        assert!(place(1).apply(&mut project, &Sources::new()).is_err());
+        place(2).apply(&mut project, &Sources::new()).unwrap();
+        place(3).apply(&mut project, &Sources::new()).unwrap();
     }
 
     #[test]

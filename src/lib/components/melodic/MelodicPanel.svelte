@@ -1,6 +1,7 @@
 <!-- The editor of any instrument that plays notes: its melody and its sound. -->
 <script lang="ts">
   import Piano from "@lucide/svelte/icons/piano";
+  import ChordEditor from "$lib/components/chords/ChordEditor.svelte";
   import PlayBar from "$lib/components/melodic/PlayBar.svelte";
   import RecordedSound from "$lib/components/melodic/RecordedSound.svelte";
   import PatternBar from "$lib/components/pattern/PatternBar.svelte";
@@ -23,10 +24,12 @@
 
   let view = $state<"notes" | "sound">("notes");
 
-  const views = [
-    ["notes", "Notas", "Escribir la melodía"],
-    ["sound", "Sonido", "Elegir y ajustar cómo suena"],
-  ] as const;
+  const views = $derived([
+    pattern.strumming
+      ? (["notes", "Acordes", "Escribir los acordes y el rasgueo"] as const)
+      : (["notes", "Notas", "Escribir la melodía"] as const),
+    ["sound", "Sonido", "Elegir y ajustar cómo suena"] as const,
+  ]);
   const hint = (name: string) => `Usar el sonido ${name}. Los ajustes de abajo vuelven a los suyos`;
 
   // The same track is another object after each edit; its number is not.
@@ -79,7 +82,11 @@
 
 {#if keyboard.on}<PlayBar />{/if}
 
-{#if view === "notes"}
+{#if view === "notes" && pattern.strumming}
+  {#key pattern.id}
+    <ChordEditor {pattern} strumming={pattern.strumming} {project} />
+  {/key}
+{:else if view === "notes"}
   {#key pattern.id}<PianoRoll {track} {pattern} {project} />{/key}
 {:else}
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2">

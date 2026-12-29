@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::instrument::DrumSound;
+use crate::model::strumming::Strumming;
 use crate::model::tempo::{MAX_BEATS, TICKS_PER_QUARTER, TICKS_PER_STEP, Tempo};
 use crate::{Error, Result};
 
@@ -32,15 +33,20 @@ pub struct Pattern {
     /// Delay of every second sixteenth: 0 is straight and 100 is a triplet.
     pub swing: u8,
     pub notes: Vec<Note>,
+    /// Only in a pattern of chords, which has no notes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strumming: Option<Strumming>,
 }
 
 /// In a drum pattern the pitch chooses a sound; in a melody it is a note. That
-/// is why one never plays in the instrument of the other.
+/// is why one never plays in the instrument of the other. Chords are played by
+/// the same instruments as melodies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PatternKind {
     Drums,
     Melody,
+    Chords,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,13 +62,16 @@ pub struct Note {
 
 impl Pattern {
     pub fn new(id: PatternId, name: String, kind: PatternKind) -> Self {
+        let strumming = (kind == PatternKind::Chords).then(Strumming::default);
         Self {
             id,
             name,
             kind,
-            bars: 1,
+            // The usual length of a progression.
+            bars: if strumming.is_some() { 4 } else { 1 },
             swing: 0,
             notes: Vec::new(),
+            strumming,
         }
     }
 
@@ -76,6 +85,15 @@ impl Pattern {
         } else {
             Err(Error::Invalid("Un patrón dura 1, 2, 4 u 8 compases."))
         }
+    }
+
+    /// Refuses what a file edited by hand could say.
+    pub fn check(&self) -> Result<()> {
+        Self::check_bars(self.bars)?;
+        if (self.kind == PatternKind::Chords) != self.strumming.is_some() {
+            return Err(Error::Invalid("El archivo del proyecto está dañado."));
+        }
+        self.strumming.as_ref().map_or(Ok(()), Strumming::check)
     }
 
     /// Turns a step on with some velocity, or off with 0.

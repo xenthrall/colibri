@@ -49,7 +49,7 @@ export const WAVES: Record<Wave, string> = {
 
 /** Melodies to start from. They share their chords, so they fit together. */
 export const MELODIES: Partial<Record<ExamplePattern, string>> = {
-  chords: "Acordes",
+  chords: "Acordes largos",
   arpeggio: "Arpegio",
   bassLine: "Línea de bajo",
 };

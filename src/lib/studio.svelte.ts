@@ -382,8 +382,8 @@ class Studio {
   // ----- Patterns and instruments
 
   patternsFor(instrument: Instrument): Pattern[] {
-    const kind = instrument.type === "drums" ? "drums" : "melody";
-    return this.project?.patterns.filter((pattern) => pattern.kind === kind) ?? [];
+    const drums = instrument.type === "drums";
+    return this.project?.patterns.filter(({ kind }) => (kind === "drums") === drums) ?? [];
   }
 
   /** Without a pattern, shows the one the track already uses. */
@@ -428,10 +428,15 @@ class Studio {
   }
 
   addInstrument = async (
-    type: "addDrumTrack" | "addSynthTrack" | "addPianoTrack" | "addGuitarTrack",
+    type:
+      | "addDrumTrack"
+      | "addSynthTrack"
+      | "addPianoTrack"
+      | "addGuitarTrack"
+      | "addChordTrack",
   ) => {
     const before = new Set(this.project?.patterns.map((pattern) => pattern.id));
-    const recorded = type === "addPianoTrack" || type === "addGuitarTrack";
+    const recorded = ["addPianoTrack", "addGuitarTrack", "addChordTrack"].includes(type);
     if (!(await (recorded ? this.editSlowly({ type }) : this.edit({ type })))) return;
     const track = this.project?.tracks.at(-1);
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
