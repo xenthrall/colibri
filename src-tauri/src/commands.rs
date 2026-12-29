@@ -16,7 +16,7 @@ use colibri_audio::model::effects::Equalizer;
 use colibri_audio::model::pattern::PatternId;
 use colibri_audio::model::presets::Presets;
 use colibri_audio::model::project::TrackId;
-use colibri_audio::settings::Settings;
+use colibri_audio::settings::Changes;
 use colibri_audio::studio::{Singing, State as StudioState, Status, Studio};
 use colibri_audio::{files::decode, files::export};
 use colibri_demos::Listed;
@@ -378,12 +378,12 @@ pub fn input_devices() -> Result<Vec<InputDevice>> {
 pub fn change_settings(
     handle: AppHandle,
     app: State<'_, App>,
-    settings: Settings,
+    changes: Changes,
 ) -> Result<StudioState> {
-    let theme = settings.theme;
-    let theme_changed = app.studio().settings().theme != theme;
-    let state = app.change(|studio| studio.change_settings(settings))?;
-    if theme_changed {
+    let before = app.studio().settings().theme;
+    let state = app.change(|studio| studio.change_settings(changes))?;
+    let theme = state.settings.theme;
+    if theme != before {
         window::set_theme(&handle, theme).map_err(|error| error.to_string())?;
     }
     Ok(state)

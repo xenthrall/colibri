@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::model::edit::{MAX_VOLUME_DB, MIN_VOLUME_DB};
 
@@ -33,6 +34,9 @@ pub struct Settings {
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
+
+/// Some preferences by name, with the same names and values as the file.
+pub type Changes = Map<String, Value>;
 
 /// Musical value that clips stick to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,17 +93,29 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Preferences are never worth an error: if they cannot be read, the
-    /// default ones are used.
+    /// Preferences are never worth an error: what cannot be read keeps its
+    /// default value, and the rest is not lost.
     pub fn load(path: &Path) -> Self {
-        std::fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
-            .unwrap_or_default()
-            .cleaned()
+        let file = std::fs::read(path).ok();
+        let values = file.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        Self::default().with(values.unwrap_or_default())
     }
 
-    pub fn cleaned(mut self) -> Self {
+    /// Changes only what `values` contains. A value that makes no sense is
+    /// ignored.
+    pub fn with(mut self, values: Changes) -> Self {
+        for (name, value) in values {
+            if let Ok(Value::Object(mut all)) = serde_json::to_value(&self) {
+                all.insert(name, value);
+                if let Ok(changed) = serde_json::from_value(Value::Object(all)) {
+                    self = changed;
+                }
+            }
+        }
+        self.cleaned()
+    }
+
+    fn cleaned(mut self) -> Self {
         self.latency_ms = self.latency_ms.clamp(-MAX_LATENCY_MS, MAX_LATENCY_MS);
         // The interface also keeps it inside the window.
         self.panel_height = self.panel_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT);
@@ -139,5 +155,35 @@ mod tests {
 
         std::fs::write(&path, "{ roto").unwrap();
         assert_eq!(Settings::load(&path), Settings::default());
+    }
+
+    #[test]
+    fn a_strange_value_does_not_lose_the_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settings.json");
+        let file = r#"{ "theme": "purple", "latencyMs": 30, "snapTo": "bar", "new": 1 }"#;
+        std::fs::write(&path, file).unwrap();
+
+        let expected = Settings {
+            latency_ms: 30,
+            snap_to: SnapStep::Bar,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::load(&path), expected);
+    }
+
+    #[test]
+    fn a_change_keeps_everything_else() {
+        let settings = Settings {
+            metronome_db: -7.3,
+            count_in: true,
+            ..Settings::default()
+        };
+        let change = serde_json::from_str(r#"{ "latencyMs": 9000 }"#).unwrap();
+        let expected = Settings {
+            latency_ms: MAX_LATENCY_MS,
+            ..settings.clone()
+        };
+        assert_eq!(settings.with(change), expected);
     }
 }

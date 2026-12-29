@@ -1,5 +1,6 @@
 // The only file that talks to Rust.
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
   Demo,
@@ -54,8 +55,9 @@ export const record = (): Changed => invoke("record");
 export const arm = (track: number | null): Changed => invoke("arm", { track });
 
 export const inputDevices = (): Promise<InputDevice[]> => invoke("input_devices");
-export const changeSettings = (settings: Settings): Changed =>
-  invoke("change_settings", { settings });
+/** Only what changes. */
+export const changeSettings = (changes: Partial<Settings>): Changed =>
+  invoke("change_settings", { changes });
 
 /** Pairs of `min, max` with 16 bits each. */
 export async function sourcePeaks(source: string, samplesPerPeak: number): Promise<Int16Array> {
@@ -75,6 +77,8 @@ export const presets = (): Promise<Presets> => invoke("presets");
  *  the ear. */
 export const equalizerCurve = (equalizer: Equalizer, points: number): Promise<number[]> =>
   invoke("equalizer_curve", { equalizer, points });
+
+export const appVersion = (): Promise<string> => getVersion();
 
 /** Calls `ondrop` when files are dropped on the window, in CSS pixels. */
 export function onFilesDropped(

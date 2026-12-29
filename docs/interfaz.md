@@ -21,6 +21,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/melodic.ts` | Nombres de los sonidos y de las melodías de ejemplo |
 | `src/lib/units.ts` | Volumen, frecuencia y otras cantidades: cómo se escriben y su lugar en un control |
 | `src/lib/mixer.ts` | Nombres y límites de los efectos |
+| `src/lib/settings.ts` | Secciones de la configuración y nombres de sus opciones |
 | `src/lib/shortcuts.ts` | Atajos. La lista de ayuda sale del mismo archivo |
 
 ## Componentes
@@ -37,6 +38,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |
 | `synth/` | Ajustes del sintetizador |
+| `settings/` | Ventana de configuración, con un componente por sección |
 | `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 
 La música ocupa la pantalla; los controles, lo mínimo:
@@ -47,6 +49,9 @@ La música ocupa la pantalla; los controles, lo mínimo:
   una carpeta nueva y llena la altura que el panel le da.
 - **Barra de estado**: preferencias de la vista y datos del clip seleccionado, sin
   empujar nada al aparecer.
+- **Configuración** (`SettingsDialog`, Ctrl + ,): todas las preferencias. Se aplican y se
+  guardan al instante. `changeSettings` manda solo lo que cambia. Lo que se usa a menudo
+  tiene además un acceso en las barras. Mientras está abierta, los atajos no actúan.
 - **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
   opción tiene también su atajo.
 - **Pistas** en tres alturas (`trackSize`). En la normal, los valores de volumen y

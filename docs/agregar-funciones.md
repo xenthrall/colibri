@@ -23,8 +23,13 @@ función en `api.ts`.
 
 ## Una preferencia de la app
 
-Campo en `Settings` con su valor por defecto, límites en su validación y el tipo
-en `types.ts`. No se deshace ni va en el proyecto.
+1. Campo en `Settings` (`settings.rs`) con su valor por defecto y, si es un número,
+   sus límites en `cleaned`. No hace falta migrar: lo que falte usa ese valor.
+2. Tipo en `types.ts` y nombres de sus opciones en `src/lib/settings.ts`.
+3. Una fila (`SettingRow`) en su sección de `components/settings/`. Una sección nueva es
+   un componente y una línea en `SettingsDialog`, y llega con su primera preferencia.
+
+No se deshace ni va en el proyecto.
 
 ## Un sonido de batería
 

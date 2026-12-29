@@ -21,6 +21,7 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ["Ctrl + S", "Guardar"],
   ["Ctrl + rueda", "Acercar o alejar"],
   ["Alt al arrastrar", "Ignorar la cuadrícula"],
+  ["Ctrl + ,", "Configuración"],
   ["Esc", "Quitar la selección"],
 ];
 
@@ -49,7 +50,14 @@ export const KEYBOARD_SHORTCUTS: [keys: string, action: string][] = [
 ];
 
 export function handleShortcut(event: KeyboardEvent) {
-  if (event.altKey || isTyping(event.target)) return;
+  if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+    event.preventDefault();
+    keyboard.releaseAll();
+    studio.settingsOpen = true;
+    return;
+  }
+  // What is behind the settings waits.
+  if (studio.settingsOpen || event.altKey || isTyping(event.target)) return;
   if (keyboard.handleDown(event)) return;
   const action = actionFor(event);
   if (!action) return;

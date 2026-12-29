@@ -6,6 +6,7 @@
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import Music from "@lucide/svelte/icons/music";
   import Save from "@lucide/svelte/icons/save";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import { studio } from "$lib/studio.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
@@ -54,6 +55,10 @@
     </MenuItem>
     <MenuItem disabled={blocked || !studio.project} onclick={choose(close, studio.exportMix)}>
       <Download size={16} /> Exportar mezcla a WAV…
+    </MenuItem>
+    <hr class="my-1.5 border-line" />
+    <MenuItem shortcut="Ctrl + ," onclick={choose(close, () => (studio.settingsOpen = true))}>
+      <SettingsIcon size={16} /> Configuración…
     </MenuItem>
   {/snippet}
 </Popover>

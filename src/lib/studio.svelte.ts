@@ -113,6 +113,8 @@ class Studio {
   /** What the pattern editor shows, or `null` if it is closed. */
   private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
+  settingsOpen = $state(false);
+
   /** The mixer takes the place of the editor, which waits behind it. */
   mixerOpen = $state(false);
   private wantedChannel = $state.raw<Channel | null>(null);
@@ -550,10 +552,7 @@ class Studio {
     this.pixelsPerSecond = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pixelsPerSecond));
   }
 
-  changeSettings = (changes: Partial<Settings>) => {
-    const settings = this.settings;
-    if (settings) return this.run(() => api.changeSettings({ ...settings, ...changes }));
-  };
+  changeSettings = (changes: Partial<Settings>) => this.run(() => api.changeSettings(changes));
 
   sourceLength(source: string): number {
     return this.state?.sourceLengths[source] ?? 0;

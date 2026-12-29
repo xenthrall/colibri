@@ -5,27 +5,17 @@
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import Rows3 from "@lucide/svelte/icons/rows-3";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
   import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import { KEYBOARD_SHORTCUTS, NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
+  import { entriesOf, SNAP_STEPS, TIMELINE_UNITS, TRACK_SIZES } from "$lib/settings";
   import { studio } from "$lib/studio.svelte";
-  import type { SnapStep, TrackSize } from "$lib/types";
+  import type { SnapStep, TimelineUnit } from "$lib/types";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
-
-  const SNAP_STEPS: [SnapStep, string][] = [
-    ["bar", "Compás"],
-    ["quarter", "Negra"],
-    ["eighth", "Corchea"],
-    ["sixteenth", "Semicorchea"],
-  ];
-  const TRACK_SIZES: [TrackSize, string][] = [
-    ["compact", "Compactas"],
-    ["normal", "Normales"],
-    ["large", "Grandes"],
-  ];
 </script>
 
 {#snippet shortcuts(title: string, list: [keys: string, action: string][])}
@@ -69,7 +59,7 @@
       onchange={(event) =>
         studio.changeSettings({ snapTo: event.currentTarget.value as SnapStep })}
     >
-      {#each SNAP_STEPS as [step, name] (step)}<option value={step}>{name}</option>{/each}
+      {#each entriesOf(SNAP_STEPS) as [step, name] (step)}<option value={step}>{name}</option>{/each}
     </select>
     <select
       class="mx-1 h-5.5 rounded-[5px] bg-raised px-1.5"
@@ -77,12 +67,10 @@
       aria-label="Unidad de la línea de tiempo"
       value={timelineUnit}
       onchange={(event) =>
-        studio.changeSettings({
-          timelineUnit: event.currentTarget.value === "bars" ? "bars" : "seconds",
-        })}
+        studio.changeSettings({ timelineUnit: event.currentTarget.value as TimelineUnit })}
     >
-      <option value="bars">Compases</option>
-      <option value="seconds">Segundos</option>
+      {#each entriesOf(TIMELINE_UNITS) as [unit, name] (unit)}<option value={unit}>{name}</option
+        >{/each}
     </select>
   {/if}
   <Popover label="Atajos de teclado">
@@ -97,6 +85,9 @@
   </Popover>
 
   <ThemeMenu />
+  <IconButton label="Configuración (Ctrl+,)" onclick={() => (studio.settingsOpen = true)}>
+    <SettingsIcon size={16} />
+  </IconButton>
 
   <p class={["truncate px-2 text-muted", { "sr-only": !studio.busy }]} role="status">
     {studio.busy}
@@ -129,7 +120,7 @@
   <Popover label="Altura de las pistas">
     {#snippet trigger()}<Rows3 size={16} />{/snippet}
     {#snippet children(close)}
-      {#each TRACK_SIZES as [trackSize, name] (trackSize)}
+      {#each entriesOf(TRACK_SIZES) as [trackSize, name] (trackSize)}
         <MenuItem
           chosen={studio.settings?.trackSize === trackSize}
           onclick={() => {

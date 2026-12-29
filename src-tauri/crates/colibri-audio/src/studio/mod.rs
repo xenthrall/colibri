@@ -32,7 +32,7 @@ use crate::model::guitar::GuitarPreset;
 use crate::model::key::Key;
 use crate::model::pattern::PatternId;
 use crate::model::project::{Project, TrackId};
-use crate::settings::Settings;
+use crate::settings::{Changes, Settings};
 use crate::{Error, Result};
 
 pub struct Studio {
@@ -619,7 +619,12 @@ impl Studio {
         &self.settings
     }
 
-    pub fn change_settings(&mut self, settings: Settings) -> Result<()> {
+    /// Changes only the preferences that `changes` contains: two changes that
+    /// arrive together do not undo each other.
+    pub fn change_settings(&mut self, mut changes: Changes) -> Result<()> {
+        // The list of recent projects is not edited by the interface.
+        changes.remove("recent");
+        let settings = self.settings.clone().with(changes);
         let input_changed = settings.input_device != self.settings.input_device
             || settings.monitoring != self.settings.monitoring;
         if input_changed && self.take.is_some() {
@@ -628,11 +633,7 @@ impl Studio {
             ));
         }
 
-        // The list of recent projects is not edited by the interface.
-        self.settings = Settings {
-            recent: std::mem::take(&mut self.settings.recent),
-            ..settings.cleaned()
-        };
+        self.settings = settings;
         self.write_settings();
         self.refresh_plan();
         if input_changed && self.input.take().is_some() {
@@ -690,11 +691,9 @@ mod tests {
         let mut studio = studio(root.path());
         let folder = studio.state().folder.unwrap();
         studio
-            .change_settings(Settings {
-                latency_ms: 9_000,
-                recent: Vec::new(),
-                ..Settings::default()
-            })
+            .change_settings(
+                serde_json::from_str(r#"{ "latencyMs": 9000, "recent": [] }"#).unwrap(),
+            )
             .unwrap();
 
         let reopened = Studio::new(root.path().join("settings.json"));

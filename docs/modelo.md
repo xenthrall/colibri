@@ -63,7 +63,8 @@ el archivo de cada tema.
 - `allowed_while_recording` lista lo permitido mientras se graba.
 
 Lo que **no** es edición (metrónomo, ajuste, unidad de la regla, micrófono) es una
-preferencia de la app y vive en `settings.rs`.
+preferencia de la app y vive en `settings.rs`. Un valor dañado de `settings.json` vuelve a
+su valor por defecto sin perder los demás.
 
 ## Carpeta de un proyecto
 

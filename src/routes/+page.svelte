@@ -6,6 +6,7 @@
   import Mixer from "$lib/components/mixer/Mixer.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
   import MelodicPanel from "$lib/components/melodic/MelodicPanel.svelte";
+  import SettingsDialog from "$lib/components/settings/SettingsDialog.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
   import Timeline from "$lib/components/timeline/Timeline.svelte";
   import Toasts from "$lib/components/shell/Toasts.svelte";
@@ -94,7 +95,11 @@
   </main>
 
   <StatusBar />
-  <Toasts />
+  {#if studio.settingsOpen && studio.settings}
+    <SettingsDialog settings={studio.settings} />
+  {:else}
+    <Toasts />
+  {/if}
 </div>
 
 <style>

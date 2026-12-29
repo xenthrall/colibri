@@ -4,15 +4,12 @@
   import Sun from "@lucide/svelte/icons/sun";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
+  import { entriesOf, THEMES } from "$lib/settings";
   import { studio } from "$lib/studio.svelte";
   import { theme } from "$lib/theme.svelte";
   import type { Theme } from "$lib/types";
 
-  const THEMES: [Theme, string, typeof Sun][] = [
-    ["light", "Claro", Sun],
-    ["dark", "Oscuro", Moon],
-    ["system", "Como el sistema", Monitor],
-  ];
+  const ICONS: Record<Theme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 </script>
 
 <Popover label="Tema de la aplicación">
@@ -20,7 +17,8 @@
     {#if theme.current === "dark"}<Moon size={16} />{:else}<Sun size={16} />{/if}
   {/snippet}
   {#snippet children(close)}
-    {#each THEMES as [value, name, Icon] (value)}
+    {#each entriesOf(THEMES) as [value, name] (value)}
+      {const Icon = ICONS[value]}
       <MenuItem
         chosen={studio.settings?.theme === value}
         onclick={() => {
