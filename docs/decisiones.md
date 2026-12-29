@@ -57,13 +57,16 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Repetir una tecla suelta la anterior**, como en un piano.
 - **Con deslizamiento suena una nota a la vez.** Entre dos acordes no se sabría qué
   nota viene de cuál.
-- **Los sonidos se generan con código, menos el piano y la guitarra.** Naturales no se
+- **Los sonidos se generan con código, menos el piano, la guitarra y las baterías reales.** Naturales no se
   logran con fórmulas sencillas. Para el piano se usan grabaciones de Salamander Grand Piano (Alexander
   Holm, CC BY 3.0), y su crédito debe verse en la app.
 - **El piano va dentro del programa**, 12 MB, para que suene sin descargar nada.
 - **Las guitarras van en archivos aparte.** La de acero es GPL 3 con una excepción que
   cubre las canciones, no los programas. Separada, con su licencia, Colibrí sigue siendo
   MIT; por eso nunca debe compilarse dentro del programa.
+- **La batería real es otro sonido de la misma caja de ritmos.** Cambiarla no toca el ritmo
+  ni el volumen de cada pieza. Las tres se pueden usar con crédito (CC BY 4.0) o sin él
+  (CC0), y también van aparte.
 - **Acordes y melodía son dos clases de patrón, no dos instrumentos.** Una misma guitarra
   toca ambos, y cualquier sonido melódico también.
 - **El rasgueo es de un compás y se repite.** Para variarlo se duplica el patrón.

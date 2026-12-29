@@ -30,7 +30,9 @@ en `types.ts`. No se deshace ni va en el proyecto.
 
 1. Variante en `DrumSound`, con su nota General MIDI y qué corta (`cuts`).
 2. Síntesis en `instruments/drums.rs`.
-3. Fila en `src/lib/drums.ts` y tipo en `types.ts`.
+3. Grabaciones en `assets/drums/`, si las baterías reales lo tienen. Sin ellas suena el
+   electrónico.
+4. Fila en `src/lib/drums.ts` y tipo en `types.ts`.
 
 Los proyectos anteriores lo reciben con los ajustes por defecto.
 

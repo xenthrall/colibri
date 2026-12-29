@@ -36,25 +36,44 @@ pub enum DrumSound {
     ClosedHat,
     OpenHat,
     Clap,
+    /// The stick against the edge of the snare.
+    Rim,
+    LowTom,
+    MidTom,
+    HighTom,
+    Crash,
+    Ride,
 }
 
 impl DrumSound {
-    pub const ALL: [DrumSound; 5] = [
+    pub const ALL: [DrumSound; 11] = [
         DrumSound::Kick,
         DrumSound::Snare,
         DrumSound::ClosedHat,
         DrumSound::OpenHat,
         DrumSound::Clap,
+        DrumSound::Rim,
+        DrumSound::LowTom,
+        DrumSound::MidTom,
+        DrumSound::HighTom,
+        DrumSound::Crash,
+        DrumSound::Ride,
     ];
 
     /// The number other programs use for this sound (General MIDI).
     pub fn pitch(self) -> u8 {
         match self {
             DrumSound::Kick => 36,
+            DrumSound::Rim => 37,
             DrumSound::Snare => 38,
             DrumSound::Clap => 39,
             DrumSound::ClosedHat => 42,
+            DrumSound::LowTom => 43,
             DrumSound::OpenHat => 46,
+            DrumSound::MidTom => 47,
+            DrumSound::Crash => 49,
+            DrumSound::HighTom => 50,
+            DrumSound::Ride => 51,
         }
     }
 
@@ -63,15 +82,33 @@ impl DrumSound {
     }
 
     /// Whether a hit of `self` silences what still rings of `other`. Both hats
-    /// are the same piece of metal, and a drum restarts when hit again.
-    pub fn cuts(self, other: Self) -> bool {
+    /// are the same piece of metal. In a drum machine a drum also restarts when
+    /// hit again; a real one goes on ringing, like any large cymbal.
+    pub fn cuts(self, other: Self, preset: DrumPreset) -> bool {
         let hat = |sound| matches!(sound, DrumSound::ClosedHat | DrumSound::OpenHat);
-        self == other || (hat(self) && hat(other))
+        if preset != DrumPreset::Electronic {
+            return self == DrumSound::ClosedHat && other == DrumSound::OpenHat;
+        }
+        let rings = matches!(self, DrumSound::Crash | DrumSound::Ride);
+        (self == other && !rings) || (hat(self) && hat(other))
     }
+}
+
+/// How the whole kit sounds. The rhythm and the pads do not change with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DrumPreset {
+    /// Made with formulas.
+    Electronic,
+    // Recordings of real kits.
+    Acoustic,
+    Rock,
+    Jazz,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DrumKit {
+    pub preset: DrumPreset,
     /// Only the sounds that exist in the file; the rest use the defaults, so
     /// adding sounds never breaks old projects.
     pub pads: Vec<Pad>,
@@ -101,6 +138,7 @@ impl Pad {
 impl Default for DrumKit {
     fn default() -> Self {
         Self {
+            preset: DrumPreset::Electronic,
             pads: DrumSound::ALL.map(Pad::new).to_vec(),
         }
     }
@@ -144,7 +182,10 @@ mod tests {
 
     #[test]
     fn a_kit_saved_with_fewer_sounds_still_works() {
-        let mut kit = DrumKit { pads: Vec::new() };
+        let mut kit = DrumKit {
+            pads: Vec::new(),
+            ..DrumKit::default()
+        };
         assert!(kit.is_heard(DrumSound::Clap));
 
         kit.pad_mut(DrumSound::Kick).soloed = true;

@@ -162,7 +162,7 @@
 
 <div
   bind:this={grid}
-  class="grid min-w-0 flex-1 touch-none grid-rows-(--rows) content-start gap-y-1 overflow-x-auto pb-1"
+  class="grid min-w-0 flex-1 touch-none grid-rows-(--rows) content-start gap-y-px overflow-x-auto pb-1"
   role="grid"
   tabindex="-1"
   aria-label="Pasos de {pattern.name}"

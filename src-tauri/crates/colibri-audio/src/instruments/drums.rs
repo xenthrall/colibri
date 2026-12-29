@@ -22,9 +22,15 @@ impl DrumSounds {
             samples: DrumSound::ALL.map(|sound| match sound {
                 DrumSound::Kick => finish(kick(rate), rate, 0.85),
                 DrumSound::Snare => finish(snare(rate), rate, 0.6),
-                DrumSound::ClosedHat => finish(hat(rate, 0.09, 55.0), rate, 0.3),
-                DrumSound::OpenHat => finish(hat(rate, 0.5, 8.0), rate, 0.3),
+                DrumSound::ClosedHat => finish(metal(rate, 0.09, 55.0, 7000.0), rate, 0.3),
+                DrumSound::OpenHat => finish(metal(rate, 0.5, 8.0, 7000.0), rate, 0.3),
                 DrumSound::Clap => finish(clap(rate), rate, 0.5),
+                DrumSound::Rim => finish(rim(rate), rate, 0.45),
+                DrumSound::LowTom => finish(tom(rate, 82.0), rate, 0.65),
+                DrumSound::MidTom => finish(tom(rate, 116.0), rate, 0.6),
+                DrumSound::HighTom => finish(tom(rate, 160.0), rate, 0.55),
+                DrumSound::Crash => finish(metal(rate, 1.8, 2.8, 3500.0), rate, 0.4),
+                DrumSound::Ride => finish(ride(rate), rate, 0.25),
             }),
         }
     }
@@ -77,14 +83,44 @@ fn snare(rate: f32) -> Vec<f32> {
 }
 
 /// Six square waves without harmony sound like metal once the lows are gone.
-fn hat(rate: f32, seconds: f32, decay: f32) -> Vec<f32> {
+fn metal(rate: f32, seconds: f32, decay: f32, lowest: f32) -> Vec<f32> {
     const METAL: [f32; 6] = [2123.0, 2871.0, 3539.0, 4327.0, 5417.0, 6271.0];
     let mut noise = Noise::new(2);
-    let (mut first, mut second) = (HighPass::new(7000.0, rate), HighPass::new(7000.0, rate));
+    let (mut first, mut second) = (HighPass::new(lowest, rate), HighPass::new(lowest, rate));
     synthesize(rate, seconds, |t| {
         let metal: f32 = METAL.iter().map(|f| (TAU * f * t).sin().signum()).sum();
         let filtered = second.next(first.next(metal / 6.0 + 0.6 * noise.next()));
         filtered * (-decay * t).exp()
+    })
+}
+
+/// The tip of the stick, clear, over the metal that keeps trembling.
+fn ride(rate: f32) -> Vec<f32> {
+    let mut samples = metal(rate, 1.2, 4.0, 6000.0);
+    for (index, sample) in samples.iter_mut().enumerate() {
+        let t = index as f32 / rate;
+        let tip = (TAU * 3170.0 * t).sin() + (TAU * 4730.0 * t).sin();
+        *sample = 0.6 * *sample + 0.12 * tip * (-14.0 * t).exp();
+    }
+    samples
+}
+
+/// Like the kick, higher and with less of a fall.
+fn tom(rate: f32, pitch: f32) -> Vec<f32> {
+    let mut phase = 0.0;
+    synthesize(rate, 0.5, |t| {
+        let frequency = pitch * (1.0 + 0.7 * (-28.0 * t).exp());
+        let sample = (TAU * phase).sin() * (-8.0 * t).exp();
+        phase += frequency / rate;
+        (sample * 1.4).tanh()
+    })
+}
+
+/// Wood against metal: two short tones.
+fn rim(rate: f32) -> Vec<f32> {
+    synthesize(rate, 0.07, |t| {
+        let wood = (TAU * 1720.0 * t).sin() + 0.7 * (TAU * 540.0 * t).sin();
+        wood * (-75.0 * t).exp()
     })
 }
 

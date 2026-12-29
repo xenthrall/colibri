@@ -22,7 +22,7 @@ use crate::engine::player::{Player, Start};
 use crate::engine::sequencer::Plan;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
-use crate::instruments::{guitar, piano};
+use crate::instruments::{drum_kit, guitar, piano};
 use crate::model::edit::Edit;
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
@@ -270,6 +270,7 @@ impl Studio {
             Edit::AddPianoTrack | Edit::SetPianoPreset { .. } => piano::prepare(),
             Edit::AddGuitarTrack | Edit::AddChordTrack => guitar::prepare(GuitarPreset::Steel)?,
             Edit::SetGuitarPreset { preset, .. } => guitar::prepare(preset)?,
+            Edit::SetDrumPreset { preset, .. } => drum_kit::prepare(preset)?,
             _ => {}
         }
         Ok(())

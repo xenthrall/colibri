@@ -12,6 +12,7 @@ import type {
   Pattern,
   PatternClip,
   PatternStatus,
+  DrumPreset,
   GuitarPreset,
   PianoPreset,
   PlayedNotes,
@@ -447,6 +448,9 @@ class Studio {
     this.editSlowly({ type: "setPianoPreset", track, preset });
   chooseGuitar = (track: number, preset: GuitarPreset) =>
     this.editSlowly({ type: "setGuitarPreset", track, preset });
+
+  chooseDrums = (track: number, preset: DrumPreset) =>
+    this.editSlowly({ type: "setDrumPreset", track, preset });
 
   /** The first time in the session an instrument reads its recordings. */
   private async editSlowly(edit: Edit) {

@@ -3,7 +3,8 @@
   import PatternBar from "$lib/components/pattern/PatternBar.svelte";
   import Slider from "$lib/components/ui/Slider.svelte";
   import ToggleButton from "$lib/components/ui/ToggleButton.svelte";
-  import { DRUM_SOUNDS, RHYTHMS } from "$lib/drums";
+  import Choices from "$lib/components/ui/Choices.svelte";
+  import { DRUM_CREDITS, DRUM_PRESETS, DRUM_SOUNDS, RHYTHMS } from "$lib/drums";
   import { TICKS_PER_STEP, ticksPerBar } from "$lib/music";
   import { studio } from "$lib/studio.svelte";
   import { formatDb } from "$lib/units";
@@ -61,16 +62,29 @@
   </select>
 </PatternBar>
 
+<div class="flex items-center gap-3">
+  <Choices
+    label="Batería"
+    options={DRUM_PRESETS}
+    chosen={kit.preset}
+    hint={(name) => `Usar la batería ${name}. El ritmo no cambia`}
+    onchoose={(preset) => studio.chooseDrums(track.id, preset)}
+  />
+  <p class="min-w-0 truncate text-label text-faint" title={DRUM_CREDITS[kit.preset]}>
+    {DRUM_CREDITS[kit.preset]}
+  </p>
+</div>
+
 <!-- Both sides share their rows, which grow with the panel. -->
 <div
   class="flex min-h-0 flex-1 gap-4"
-  style:--rows={`repeat(${DRUM_SOUNDS.length}, minmax(1.875rem, 3rem))`}
+  style:--rows={`repeat(${DRUM_SOUNDS.length}, minmax(1.375rem, 3rem))`}
 >
-  <div class="grid shrink-0 grid-rows-(--rows) content-start gap-y-1 pb-1">
+  <div class="grid shrink-0 grid-rows-(--rows) content-start gap-y-px pb-1">
     {#each DRUM_SOUNDS as { sound, name } (sound)}
       {const pad = $derived(padOf(sound))}
       <div class="flex items-center gap-0.5">
-        <span class="w-28 truncate {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
+        <span class="w-32 truncate {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
         <ToggleButton
           label="Silenciar {name}"
           tone="gold"

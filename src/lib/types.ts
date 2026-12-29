@@ -109,7 +109,19 @@ export interface PatternClip {
   length: number;
 }
 
-export type DrumSound = "kick" | "snare" | "closedHat" | "openHat" | "clap";
+export type DrumSound =
+  | "kick"
+  | "snare"
+  | "closedHat"
+  | "openHat"
+  | "clap"
+  | "rim"
+  | "lowTom"
+  | "midTom"
+  | "highTom"
+  | "crash"
+  | "ride";
+export type DrumPreset = "electronic" | "acoustic" | "rock" | "jazz";
 export type ExamplePattern = "pop" | "ballad" | "hipHop" | "chords" | "arpeggio" | "bassLine";
 
 export interface Pad {
@@ -162,7 +174,7 @@ export interface Synth {
   tone: Envelope;
 }
 
-export type DrumKit = { type: "drums"; pads: Pad[] };
+export type DrumKit = { type: "drums"; preset: DrumPreset; pads: Pad[] };
 export type PianoPreset = "concert" | "intimate" | "bright";
 
 /** What each value does is explained in `model/piano.rs`. */
@@ -450,6 +462,7 @@ export type Edit =
   | { type: "setNotes"; pattern: number; notes: Note[]; continuous: boolean }
   | { type: "setStrumming"; pattern: number; strumming: Strumming }
   | { type: "setSteps"; pattern: number; steps: Step[] }
+  | { type: "setDrumPreset"; track: number; preset: DrumPreset }
   | { type: "setPadVolume"; track: number; sound: DrumSound; db: number }
   | { type: "setPadMuted"; track: number; sound: DrumSound; muted: boolean }
   | { type: "setPadSoloed"; track: number; sound: DrumSound; soloed: boolean }

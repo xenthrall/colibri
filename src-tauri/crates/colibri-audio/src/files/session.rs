@@ -18,9 +18,11 @@ use crate::engine::mix::SoundBank;
 use crate::engine::resample::resample;
 use crate::files::migrate::{self, FORMAT_VERSION};
 use crate::files::source::{Source, Sources};
+use crate::instruments::drum_kit;
 use crate::instruments::melodic::Melodic;
 use crate::model::edit::Edit;
 use crate::model::history::History;
+use crate::model::instrument::Instrument;
 use crate::model::project::{Clip, Fade, Project, TrackId};
 use crate::{Error, Result, files::decode, files::wav};
 
@@ -123,9 +125,13 @@ impl Session {
 
         session.load_sources();
         session.recover_recording();
-        for instrument in session.project.instruments().filter_map(Melodic::of) {
-            // Without a guitar the song can still be opened.
-            if let Err(error) = instrument.prepare() {
+        for instrument in session.project.instruments() {
+            let ready = match instrument {
+                Instrument::Drums(kit) => drum_kit::prepare(kit.preset),
+                other => Melodic::of(other).map_or(Ok(()), Melodic::prepare),
+            };
+            // Without its recordings the song can still be opened.
+            if let Err(error) = ready {
                 let notice = error.to_string();
                 if !session.notices.contains(&notice) {
                     session.notices.push(notice);
@@ -433,7 +439,7 @@ mod tests {
     use super::*;
     use crate::files::wav::Audio;
     use crate::model::effects::{Mixer, TrackEffects};
-    use crate::model::instrument::Instrument;
+    use crate::model::instrument::DrumPreset;
     use crate::model::pattern::{Pattern, PatternKind};
     use crate::model::piano::PianoPreset;
     use crate::testing::RATE;
@@ -636,7 +642,8 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
         assert!(read().contains("\"version\": 1"));
         session.save().unwrap();
-        assert!(read().contains("\"version\": 8"));
+        let version = format!("\"version\": {FORMAT_VERSION}");
+        assert!(read().contains(&version));
         assert_eq!(Session::open(root.path()).unwrap().project(), &project);
     }
 
@@ -664,10 +671,23 @@ mod tests {
                 .unwrap()
                 .is_null()
         );
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         remove_effects(&mut saved);
         assert!(saved == old);
+    }
+
+    /// An old file as it is once open: its drums are the electronic ones.
+    fn as_opened(old: &str) -> Value {
+        let mut old: Value = serde_json::from_str(old).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        for track in old["tracks"].as_array_mut().unwrap() {
+            if let Some(instrument) = track.pointer_mut("/content/instrument")
+                && instrument["type"] == "drums"
+            {
+                instrument["preset"] = "electronic".into();
+            }
+        }
+        old
     }
 
     /// Checks that they do nothing, and leaves the project as it was before
@@ -694,8 +714,7 @@ mod tests {
         let saved = serde_json::to_string(&project).unwrap();
         let mut saved: Value = serde_json::from_str(&saved).unwrap();
         remove_effects(&mut saved);
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         assert!(saved == old);
     }
 
@@ -721,8 +740,7 @@ mod tests {
             }
         }
         assert_eq!(synths, 5);
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         assert!(saved == old);
     }
 
@@ -735,8 +753,7 @@ mod tests {
         let mut session = Session::open(root.path()).unwrap();
         let saved = serde_json::to_string(session.project()).unwrap();
         let saved: Value = serde_json::from_str(&saved).unwrap();
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         assert!(saved == old);
 
         // Any melody can move to the piano, and it is still there later.
@@ -763,8 +780,7 @@ mod tests {
         std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
 
         let mut session = Session::open(root.path()).unwrap();
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         let saved = serde_json::to_string(session.project()).unwrap();
         assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
 
@@ -783,8 +799,7 @@ mod tests {
         std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
 
         let mut session = Session::open(root.path()).unwrap();
-        let mut old: Value = serde_json::from_str(old).unwrap();
-        old.as_object_mut().unwrap().remove("version");
+        let old = as_opened(old);
         let saved = serde_json::to_string(session.project()).unwrap();
         assert!(serde_json::from_str::<Value>(&saved).unwrap() == old);
 
@@ -794,6 +809,28 @@ mod tests {
         assert_eq!(opened.project(), session.project());
         let last = opened.project().patterns.last().unwrap();
         assert!(last.strumming.is_some());
+    }
+
+    #[test]
+    fn a_project_from_before_the_real_drums_opens_complete() {
+        let root = tempfile::tempdir().unwrap();
+        let old = include_str!("../../tests/fixtures/project-v8.json");
+        std::fs::write(root.path().join(PROJECT_FILE), old).unwrap();
+
+        let mut session = Session::open(root.path()).unwrap();
+        let saved = serde_json::to_string(session.project()).unwrap();
+        assert!(serde_json::from_str::<Value>(&saved).unwrap() == as_opened(old));
+
+        session.edit(&Edit::AddDrumTrack).unwrap();
+        let track = session.project().tracks.last().unwrap().id;
+        let preset = DrumPreset::Jazz;
+        session
+            .edit(&Edit::SetDrumPreset { track, preset })
+            .unwrap();
+        session.save().unwrap();
+        let opened = Session::open(root.path()).unwrap();
+        assert_eq!(opened.project(), session.project());
+        assert!(drum_kit::recordings(preset).is_some());
     }
 
     #[test]

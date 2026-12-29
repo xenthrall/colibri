@@ -141,6 +141,20 @@ cuándo empieza y se suelta cada una.
   siguiente, termina ahí y la otra sale desde su altura (`Tone::coming_from`).
 - Una vocal son tres resonancias fijas, como las de una boca. No imita a nadie.
 
+## Baterías reales
+
+`DrumKit.preset` elige entre la electrónica y tres baterías grabadas: acústica, rock y
+jazz (`assets/drums/`, con la licencia de cada una en su `LEEME.md`). Como las guitarras,
+son archivos junto al programa y `drum_kit::prepare` lee solo la pedida.
+
+- La fuerza elige la grabación: un golpe suave es otro golpe, no el mismo más bajo.
+- Los golpes seguidos usan tomas distintas. Se cuentan desde el inicio de la canción, o
+  del ciclo si se repite un patrón, así que no dependen de dónde se empiece.
+- Un tambor real no se calla al golpearlo otra vez: los golpes se suman. Solo el platillo
+  cerrado corta al abierto, en 30 ms.
+- Lo que una batería no tiene, como las palmas, o cuyos archivos faltan, suena como la
+  electrónica.
+
 ## Piano
 
 Son grabaciones de un piano de cola: una cada tres semitonos, con cuatro fuerzas
@@ -152,7 +166,8 @@ Son grabaciones de un piano de cola: una cada tres semitonos, con cuatro fuerzas
 - La fuerza de la nota elige la grabación. Las alturas que no se grabaron usan la más
   cercana, un poco más rápida o más lenta.
 - `Recording` (`instruments/recording.rs`) guarda cada nota grabada y la lee en
-  cualquier punto. La usan el piano y la guitarra.
+  cualquier punto. La usan el piano, la guitarra y las baterías reales. `Set::read` lee
+  los archivos de las dos últimas.
 - `Melodic` (`instruments/melodic.rs`) reúne los instrumentos que tocan notas. Quien
   mezcla no pregunta cuál es.
 
@@ -161,7 +176,7 @@ Son grabaciones de un piano de cola: una cada tres semitonos, con cuatro fuerzas
 Tres guitarras grabadas: acero, nailon y jazz (`assets/guitars/`, con la licencia de
 cada una en su `LEEME.md`). No van dentro del programa: son archivos junto a él.
 
-- `src-tauri` dice dónde están con `guitar::set_folder`. Sin eso, como en las pruebas,
+- `src-tauri` dice dónde están con `recording::set_folder`. Sin eso, como en las pruebas,
   se usan las del código fuente.
 - `guitar::prepare` lee solo la guitarra pedida. Si falta, el proyecto se abre igual, con
   un aviso, y esa pista queda en silencio.

@@ -8,22 +8,30 @@ use std::sync::Arc;
 
 use crate::engine::mix::db_to_gain;
 use crate::engine::span::Span;
+use crate::instruments::drum_kit;
 use crate::instruments::drums::DrumSounds;
-use crate::model::instrument::{DrumKit, DrumSound};
+use crate::instruments::recording::{Recording, Set};
+use crate::model::instrument::{DrumKit, DrumPreset, DrumSound};
 use crate::model::pattern::{MAX_VELOCITY, Pattern};
 use crate::model::project::{PatternClip, Project};
 use crate::model::tempo::{Clock, Tempo};
 
 /// How long a sound takes to disappear when another one cuts it.
 const CUT_SECONDS: f32 = 0.004;
+/// The same when real cymbals close.
+const CLOSE_SECONDS: f32 = 0.03;
 
 pub struct DrumPart {
     sounds: Arc<DrumSounds>,
+    /// Those of a real kit.
+    recordings: Option<&'static Set>,
     clock: Clock,
     /// In order.
     hits: Vec<Hit>,
     /// Ticks after which everything repeats, forever.
     cycle: Option<u64>,
+    /// How many hits of each sound there are in a cycle.
+    counts: [usize; DrumSound::ALL.len()],
     longest: u64,
     cut_frames: f32,
 }
@@ -31,9 +39,39 @@ pub struct DrumPart {
 struct Hit {
     tick: u64,
     sound: DrumSound,
+    /// From 0 to 1.
+    velocity: f32,
     gain: f32,
+    /// How many of the same sound come before.
+    take: usize,
     /// Tick of the hit that silences this one.
     cut: Option<u64>,
+}
+
+/// What is heard when a drum is hit.
+enum Strike<'a> {
+    Made(&'a [f32]),
+    /// And the recorded frames that pass in each sample.
+    Recorded(&'a Recording, f64),
+}
+
+impl Strike<'_> {
+    fn length(&self) -> u64 {
+        match self {
+            Self::Made(samples) => samples.len() as u64,
+            Self::Recorded(recording, step) => (recording.frames() as f64 / step) as u64,
+        }
+    }
+
+    fn at(&self, age: u64) -> [f32; 2] {
+        match self {
+            Self::Made(samples) => [samples[age as usize]; 2],
+            Self::Recorded(recording, step) => {
+                let sides = recording.at(age as f64 * step);
+                sides.map(|side| side / f32::from(i16::MAX))
+            }
+        }
+    }
 }
 
 impl DrumPart {
@@ -50,7 +88,7 @@ impl DrumPart {
                 add_clip(&mut hits, clip, pattern, project.tempo, kit);
             }
         }
-        Self::new(hits, None, project.clock(), sounds)
+        Self::new(hits, None, project.clock(), kit.preset, sounds)
     }
 
     /// One pattern that never stops repeating.
@@ -70,20 +108,56 @@ impl DrumPart {
         };
         let mut hits = Vec::new();
         add_clip(&mut hits, &clip, pattern, project.tempo, kit);
-        Self::new(hits, Some(cycle), project.clock(), sounds)
+        Self::new(hits, Some(cycle), project.clock(), kit.preset, sounds)
     }
 
-    fn new(mut hits: Vec<Hit>, cycle: Option<u64>, clock: Clock, sounds: Arc<DrumSounds>) -> Self {
+    fn new(
+        mut hits: Vec<Hit>,
+        cycle: Option<u64>,
+        clock: Clock,
+        preset: DrumPreset,
+        sounds: Arc<DrumSounds>,
+    ) -> Self {
         hits.sort_by_key(|hit| hit.tick);
-        find_cuts(&mut hits, cycle);
-        let longest = DrumSound::ALL.map(|sound| sounds.samples(sound).len() as u64);
+        find_cuts(&mut hits, cycle, preset);
+        let mut counts = [0; DrumSound::ALL.len()];
+        for hit in &mut hits {
+            let count = &mut counts[hit.sound as usize];
+            hit.take = *count;
+            *count += 1;
+        }
+
+        let recordings = drum_kit::recordings(preset);
+        let made = DrumSound::ALL.map(|sound| Strike::Made(sounds.samples(sound)));
+        let recorded = recordings.into_iter().flat_map(Set::recordings);
+        let recorded = recorded.map(|recording| recorded_strike(recording, clock));
+        let longest = made.into_iter().chain(recorded);
+        let longest = longest.map(|strike| strike.length()).max().unwrap_or(0);
+        let cut_seconds = match recordings {
+            Some(_) => CLOSE_SECONDS,
+            None => CUT_SECONDS,
+        };
         Self {
             clock,
             hits,
             cycle,
-            longest: longest.into_iter().max().unwrap_or(0),
-            cut_frames: clock.sample_rate as f32 * CUT_SECONDS,
+            counts,
+            longest,
+            cut_frames: clock.sample_rate as f32 * cut_seconds,
+            recordings,
             sounds,
+        }
+    }
+
+    /// The sound of a hit, the time number `repeat` that the cycle passes.
+    fn strike(&self, hit: &Hit, repeat: u64) -> Strike<'_> {
+        let take = hit.take + repeat as usize * self.counts[hit.sound as usize];
+        let recording = self
+            .recordings
+            .and_then(|set| drum_kit::hit(set, hit.sound, hit.velocity, take));
+        match recording {
+            Some(recording) => recorded_strike(recording, self.clock),
+            None => Strike::Made(self.sounds.samples(hit.sound)),
         }
     }
 
@@ -92,7 +166,7 @@ impl DrumPart {
         let ends = self
             .hits
             .iter()
-            .map(|hit| self.clock.samples(hit.tick) + self.sounds.samples(hit.sound).len() as u64);
+            .map(|hit| self.clock.samples(hit.tick) + self.strike(hit, 0).length());
         ends.max().unwrap_or(0)
     }
 
@@ -117,20 +191,20 @@ impl DrumPart {
                 if !span.includes_start(start) {
                     continue;
                 }
-                let samples = self.sounds.samples(hit.sound);
+                let strike = self.strike(hit, repeat);
                 let cut = hit
                     .cut
                     .map_or(u64::MAX, |cut| self.clock.samples(cut + shift));
-                let last = (start + samples.len() as u64).min(end);
+                let last = (start + strike.length()).min(end);
                 for at in start.max(position)..last {
                     let fade = 1.0 - at.saturating_sub(cut) as f32 / self.cut_frames;
                     if fade <= 0.0 {
                         break;
                     }
-                    let sample = samples[(at - start) as usize] * hit.gain * fade;
+                    let [left, right] = strike.at(at - start);
                     let index = (at - position) as usize * 2;
-                    out[index] += sample;
-                    out[index + 1] += sample;
+                    out[index] += left * hit.gain * fade;
+                    out[index + 1] += right * hit.gain * fade;
                 }
             }
         }
@@ -146,6 +220,11 @@ impl DrumPart {
             }
         }
     }
+}
+
+fn recorded_strike(recording: &Recording, clock: Clock) -> Strike<'_> {
+    let step = f64::from(recording.rate) / f64::from(clock.sample_rate);
+    Strike::Recorded(recording, step)
 }
 
 /// Repeats the pattern until the clip is full.
@@ -173,6 +252,8 @@ fn add_clip(
             hits.push(Hit {
                 tick: clip.start + tick - clip.offset,
                 sound,
+                velocity,
+                take: 0,
                 gain: db_to_gain(kit.pad(sound).volume_db) * velocity.powf(1.5),
                 cut: None,
             });
@@ -180,14 +261,14 @@ fn add_clip(
     }
 }
 
-fn find_cuts(hits: &mut [Hit], cycle: Option<u64>) {
+fn find_cuts(hits: &mut [Hit], cycle: Option<u64>, preset: DrumPreset) {
     for index in 0..hits.len() {
         let (tick, sound) = (hits[index].tick, hits[index].sound);
-        let cuts = |other: &&Hit| other.tick > tick && other.sound.cuts(sound);
+        let cuts = |other: &&Hit| other.tick > tick && other.sound.cuts(sound, preset);
         let later = hits[index..].iter().find(cuts).map(|hit| hit.tick);
         // In a loop, the first hits also cut the last ones.
         let next_round = cycle.and_then(|cycle| {
-            let first = hits.iter().find(|other| other.sound.cuts(sound));
+            let first = hits.iter().find(|other| other.sound.cuts(sound, preset));
             first.map(|hit| hit.tick + cycle)
         });
         // Both hats at once: the closed one wins from the very beginning.
@@ -303,8 +384,60 @@ mod tests {
     }
 
     #[test]
+    fn a_real_kit_does_not_depend_on_the_blocks() {
+        use DrumSound::{ClosedHat, Crash, OpenHat, Ride, Snare};
+        drum_kit::prepare(DrumPreset::Acoustic).unwrap();
+        let hits = [(Crash, 0), (Ride, 2), (OpenHat, 3), (ClosedHat, 6)];
+        let mut project = hats(&hits);
+        project.patterns[0].set_step(Snare, 4, 30);
+        project.patterns[0].set_step(Snare, 5, 120);
+        kit(&mut project).preset = DrumPreset::Acoustic;
+        let whole = render(&project, 60_000);
+        let mix = Mix::new(&project, &testing::bank());
+        for size in [64, 777, 10_000] {
+            let mut blocks = vec![0.0; whole.len()];
+            for (index, block) in blocks.chunks_mut(2 * size).enumerate() {
+                let position = (index * size) as u64;
+                testing::render(&mix, position, &mut Voices::default(), block);
+            }
+            assert!(blocks == whole, "blocks of {size}");
+        }
+    }
+
+    #[test]
+    fn a_real_drum_goes_on_ringing_when_hit_again() {
+        drum_kit::prepare(DrumPreset::Jazz).unwrap();
+        let play = |steps: &[(DrumSound, u32)]| {
+            let mut project = hats(steps);
+            kit(&mut project).preset = DrumPreset::Jazz;
+            render(&project, 40_000)
+        };
+        let difference = |sound: DrumSound, next: DrumSound| {
+            let first = play(&[(sound, 0)]);
+            let both = play(&[(sound, 0), (next, 1)]);
+            let second = play(&[(next, 1)]);
+            let sides = both.iter().zip(first).zip(second);
+            // Whether what is heard is simply the sum of the two.
+            sides
+                .skip(2 * 11_000)
+                .map(|((both, first), second)| (both - first - second).abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(difference(DrumSound::Ride, DrumSound::Snare) < 1e-5);
+        assert!(difference(DrumSound::OpenHat, DrumSound::ClosedHat) > 0.001);
+    }
+
+    #[test]
     fn a_pattern_alone_repeats_like_a_very_long_clip() {
+        for preset in [DrumPreset::Electronic, DrumPreset::Rock] {
+            drum_kit::prepare(preset).unwrap();
+            repeats_like_a_very_long_clip(preset);
+        }
+    }
+
+    fn repeats_like_a_very_long_clip(preset: DrumPreset) {
         let mut project = testing::drum_project();
+        kit(&mut project).preset = preset;
         project.patterns[0].set_step(DrumSound::OpenHat, 15, 110);
         project.patterns[0].set_step(DrumSound::ClosedHat, 0, 110);
         let forever = Mix::of_pattern(&project, 1, 1, &SoundBank::new(testing::RATE)).unwrap();

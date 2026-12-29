@@ -32,7 +32,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `transport/` | Reproducir, grabar, tempo, metrónomo, micrófono |
 | `timeline/` | Regla, bucle, pistas y clips |
 | `pattern/` | Barra común de los editores de patrones |
-| `drums/` | Caja de ritmos |
+| `drums/` | Caja de ritmos: batería, con su crédito, piezas y pasos |
 | `chords/` | Editor de acordes: dónde va cada uno y el rasgueo |
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |

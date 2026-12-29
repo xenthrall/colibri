@@ -13,7 +13,7 @@ use serde::Deserialize;
 use crate::files::source::Sources;
 use crate::model::effects::{Compressor, Echo, EffectsPreset, Equalizer, Reverb, Send, Space};
 use crate::model::guitar::{Guitar, GuitarPreset};
-use crate::model::instrument::{DrumSound, Instrument};
+use crate::model::instrument::{DrumPreset, DrumSound, Instrument};
 use crate::model::key::Key;
 use crate::model::pattern::{ExamplePattern, MAX_SWING, Note, Pattern, PatternId, PatternKind};
 use crate::model::piano::{Piano, PianoPreset};
@@ -201,6 +201,11 @@ pub enum Edit {
         steps: Vec<Step>,
     },
 
+    /// Another sound for the same rhythm.
+    SetDrumPreset {
+        track: TrackId,
+        preset: DrumPreset,
+    },
     SetPadVolume {
         track: TrackId,
         sound: DrumSound,
@@ -324,6 +329,7 @@ impl Edit {
                 | Edit::SetPan { .. }
                 | Edit::SetMuted { .. }
                 | Edit::SetSoloed { .. }
+                | Edit::SetDrumPreset { .. }
                 | Edit::SetPadVolume { .. }
                 | Edit::SetPadMuted { .. }
                 | Edit::SetPadSoloed { .. }
@@ -443,6 +449,9 @@ impl Edit {
                 patterns::set_steps(project, pattern, steps)?;
             }
 
+            Edit::SetDrumPreset { track, preset } => {
+                patterns::kit(project, track)?.preset = preset;
+            }
             Edit::SetPadVolume { track, sound, db } => {
                 patterns::kit(project, track)?.pad_mut(sound).volume_db = volume(db);
             }

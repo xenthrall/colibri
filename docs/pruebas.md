@@ -39,6 +39,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Notas en cualquier posición, clips divididos, voces | `engine/note_part.rs` |
 | Afinación, notas falsas, principio y fin sin saltos | `instruments/synth.rs` |
 | Piano: afinación, fuerzas, soltar sin saltos | `instruments/piano.rs` |
+| Baterías reales: piezas, tomas distintas, fuerzas | `instruments/drum_kit.rs` |
 | Guitarra: afinación, fuerzas, repeticiones distintas | `instruments/guitar.rs` |
 | Posiciones de los acordes, rasgueos, cuerdas que siguen sonando | `engine/strum.rs` |
 | Teclas y pedal en vivo | `engine/keys.rs` |

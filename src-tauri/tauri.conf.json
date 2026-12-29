@@ -28,7 +28,8 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "crates/colibri-audio/assets/guitars/": "guitars/"
+      "crates/colibri-audio/assets/guitars/": "guitars/",
+      "crates/colibri-audio/assets/drums/": "drums/"
     },
     "icon": [
       "icons/32x32.png",

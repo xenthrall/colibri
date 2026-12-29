@@ -1,0 +1,575 @@
+{
+  "version": 8,
+  "name": "Canción de prueba",
+  "sampleRate": 48000,
+  "tempo": {
+    "centiBpm": 9000,
+    "beats": 4,
+    "beatUnit": 4
+  },
+  "loop": {
+    "enabled": false,
+    "start": 0,
+    "end": 15360
+  },
+  "key": null,
+  "patterns": [
+    {
+      "id": 1,
+      "name": "Melodía 1",
+      "kind": "melody",
+      "bars": 1,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 60,
+          "velocity": 96
+        },
+        {
+          "start": 240,
+          "length": 240,
+          "pitch": 60,
+          "velocity": 96
+        },
+        {
+          "start": 720,
+          "length": 240,
+          "pitch": 64,
+          "velocity": 96
+        },
+        {
+          "start": 960,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 96
+        },
+        {
+          "start": 1200,
+          "length": 240,
+          "pitch": 67,
+          "velocity": 96
+        },
+        {
+          "start": 1680,
+          "length": 480,
+          "pitch": 64,
+          "velocity": 96
+        },
+        {
+          "start": 2160,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 96
+        },
+        {
+          "start": 2880,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 96
+        },
+        {
+          "start": 3360,
+          "length": 480,
+          "pitch": 65,
+          "velocity": 96
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Melodía 2",
+      "kind": "melody",
+      "bars": 1,
+      "swing": 0,
+      "notes": []
+    },
+    {
+      "id": 3,
+      "name": "Melodía 3",
+      "kind": "melody",
+      "bars": 1,
+      "swing": 0,
+      "notes": [
+        {
+          "start": 0,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 96
+        },
+        {
+          "start": 480,
+          "length": 480,
+          "pitch": 64,
+          "velocity": 96
+        },
+        {
+          "start": 1200,
+          "length": 480,
+          "pitch": 67,
+          "velocity": 96
+        },
+        {
+          "start": 1680,
+          "length": 240,
+          "pitch": 67,
+          "velocity": 96
+        },
+        {
+          "start": 2160,
+          "length": 240,
+          "pitch": 67,
+          "velocity": 96
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Acordes 4",
+      "kind": "chords",
+      "bars": 4,
+      "swing": 0,
+      "notes": [],
+      "strumming": {
+        "chords": [
+          {
+            "start": 0,
+            "chord": {
+              "root": 0,
+              "kind": "major"
+            }
+          },
+          {
+            "start": 3840,
+            "chord": {
+              "root": 9,
+              "kind": "minor"
+            }
+          },
+          {
+            "start": 7680,
+            "chord": {
+              "root": 5,
+              "kind": "major"
+            }
+          },
+          {
+            "start": 11520,
+            "chord": {
+              "root": 7,
+              "kind": "major"
+            }
+          }
+        ],
+        "strokes": [
+          "down",
+          "rest",
+          "rest",
+          "rest",
+          "down",
+          "rest",
+          "up",
+          "rest",
+          "rest",
+          "rest",
+          "up",
+          "rest",
+          "down",
+          "rest",
+          "up",
+          "rest"
+        ],
+        "capo": 0
+      }
+    },
+    {
+      "id": 104,
+      "name": "Pasos",
+      "kind": "drums",
+      "bars": 1,
+      "swing": 30,
+      "notes": [
+        {
+          "start": 0,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 480,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 1440,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 1920,
+          "length": 240,
+          "pitch": 36,
+          "velocity": 92
+        },
+        {
+          "start": 2400,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        },
+        {
+          "start": 3360,
+          "length": 240,
+          "pitch": 42,
+          "velocity": 50
+        }
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Pista 1",
+      "color": "gold",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "audio",
+        "clips": []
+      }
+    },
+    {
+      "id": 2,
+      "name": "Piano",
+      "color": "sky",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "piano",
+          "preset": "concert",
+          "brightness": 0.5,
+          "dynamics": 0.5,
+          "release": 0.25
+        },
+        "clips": [
+          {
+            "id": 1,
+            "pattern": 1,
+            "start": 0,
+            "offset": 0,
+            "length": 3840
+          },
+          {
+            "id": 2,
+            "pattern": 1,
+            "start": 3840,
+            "offset": 0,
+            "length": 3840
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "Piano",
+      "color": "tangerine",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "piano",
+          "preset": "concert",
+          "brightness": 0.5,
+          "dynamics": 0.5,
+          "release": 0.25
+        },
+        "clips": []
+      }
+    },
+    {
+      "id": 4,
+      "name": "Guitarra",
+      "color": "leaf",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "guitar",
+          "preset": "steel",
+          "brightness": 0.5,
+          "dynamics": 0.5,
+          "release": 0.25
+        },
+        "clips": []
+      }
+    },
+    {
+      "id": 5,
+      "name": "Guitarra",
+      "color": "teal",
+      "volumeDb": 0.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": false,
+          "lowCut": 20.0,
+          "low": {
+            "frequency": 120.0,
+            "gainDb": 0.0
+          },
+          "mid": {
+            "frequency": 1000.0,
+            "gainDb": 0.0
+          },
+          "high": {
+            "frequency": 8000.0,
+            "gainDb": 0.0
+          }
+        },
+        "compressor": {
+          "enabled": false,
+          "amount": 0.4,
+          "ratio": 3.0,
+          "attack": 0.01,
+          "release": 0.15
+        },
+        "echo": 0.0,
+        "reverb": 0.0
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "guitar",
+          "preset": "steel",
+          "brightness": 0.5,
+          "dynamics": 0.5,
+          "release": 0.25
+        },
+        "clips": []
+      }
+    },
+    {
+      "id": 105,
+      "name": "Batería",
+      "color": "gold",
+      "volumeDb": -10.0,
+      "pan": 0.0,
+      "muted": false,
+      "soloed": false,
+      "effects": {
+        "equalizer": {
+          "enabled": true,
+          "lowCut": 30.0,
+          "low": {
+            "frequency": 80.0,
+            "gainDb": 2.0
+          },
+          "mid": {
+            "frequency": 450.0,
+            "gainDb": -2.5
+          },
+          "high": {
+            "frequency": 9000.0,
+            "gainDb": 2.0
+          }
+        },
+        "compressor": {
+          "enabled": true,
+          "amount": 0.35,
+          "ratio": 4.0,
+          "attack": 0.025,
+          "release": 0.1
+        },
+        "echo": 0.0,
+        "reverb": 0.22
+      },
+      "content": {
+        "type": "instrument",
+        "instrument": {
+          "type": "drums",
+          "pads": [
+            {
+              "sound": "kick",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "snare",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "closedHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "openHat",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            },
+            {
+              "sound": "clap",
+              "volumeDb": 0.0,
+              "muted": false,
+              "soloed": false
+            }
+          ]
+        },
+        "clips": [
+          {
+            "id": 106,
+            "pattern": 104,
+            "start": 15360,
+            "offset": 0,
+            "length": 15360
+          }
+        ]
+      }
+    }
+  ],
+  "mixer": {
+    "volumeDb": 0.0,
+    "echo": {
+      "time": "dottedEighth",
+      "feedback": 0.35,
+      "tone": 4000.0,
+      "volumeDb": 0.0
+    },
+    "reverb": {
+      "space": "hall",
+      "seconds": 2.0,
+      "tone": 6000.0,
+      "volumeDb": 0.0
+    }
+  }
+}

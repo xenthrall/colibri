@@ -7,14 +7,11 @@
 //! called `040-2-3.ogg`: pitch 40, second strength, third take. It is already
 //! in tune.
 
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::OnceLock;
 
-use crate::files::decode::decode;
-use crate::instruments::recording::{Recording, fade};
+use crate::Result;
+use crate::instruments::recording::{Note, Recording, Set, fade};
 use crate::model::guitar::{Guitar, GuitarPreset};
-use crate::{Error, Result};
 
 /// Leaves room for several notes at once.
 const GAIN: f32 = 0.5;
@@ -25,105 +22,25 @@ const REACH: f64 = 2.0;
 /// The strength that sounds as it was recorded.
 const NATURAL: f32 = 0.7;
 
-/// The recordings of one guitar, in order of pitch.
-struct Set {
-    notes: Vec<Note>,
-}
+const MISSING: &str = "Faltan las grabaciones de una guitarra, que no puede sonar. Vuelve a instalar Colibrí para recuperarlas.";
 
-struct Note {
-    pitch: u8,
-    /// From the softest to the strongest, and the takes of each one.
-    layers: Vec<Vec<Recording>>,
-}
-
-static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 static SETS: [OnceLock<Set>; GuitarPreset::ALL.len()] =
     [const { OnceLock::new() }; GuitarPreset::ALL.len()];
-
-/// Where the recordings are. Without this, in the source code.
-pub fn set_folder(folder: PathBuf) {
-    // The application only does it once, when it starts.
-    let _ = FOLDER.set(folder);
-}
 
 /// Reads the recordings of a guitar, which takes a moment. Until then it is
 /// silent.
 pub fn prepare(preset: GuitarPreset) -> Result<()> {
     let set = &SETS[preset as usize];
     if set.get().is_none() {
-        let name = match preset {
-            GuitarPreset::Steel => "steel",
-            GuitarPreset::Nylon => "nylon",
-            GuitarPreset::Jazz => "jazz",
+        let folder = match preset {
+            GuitarPreset::Steel => "guitars/steel",
+            GuitarPreset::Nylon => "guitars/nylon",
+            GuitarPreset::Jazz => "guitars/jazz",
         };
-        let source = || Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/guitars");
-        let folder = FOLDER.get().cloned().unwrap_or_else(source).join(name);
         // If someone else finished before, theirs is the same.
-        let _ = set.set(read(&folder)?);
+        let _ = set.set(Set::read(folder, MISSING)?);
     }
     Ok(())
-}
-
-fn read(folder: &Path) -> Result<Set> {
-    let missing = || {
-        Error::Invalid(
-            "Faltan las grabaciones de una guitarra, que no puede sonar. Vuelve a instalar Colibrí para recuperarlas.",
-        )
-    };
-    let files = std::fs::read_dir(folder).map_err(|_| missing())?;
-    let mut files: Vec<_> = files
-        .flatten()
-        .filter_map(|file| Some((place(&file.path())?, file.path())))
-        .collect();
-    files.sort();
-
-    let next = AtomicUsize::new(0);
-    let done = Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(2, |count| count.get().min(8));
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                while let Some((place, path)) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let recording = decode(path).map(|audio| Recording::new(&audio));
-                    let mut done = done.lock().unwrap_or_else(PoisonError::into_inner);
-                    done.push((*place, recording));
-                }
-            });
-        }
-    });
-
-    let mut done = done.into_inner().unwrap_or_else(PoisonError::into_inner);
-    done.sort_by_key(|(place, _)| *place);
-    let mut notes: Vec<Note> = Vec::new();
-    let mut last = None;
-    for ([pitch, layer, _], recording) in done {
-        if notes.last().is_none_or(|note| note.pitch != pitch) {
-            notes.push(Note {
-                pitch,
-                layers: Vec::new(),
-            });
-        }
-        if let Some(note) = notes.last_mut() {
-            if last != Some((pitch, layer)) {
-                note.layers.push(Vec::new());
-            }
-            if let Some(takes) = note.layers.last_mut() {
-                takes.push(recording?);
-            }
-        }
-        last = Some((pitch, layer));
-    }
-    if notes.is_empty() {
-        return Err(missing());
-    }
-    Ok(Set { notes })
-}
-
-/// Pitch, strength and take of a file, or `None` if it is something else.
-fn place(path: &Path) -> Option<[u8; 3]> {
-    let name = path.file_name()?.to_str()?.strip_suffix(".ogg")?;
-    let numbers: Option<Vec<u8>> = name.split('-').map(|part| part.parse().ok()).collect();
-    numbers?.try_into().ok()
 }
 
 #[derive(Clone, Copy)]
@@ -347,14 +264,6 @@ mod tests {
                 assert!(levels.is_sorted(), "{preset:?} {pitch}: {levels:?}");
             }
         }
-    }
-
-    #[test]
-    fn without_its_files_a_guitar_says_so() {
-        let folder = tempfile::tempdir().unwrap();
-        std::fs::write(folder.path().join("LICENSE.txt"), "").unwrap();
-        assert!(read(folder.path()).is_err());
-        assert!(read(&folder.path().join("steel")).is_err());
     }
 
     #[test]
