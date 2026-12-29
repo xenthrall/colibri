@@ -64,7 +64,7 @@
   const text = (point: Point) =>
     point === "lowCut"
       ? shown.lowCut <= 20
-        ? "apagado"
+        ? t.mixer.off
         : `desde ${formatFrequency(shown.lowCut)}`
       : `${formatFrequency(shown[point].frequency)}, ${formatDb(shown[point].gainDb)}`;
 
@@ -114,7 +114,7 @@
   {#snippet aside()}
     {#if shown.enabled}
       <span class="digits truncate text-[0.6875rem] text-faint">
-        {POINTS.find(([point]) => point === active)?.[2]}: {text(active)}
+        {t.mixer.bands[active][1]}: {text(active)}
       </span>
     {/if}
   {/snippet}

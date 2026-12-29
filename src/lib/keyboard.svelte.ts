@@ -42,10 +42,10 @@ class Keyboard {
   /** What each finger is pressing. The mouse is one more. */
   private fingers = $state.raw<ReadonlyMap<string, number>>(new Map());
 
-  /** The track that can be played: the one that is open, if it has notes. */
+  /** The track that can be played: the one in sight, if it has notes. */
   private track = $derived.by((): number | null => {
-    const { editor, mixerOpen } = studio;
-    const plays = editor && !mixerOpen && editor.instrument.type !== "drums";
+    const { editor, editorShown } = studio;
+    const plays = editor && editorShown && editor.instrument.type !== "drums";
     return plays ? editor.track.id : null;
   });
 

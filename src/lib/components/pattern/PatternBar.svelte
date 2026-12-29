@@ -7,8 +7,8 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Square from "@lucide/svelte/icons/square";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
+  import PanelControls from "$lib/components/shell/PanelControls.svelte";
   import EditableName from "$lib/components/ui/EditableName.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
@@ -24,12 +24,11 @@
     project: Project;
     /** Patterns to start from. */
     examples: ExamplePattern[];
-    closeLabel: string;
     /** Controls that only one editor has. */
     children?: Snippet;
   }
 
-  let { pattern, project, examples, closeLabel, children }: Props = $props();
+  let { pattern, project, examples, children }: Props = $props();
 
   const patterns = $derived(project.patterns.filter(({ kind }) => (kind === "drums") === (pattern.kind === "drums")));
   /** This pattern, and not the one of another instrument. */
@@ -37,7 +36,7 @@
   const blocked = $derived(studio.isRecording);
 </script>
 
-<div class="flex items-center gap-1.5">
+<div class="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 @wide:flex-nowrap">
   <button
     type="button"
     class="mr-1 flex h-8 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold text-on-violet hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
@@ -92,7 +91,7 @@
       </div>
     {/snippet}
   </Popover>
-  <h2 class="w-44 min-w-20 shrink font-semibold">
+  <h2 class="w-44 min-w-15 shrink font-semibold">
     <EditableName
       value={pattern.name}
       label={t.pattern.name}
@@ -141,7 +140,7 @@
     {/each}
   </div>
 
-  <div class="ml-3 w-26 min-w-16">
+  <div class="ml-2 w-26 min-w-16">
     <Slider
       label={t.pattern.swingHint}
       min={0}
@@ -161,8 +160,6 @@
       disabled={blocked}
       onclick={() => studio.placePattern()}><Plus size={16} /> {t.pattern.place}</TextButton
     >
-    <IconButton label={closeLabel} onclick={studio.closeEditor}>
-      <X size={18} />
-    </IconButton>
+    <div class="hidden @wide:block"><PanelControls panel="editor" /></div>
   </div>
 </div>

@@ -378,6 +378,9 @@ export type NoteNames = "language" | "solfege" | "letters";
 
 export type TrackSize = "compact" | "normal" | "large";
 
+/** Where a panel is, next to the tracks. */
+export type PanelPlace = "bottom" | "right";
+
 export type TimelineUnit = "bars" | "seconds";
 
 export interface Settings {
@@ -385,8 +388,12 @@ export interface Settings {
   language: Language;
   noteNames: NoteNames;
   trackSize: TrackSize;
-  /** Height of the lower panel, in pixels. */
+  /** Height of the place below the tracks, in pixels. */
   panelHeight: number;
+  /** Width of the place at their right, in pixels. */
+  sidePanelWidth: number;
+  editorPlace: PanelPlace;
+  mixerPlace: PanelPlace;
   inputDevice: string | null;
   latencyMs: number;
   countIn: boolean;

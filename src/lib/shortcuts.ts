@@ -49,6 +49,8 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
       return () => studio.tapTempo(event.timeStamp);
     case "e":
       return studio.toggleEditor;
+    case "f":
+      return () => studio.toggleFull();
     case "p":
       return keyboard.toggle;
     case "x":

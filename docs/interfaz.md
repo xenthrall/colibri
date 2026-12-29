@@ -23,6 +23,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/melodic.ts`, `drums.ts` | Ejemplos para empezar, y las piezas de la batería |
 | `src/lib/units.ts` | Volumen, frecuencia y otras cantidades: cómo se escriben y su lugar en un control |
 | `src/lib/mixer.ts`, `voice.ts` | Límites de los efectos |
+| `src/lib/panels.ts` | Lugares de los paneles, su tamaño y la distribución normal |
 | `src/lib/shortcuts.ts` | Atajos. La lista de ayuda está en `i18n`, en `shortcuts` |
 
 ## Idiomas
@@ -45,7 +46,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | Carpeta | Contiene |
 | --- | --- |
 | `ui/` | Piezas sin conocimiento de la canción: botones, deslizadores, menús |
-| `shell/` | Marco de la app: barra superior, panel inferior, barra de estado, bienvenida, avisos |
+| `shell/` | Marco de la app: barra superior, paneles, barra de estado, bienvenida, avisos |
 | `transport/` | Reproducir, grabar, tempo, metrónomo, micrófono |
 | `timeline/` | Regla, bucle, pistas y clips |
 | `pattern/` | Barra común de los editores de patrones |
@@ -60,9 +61,9 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 La música ocupa la pantalla; los controles, lo mínimo:
 
 - **Barra superior**: una sola fila. Lo que se usa poco va dentro de un menú.
-- **Panel inferior** (`BottomPanel`): uno solo para todos los editores. Se estira
-  por su borde, se oculta con la tecla E y recuerda su altura. Un editor nuevo es
-  una carpeta nueva y llena la altura que el panel le da.
+- **Paneles** (`Panel`): el editor (E) y el mezclador (X). Cada uno va abajo, a la
+  derecha o a pantalla completa (F). Se estiran por su borde y recuerdan lugar y
+  tamaño. Un editor nuevo es una carpeta nueva y llena el espacio que el panel le da.
 - **Barra de estado**: preferencias de la vista y datos del clip seleccionado, sin
   empujar nada al aparecer.
 - **Configuración** (`SettingsDialog`, Ctrl + ,): todas las preferencias. Se aplican y se
@@ -73,8 +74,20 @@ La música ocupa la pantalla; los controles, lo mínimo:
 - **Pistas** en tres alturas (`trackSize`). En la normal, los valores de volumen y
   paneo se ven al usarlos; en la compacta no hay deslizadores.
 
-`studio.editor` dice qué pista y qué patrón se editan; `studio.mixerOpen`, si el
-mezclador ocupa su lugar. `+page.svelte` elige el componente.
+`studio.editor` dice qué pista y qué patrón se editan. `+page.svelte` elige el
+componente.
+
+## Paneles
+
+- `studio.editorShown` y `mixerShown` dicen qué se ve. En lugares distintos, los dos; en
+  el mismo, el mezclador va delante y el editor espera.
+- Mover un panel al lugar del otro los intercambia si ambos se ven.
+- Cambiar de lugar solo cambia el CSS: el panel no se vuelve a crear y conserva su
+  desplazamiento. A pantalla completa, las pistas quedan detrás por la misma razón.
+- Lo que va dentro se adapta al ancho **del panel**, no al de la ventana: variantes
+  `@wide:` (la barra cabe en una fila) y `@3xl:`. Prueba un editor nuevo también con 340 píxeles.
+- `PanelControls` aparece en la primera fila del contenido si el panel es ancho, y en
+  una fila propia si no.
 
 ## Cambios continuos
 

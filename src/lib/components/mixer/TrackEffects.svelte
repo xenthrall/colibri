@@ -54,13 +54,13 @@
         : "border-line text-faint hover:border-control hover:text-ink",
     ]}
     title={hint}
-    aria-label={`${name}: ${on ? "encendido" : "apagado"}`}
+    aria-label={on ? t.mixer.lightOn(name) : t.mixer.lightOff(name)}
     {onclick}>{name}</button
   >
 {/snippet}
 
 <div class="flex flex-col gap-1.5">
-  <h2 class="truncate pr-8 font-semibold">{track.name}</h2>
+  <h2 class="truncate font-semibold @wide:pr-28">{track.name}</h2>
   <div class="flex flex-wrap gap-1" role="group" aria-label={t.mixer.whatIsOn}>
     {#each stagesOf(track) as { id, name, on } (id)}
       {@render light(name, on, on ? t.mixer.isOn : t.mixer.isOff, () =>

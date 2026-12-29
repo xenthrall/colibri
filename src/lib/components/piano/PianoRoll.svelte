@@ -19,7 +19,7 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col gap-2">
-  <div class="flex shrink-0 items-center gap-1">
+  <div class="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2">
     <NoteTools {editor} songKey={project.key} />
   </div>
   <NoteGrid {editor} {recorded} tempo={project.tempo} songKey={project.key} />

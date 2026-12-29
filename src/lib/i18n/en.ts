@@ -98,8 +98,6 @@ export const en: Texts = {
     export: "Export",
 
     closeMessage: "Close this message",
-    panelHeight: "Panel height",
-    panelHeightHint: "Drag to change the height. Double-click to go back to normal",
     theme: "App theme",
 
     selectedClip: "Selected clip",
@@ -129,6 +127,21 @@ export const en: Texts = {
     trackHeight: "Track height",
     zoomOut: "Zoom out (Ctrl+wheel)",
     zoomIn: "Zoom in (Ctrl+wheel)",
+  },
+
+  panels: {
+    size: "Panel size",
+    sizeHint: "Drag to change the size. Double-click to go back to normal",
+    move: "Where this panel goes",
+    places: { bottom: "Bottom", right: "Right" },
+    reset: "Default layout",
+    resetHint: "The editor at the bottom and the mixer on the right, in their usual size",
+    enlarge: "Full screen (F)",
+    restore: "Back to the tracks (F)",
+    close: { editor: "Close the editor (E)", mixer: "Close the mixer (X)" },
+    editorPlace: "Editor position",
+    mixerPlace: "Mixer position",
+    placeHint: "In different places, you can see both at once.",
   },
 
   settings: {
@@ -330,7 +343,6 @@ export const en: Texts = {
   },
 
   drums: {
-    close: "Close the drum machine",
     newVelocity: "Velocity of new steps",
     velocity: (value) => `Velocity ${value}`,
     newHits: "Hits in new steps",
@@ -371,7 +383,6 @@ export const en: Texts = {
   },
 
   melodic: {
-    close: "Close the instrument",
     whatToEdit: "What to edit",
     chords: "Chords",
     chordsHint: "Write the chords and the strumming",
@@ -596,6 +607,9 @@ export const en: Texts = {
   },
 
   mixer: {
+    off: "off",
+    lightOn: (name) => `${name}: on`,
+    lightOff: (name) => `${name}: off`,
     tracks: "Tracks",
     shared: "Shared effects and master",
     close: "Close the mixer (X)",
@@ -734,6 +748,7 @@ export const en: Texts = {
       ["E", "Show or hide the editor"],
       ["P", "Play with the keyboard"],
       ["X", "Show or hide the mixer"],
+      ["F", "Panel in full screen, or back"],
       ["Home", "Go to start"],
       ["S", "Split at playhead"],
       ["Right-click", "Clip options"],

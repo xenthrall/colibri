@@ -34,7 +34,7 @@
   </label>
 {/snippet}
 
-<div class="grid grid-cols-5 gap-x-6">
+<div class="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6 gap-y-4">
   <Knobs title={t.synth.oscillators} hint={t.synth.oscillatorsHint}>
     {@render waveField(t.synth.wave1, synth.first, (first) => change({ first }))}
     {@render waveField(t.synth.wave2, synth.second, (second) => change({ second }))}

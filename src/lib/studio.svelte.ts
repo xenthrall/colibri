@@ -2,6 +2,7 @@ import * as api from "./api";
 import { language, t } from "./i18n/index.svelte";
 import { patternLength, samplesPerTick, TapTempo, ticksPerBar, tickInPattern } from "./music";
 import { forgetPeaks, LivePeaks } from "./peaks";
+import { type PanelName, USUAL_PANELS } from "./panels";
 import { errorText, noticeText } from "./problems";
 import { forgetSinging } from "./singing";
 import type {
@@ -17,6 +18,7 @@ import type {
   Levels,
   LiveTake,
   NewInstrument,
+  PanelPlace,
   Pattern,
   PatternClip,
   PatternKind,
@@ -132,8 +134,11 @@ class Studio {
 
   settingsOpen = $state(false);
 
-  /** The mixer takes the place of the editor, which waits behind it. */
-  mixerOpen = $state(false);
+  private mixerOpen = $state(false);
+  /** The panel that covers the tracks, if any. */
+  fullPanel = $state<PanelName | null>(null);
+  /** The last panel that was used. */
+  lastPanel: PanelName = "editor";
   private wantedChannel = $state.raw<Channel | null>(null);
 
   /** The first track, until another one is chosen or if that one is gone. */
@@ -179,6 +184,15 @@ class Studio {
     const pattern = patterns.find((pattern) => pattern.id === ids?.pattern) ?? patterns[0];
     return pattern ? { track, pattern, instrument, clips } : null;
   });
+
+  private samePlace = $derived(this.settings?.editorPlace === this.settings?.mixerPlace);
+  mixerShown = $derived(this.mixerOpen && this.fullPanel !== "editor");
+  /** In the same place, the mixer goes in front and the editor waits behind. */
+  editorShown = $derived(
+    this.editor !== null &&
+      this.fullPanel !== "mixer" &&
+      (!this.mixerOpen || !this.samePlace || this.fullPanel === "editor"),
+  );
 
   samplesPerTick = $derived(
     this.project ? samplesPerTick(this.project.tempo, this.project.sampleRate) : 1,
@@ -416,20 +430,19 @@ class Studio {
 
   /** Without a pattern, shows the one the track already uses. */
   openEditor(track: number, pattern?: number) {
-    this.mixerOpen = false;
+    this.revealEditor();
     const content = this.project?.tracks.find(({ id }) => id === track)?.content;
     const used = content?.type === "instrument" ? content.clips[0]?.pattern : undefined;
     this.openIds = { track, pattern: pattern ?? used ?? this.openIds?.pattern ?? 0 };
   }
 
-  /** What the lower panel showed before it was closed. */
+  /** What the editor showed before it was closed. */
   private lastIds: { track: number; pattern: number } | null = null;
 
-  /** Hides the lower panel, or shows the selected pattern or the last one. */
+  /** Hides the editor, or shows the selected pattern or the last one. */
   toggleEditor = () => {
-    const covered = this.mixerOpen;
-    this.mixerOpen = false;
-    if (this.editor) return covered ? undefined : this.closeEditor();
+    if (this.editorShown) return this.closeEditor();
+    if (this.editor) return this.revealEditor();
     if (this.selection?.type === "pattern") {
       const { track, pattern } = this.selection;
       return this.openEditor(track.id, pattern.id);
@@ -444,15 +457,65 @@ class Studio {
   closeEditor = () => {
     this.lastIds = this.openIds;
     this.openIds = null;
+    if (this.fullPanel === "editor") this.fullPanel = null;
     if (this.patternStatus) return this.run(api.pause);
   };
 
-  toggleMixer = () => (this.mixerOpen = !this.mixerOpen);
+  // ----- Panels
+
+  private revealEditor() {
+    if (this.fullPanel === "mixer") this.fullPanel = null;
+    if (this.samePlace) this.mixerOpen = false;
+    this.lastPanel = "editor";
+  }
+
+  private revealMixer() {
+    if (this.fullPanel === "editor") this.fullPanel = null;
+    this.mixerOpen = true;
+    this.lastPanel = "mixer";
+  }
+
+  toggleMixer = () => {
+    if (!this.mixerShown) return this.revealMixer();
+    this.mixerOpen = false;
+    this.fullPanel = null;
+  };
+
+  closePanel = (panel: PanelName) =>
+    panel === "editor" ? this.closeEditor() : this.toggleMixer();
+
+  /** Covers the tracks with a panel, or shows them again. */
+  toggleFull = (panel: PanelName = this.lastPanel) => {
+    if (this.fullPanel) return void (this.fullPanel = null);
+    const other = panel === "editor" ? "mixer" : "editor";
+    const isShown = { editor: this.editorShown, mixer: this.mixerShown };
+    this.fullPanel = isShown[panel] ? panel : isShown[other] ? other : null;
+  };
+
+  /** If the other panel is there and can be seen, they change places. */
+  movePanel = (panel: PanelName, place: PanelPlace) => {
+    if (!this.settings) return;
+    const { editorPlace, mixerPlace } = this.settings;
+    const bothSeen = this.editor !== null && this.mixerOpen && !this.samePlace;
+    this.fullPanel = null;
+    const other = place === "bottom" ? "right" : "bottom";
+    if (panel === "editor") {
+      const swap = bothSeen && mixerPlace === place;
+      return this.changeSettings({ editorPlace: place, mixerPlace: swap ? other : mixerPlace });
+    }
+    const swap = bothSeen && editorPlace === place;
+    return this.changeSettings({ mixerPlace: place, editorPlace: swap ? other : editorPlace });
+  };
+
+  resetPanels = () => {
+    this.fullPanel = null;
+    return this.changeSettings(USUAL_PANELS);
+  };
 
   /** Shows a channel of the mixer in detail. */
   openMixer(channel: Channel) {
     this.wantedChannel = channel;
-    this.mixerOpen = true;
+    this.revealMixer();
   }
 
   // New things are born with a name in the language of the user.

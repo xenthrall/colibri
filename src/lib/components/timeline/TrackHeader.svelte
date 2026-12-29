@@ -41,7 +41,7 @@
   const instrument = $derived(
     track.content.type === "instrument" ? track.content.instrument.type : null,
   );
-  const showingEditor = $derived(!studio.mixerOpen && studio.editor?.track.id === track.id);
+  const showingEditor = $derived(studio.editorShown && studio.editor?.track.id === track.id);
   const active = $derived(activeIn(track));
   const toggle =
     "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";

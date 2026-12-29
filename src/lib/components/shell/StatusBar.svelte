@@ -107,10 +107,10 @@
       type="button"
       class={[
         "mr-1 flex h-5.5 shrink-0 items-center gap-1.5 rounded-[5px] px-2 transition-colors duration-(--duration-quick) hover:bg-hover",
-        studio.mixerOpen ? "bg-raised text-violet-bright" : "text-muted",
+        studio.mixerShown ? "bg-raised text-violet-bright" : "text-muted",
       ]}
       title={t.shell.toggleMixer}
-      aria-pressed={studio.mixerOpen}
+      aria-pressed={studio.mixerShown}
       onclick={studio.toggleMixer}
     >
       <SlidersVertical size={15} /> {t.shell.mixer}

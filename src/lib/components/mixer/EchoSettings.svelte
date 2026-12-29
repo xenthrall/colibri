@@ -21,7 +21,7 @@
 </script>
 
 <h3 class="font-semibold">{t.mixer.stages.echo}</h3>
-<p class="pr-6 text-label text-muted">
+<p class="@wide:pr-6 text-label text-muted">
   {t.mixer.echoText}
 </p>
 <label class="block">

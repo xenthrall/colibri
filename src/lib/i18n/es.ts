@@ -105,8 +105,6 @@ export const es = {
     export: "Exportar",
 
     closeMessage: "Cerrar este mensaje",
-    panelHeight: "Altura del panel",
-    panelHeightHint: "Arrastra para cambiar la altura. Doble clic para volver a la normal",
     theme: "Tema de la aplicación",
 
     selectedClip: "Clip seleccionado",
@@ -137,6 +135,22 @@ export const es = {
     trackHeight: "Altura de las pistas",
     zoomOut: "Alejar (Ctrl+rueda)",
     zoomIn: "Acercar (Ctrl+rueda)",
+  },
+
+  /** The editor and the mixer. */
+  panels: {
+    size: "Tamaño del panel",
+    sizeHint: "Arrastra para cambiar el tamaño. Doble clic para volver al normal",
+    move: "Dónde va este panel",
+    places: { bottom: "Abajo", right: "A la derecha" },
+    reset: "Distribución normal",
+    resetHint: "El editor abajo y el mezclador a la derecha, con su tamaño de siempre",
+    enlarge: "Pantalla completa (F)",
+    restore: "Volver a las pistas (F)",
+    close: { editor: "Cerrar el editor (E)", mixer: "Cerrar el mezclador (X)" },
+    editorPlace: "Lugar del editor",
+    mixerPlace: "Lugar del mezclador",
+    placeHint: "En lugares distintos se ven los dos a la vez.",
   },
 
   settings: {
@@ -354,7 +368,6 @@ export const es = {
   },
 
   drums: {
-    close: "Cerrar la caja de ritmos",
     newVelocity: "Intensidad de los pasos nuevos",
     velocity: (value: number) => `Intensidad ${value}`,
     newHits: "Golpes de los pasos nuevos",
@@ -403,7 +416,6 @@ export const es = {
   },
 
   melodic: {
-    close: "Cerrar el instrumento",
     whatToEdit: "Qué editar",
     chords: "Acordes",
     chordsHint: "Escribir los acordes y el rasgueo",
@@ -646,6 +658,9 @@ export const es = {
   },
 
   mixer: {
+    off: "apagado",
+    lightOn: (name: string) => `${name}: encendido`,
+    lightOff: (name: string) => `${name}: apagado`,
     tracks: "Pistas",
     shared: "Efectos compartidos y general",
     close: "Cerrar el mezclador (X)",
@@ -791,6 +806,7 @@ export const es = {
       ["E", "Mostrar u ocultar el editor"],
       ["P", "Tocar con el teclado"],
       ["X", "Mostrar u ocultar el mezclador"],
+      ["F", "Panel a pantalla completa, o volver"],
       ["Inicio", "Ir al inicio"],
       ["S", "Dividir en el cursor"],
       ["Clic derecho", "Opciones del clip"],

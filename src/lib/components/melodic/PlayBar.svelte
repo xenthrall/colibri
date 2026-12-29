@@ -14,7 +14,7 @@
   const playing = $derived(chordName(pitches) ?? pitches.map(noteName).join(" "));
 </script>
 
-<div class="flex shrink-0 items-center gap-4 text-label" role="group" aria-label={t.melodic.play}>
+<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 text-label" role="group" aria-label={t.melodic.play}>
   <div class="flex items-center" role="group" aria-label={t.melodic.keyboardOctave}>
     <IconButton label={t.melodic.octaveDown} onclick={() => keyboard.moveOctave(-1)}>
       <Minus size={15} />

@@ -46,7 +46,7 @@
   });
 </script>
 
-<PatternBar {pattern} {project} examples={MELODIES} closeLabel={t.melodic.close}>
+<PatternBar {pattern} {project} examples={MELODIES}>
   <div
     class="ml-3 flex shrink-0 rounded-control bg-raised p-0.5"
     role="group"

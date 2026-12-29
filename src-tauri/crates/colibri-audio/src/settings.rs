@@ -10,7 +10,9 @@ use crate::model::edit::{MAX_VOLUME_DB, MIN_VOLUME_DB};
 const MAX_RECENT: usize = 6;
 const MAX_LATENCY_MS: i32 = 500;
 const MIN_PANEL_HEIGHT: u32 = 200;
-const MAX_PANEL_HEIGHT: u32 = 2_000;
+const MIN_SIDE_PANEL_WIDTH: u32 = 340;
+/// Beyond this it is a mistake in the file, whatever the screen is.
+const MAX_PANEL_SIZE: u32 = 8_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -31,8 +33,12 @@ pub struct Settings {
     pub language: Language,
     pub note_names: NoteNames,
     pub track_size: TrackSize,
-    /// Height of the lower panel, in pixels.
+    /// Height of the place below the tracks, in pixels.
     pub panel_height: u32,
+    /// Width of the place at the right of the tracks, in pixels.
+    pub side_panel_width: u32,
+    pub editor_place: PanelPlace,
+    pub mixer_place: PanelPlace,
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
@@ -97,6 +103,14 @@ pub enum TrackSize {
     Large,
 }
 
+/// Where a panel is, next to the tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PanelPlace {
+    Bottom,
+    Right,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -114,6 +128,9 @@ impl Default for Settings {
             note_names: NoteNames::Language,
             track_size: TrackSize::Normal,
             panel_height: 380,
+            side_panel_width: 440,
+            editor_place: PanelPlace::Bottom,
+            mixer_place: PanelPlace::Right,
             recent: Vec::new(),
         }
     }
@@ -144,8 +161,9 @@ impl Settings {
 
     fn cleaned(mut self) -> Self {
         self.latency_ms = self.latency_ms.clamp(-MAX_LATENCY_MS, MAX_LATENCY_MS);
-        // The interface also keeps it inside the window.
-        self.panel_height = self.panel_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT);
+        // The interface also keeps them inside the window.
+        self.panel_height = self.panel_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_SIZE);
+        self.side_panel_width = (self.side_panel_width).clamp(MIN_SIDE_PANEL_WIDTH, MAX_PANEL_SIZE);
         self.metronome_db = self.metronome_db.clamp(MIN_VOLUME_DB, MAX_VOLUME_DB);
         self
     }
@@ -197,6 +215,18 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(Settings::load(&path), expected);
+    }
+
+    #[test]
+    fn panels_are_moved_and_keep_a_reasonable_size() {
+        let change =
+            serde_json::from_str(r#"{ "editorPlace": "right", "sidePanelWidth": 3 }"#).unwrap();
+        let expected = Settings {
+            editor_place: PanelPlace::Right,
+            side_panel_width: MIN_SIDE_PANEL_WIDTH,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::default().with(change), expected);
     }
 
     #[test]

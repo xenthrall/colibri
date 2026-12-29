@@ -53,3 +53,16 @@
     onchoose={(trackSize) => studio.changeSettings({ trackSize })}
   />
 </SettingRow>
+
+{#each ["editor", "mixer"] as const as panel (panel)}
+  {const name = $derived(t.panels[`${panel}Place`])}
+  <SettingRow {name} hint={panel === "mixer" ? t.panels.placeHint : undefined}>
+    <Choices
+      label={name}
+      options={t.panels.places}
+      chosen={settings[`${panel}Place`]}
+      hint={(place) => place}
+      onchoose={(place) => studio.movePanel(panel, place)}
+    />
+  </SettingRow>
+{/each}

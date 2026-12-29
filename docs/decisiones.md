@@ -101,10 +101,12 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 
 ## Aspecto
 
-- **Los controles ocupan lo mínimo**: una barra superior de una fila, un solo panel
-  inferior y las acciones del clip en su menú.
-- **La altura del panel y de las pistas es una preferencia de la app**, no del
-  proyecto.
+- **Los controles ocupan lo mínimo**: una barra superior de una fila, dos paneles
+  y las acciones del clip en su menú.
+- **El lugar y el tamaño de los paneles y la altura de las pistas son preferencias de la
+  app**, no del proyecto.
+- **Los paneles tienen lugares fijos**, abajo y a la derecha. Sueltos sobre la ventana se
+  tapan entre sí, y habría que ordenarlos en vez de hacer música.
 
 - **El tema es una preferencia de la app**, y empieza en oscuro. También puede
   seguir al sistema.

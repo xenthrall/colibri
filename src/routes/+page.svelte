@@ -2,7 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { onFilesDropped } from "$lib/api";
-  import BottomPanel from "$lib/components/shell/BottomPanel.svelte";
+  import Panel from "$lib/components/shell/Panel.svelte";
   import Mixer from "$lib/components/mixer/Mixer.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
   import MelodicPanel from "$lib/components/melodic/MelodicPanel.svelte";
@@ -67,26 +67,34 @@
   <main class="relative flex min-h-0 flex-1 flex-col">
     {#if studio.loading}
       <p class="m-auto text-muted" role="status">{t.shell.opening}</p>
-    {:else if studio.project}
-      {#if studio.settings}
-        <Timeline project={studio.project} settings={studio.settings} />
-      {/if}
-      {#if studio.mixerOpen && studio.settings}
-        <BottomPanel label={t.shell.mixer} height={studio.settings.panelHeight}>
-          <Mixer project={studio.project} />
-        </BottomPanel>
-      {:else if studio.editor && studio.settings}
-        {const { track, pattern, instrument } = $derived(studio.editor)}
-        <BottomPanel label={t.shell.instrumentOf(track.name)} height={studio.settings.panelHeight}>
-          <div class="contents" style:--track={`var(--color-track-${track.color})`}>
-            {#if instrument.type === "drums"}
-              <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
-            {:else}
-              <MelodicPanel {track} {pattern} {instrument} project={studio.project} />
-            {/if}
-          </div>
-        </BottomPanel>
-      {/if}
+    {:else if studio.project && studio.settings}
+      <div class="panels">
+        <!-- `contents`, so it only decides whether the tracks can be used. -->
+        <div class="contents" inert={studio.fullPanel !== null}>
+          <Timeline project={studio.project} settings={studio.settings} />
+        </div>
+        {#if studio.editor && studio.editorShown}
+          {const { track, pattern, instrument } = $derived(studio.editor)}
+          <Panel
+            panel="editor"
+            label={t.shell.instrumentOf(track.name)}
+            settings={studio.settings}
+          >
+            <div class="contents" style:--track={`var(--color-track-${track.color})`}>
+              {#if instrument.type === "drums"}
+                <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
+              {:else}
+                <MelodicPanel {track} {pattern} {instrument} project={studio.project} />
+              {/if}
+            </div>
+          </Panel>
+        {/if}
+        {#if studio.mixerShown}
+          <Panel panel="mixer" label={t.shell.mixer} settings={studio.settings}>
+            <Mixer project={studio.project} />
+          </Panel>
+        {/if}
+      </div>
     {:else}
       <Welcome />
     {/if}
@@ -108,6 +116,15 @@
 </div>
 
 <style>
+  /* The tracks, a place below them and another at their right. */
+  .panels {
+    display: grid;
+    flex: 1;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    min-height: 0;
+    container-type: size;
+  }
+
   /* The ring of the logo, stretched along the whole studio. */
   .ring-line {
     height: 2px;

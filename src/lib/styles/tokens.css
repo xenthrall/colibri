@@ -4,6 +4,9 @@
  * `--color-panel` becomes `bg-panel`, `text-panel`, `border-panel`...
  */
 @theme static {
+  /* A panel where the bar of an editor fits in one row: `@wide:`. */
+  --container-wide: 65.5rem;
+
   /* Only our own palette exists; Tailwind's default colors are removed. */
   --color-*: initial;
 

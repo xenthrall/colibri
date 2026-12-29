@@ -36,7 +36,7 @@
   }
 </script>
 
-<PatternBar {pattern} {project} examples={RHYTHMS} closeLabel={t.drums.close}>
+<PatternBar {pattern} {project} examples={RHYTHMS}>
   <div class="ml-2 w-26 min-w-16">
     <Slider
       label={t.drums.newVelocity}
@@ -63,7 +63,7 @@
   </select>
 </PatternBar>
 
-<div class="flex items-center gap-3">
+<div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
   <Choices
     label={t.drums.kit}
     options={t.drums.presets}
@@ -87,7 +87,7 @@
       />
     </div>
   </div>
-  <p class="min-w-0 truncate text-label text-faint" title={t.drums.credits[kit.preset]}>
+  <p class="min-w-0 max-w-full truncate text-label text-faint" title={t.drums.credits[kit.preset]}>
     {t.drums.credits[kit.preset]}
   </p>
 </div>
@@ -102,7 +102,7 @@
       {const name = $derived(t.drums.sounds[sound])}
       {const pad = $derived(padOf(sound))}
       <div class="flex items-center gap-0.5">
-        <span class="w-32 truncate {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
+        <span class="w-24 truncate @3xl:w-32 {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
         <ToggleButton
           label={t.common.mute(name)}
           tone="gold"
@@ -118,7 +118,7 @@
             studio.edit({ type: "setPadSoloed", track: track.id, sound, soloed: !pad.soloed })}
           >S</ToggleButton
         >
-        <div class="ml-1.5 w-32">
+        <div class="ml-1.5 hidden w-32 @3xl:block">
           <Slider
             inline
             label={t.common.volumeOf(name)}
