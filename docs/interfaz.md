@@ -22,7 +22,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | Carpeta | Contiene |
 | --- | --- |
 | `ui/` | Piezas sin conocimiento de la canción: botones, deslizadores, menús |
-| `shell/` | Marco de la app: barra superior, barra de estado, bienvenida, avisos |
+| `shell/` | Marco de la app: barra superior, panel inferior, barra de estado, bienvenida, avisos |
 | `transport/` | Reproducir, grabar, tempo, metrónomo, micrófono |
 | `timeline/` | Regla, bucle, pistas y clips |
 | `pattern/` | Barra común de los editores de patrones |
@@ -30,8 +30,18 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `piano/` | Piano roll: teclado, notas y sus herramientas |
 | `synth/` | Ajustes del sintetizador |
 
-Un editor nuevo es una carpeta nueva y se abre en el panel inferior, sin tapar la
-línea de tiempo. `studio.editor` dice qué pista y qué patrón muestra, y
+La música ocupa la pantalla; los controles, lo mínimo:
+
+- **Barra superior**: una sola fila. Lo que se usa poco va dentro de un menú.
+- **Panel inferior** (`BottomPanel`): uno solo para todos los editores. Se estira
+  por su borde, se oculta con la tecla E y recuerda su altura. Un editor nuevo es
+  una carpeta nueva y llena la altura que el panel le da.
+- **Barra de estado**: preferencias de la vista y datos del clip seleccionado, sin
+  empujar nada al aparecer.
+- **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
+  opción tiene también su atajo.
+- **Pistas** en tres alturas (`trackSize`). En la normal, los valores de volumen y
+  paneo se ven al usarlos; en la compacta no hay deslizadores. `studio.editor` dice qué pista y qué patrón muestra, y
 `+page.svelte` elige el componente según el instrumento.
 
 ## Cambios continuos

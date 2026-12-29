@@ -1,5 +1,6 @@
 <script lang="ts">
   import Mic from "@lucide/svelte/icons/mic";
+  import MicOff from "@lucide/svelte/icons/mic-off";
   import { inputDevices } from "$lib/api";
   import { studio } from "$lib/studio.svelte";
   import type { InputDevice, Settings } from "$lib/types";
@@ -9,7 +10,7 @@
 
   let devices = $state.raw<InputDevice[]>([]);
   const chosen = $derived(devices.find((device) => device.id === settings.inputDevice));
-  const name = $derived(settings.inputDevice ? (chosen?.name ?? "Otro micrófono") : "Micrófono");
+  const armed = $derived(studio.armedTrack !== null);
 
   async function refresh() {
     try {
@@ -21,13 +22,13 @@
 </script>
 
 <Popover
-  label="Micrófono y opciones de grabación"
-  triggerClass="flex max-w-full items-center gap-2 rounded-control px-2 py-1 text-muted transition-colors hover:bg-hover hover:text-ink"
+  label={armed
+    ? "Micrófono encendido. Opciones de grabación"
+    : "Micrófono apagado: arma una pista para usarlo. Opciones de grabación"}
   onopen={refresh}
 >
   {#snippet trigger()}
-    <Mic size={16} class="shrink-0" />
-    <span class="truncate">{name}</span>
+    {#if armed}<Mic size={17} class="text-violet-bright" />{:else}<MicOff size={17} />{/if}
   {/snippet}
 
   <div class="flex w-80 flex-col gap-4 p-3">

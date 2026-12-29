@@ -56,7 +56,7 @@
 >
   {#each marks as mark (mark.x)}
     <span
-      class="digits pointer-events-none absolute top-3 bottom-0 border-l pt-1.5 pl-1.5 text-[0.6875rem] text-muted {mark.label ? 'border-control' : 'border-line'}"
+      class="digits pointer-events-none absolute top-2.5 bottom-0 border-l pt-0.5 pl-1.5 text-[0.6875rem] text-muted {mark.label ? 'border-control' : 'border-line'}"
       style:left={`${mark.x}px`}
     >
       {mark.label ?? ""}

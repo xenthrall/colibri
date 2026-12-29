@@ -126,6 +126,7 @@
   style:width={`${width}px`}
   style:transform={drag.offsetY ? `translateY(${drag.offsetY}px)` : undefined}
   style:--track={`var(--color-track-${targetTrack.color})`}
+  data-clip={savedClip.id}
   role="button"
   tabindex="0"
   aria-pressed={selected}
@@ -143,7 +144,7 @@
   onpointercancel={() => drag.cancel()}
 >
   <span
-    class="absolute top-6 bottom-2"
+    class="clip-content"
     style:left={`${from}px`}
     style:width={`${to - from}px`}
     bind:clientHeight={height}

@@ -33,74 +33,71 @@
   }
 </script>
 
-<div class="flex flex-col gap-1">
-  <div class="flex items-center gap-1.5">
-    <label class="flex items-baseline gap-1.5" title="Tempo, de 30 a 300 pulsos por minuto">
-      <input
-        type="number"
-        min="30"
-        max="300"
-        step="1"
-        value={bpm}
-        class="digits h-8 w-22 rounded-control bg-raised px-2 font-medium disabled:opacity-45"
-        aria-label="Tempo en pulsos por minuto"
+<div class="flex items-center gap-1">
+  <label class="flex items-baseline gap-1.5" title="Tempo, de 30 a 300 pulsos por minuto">
+    <input
+      type="number"
+      min="30"
+      max="300"
+      step="1"
+      value={bpm}
+      class="digits h-8 w-18 rounded-control bg-raised px-2 font-medium disabled:opacity-45"
+      aria-label="Tempo en pulsos por minuto"
+      disabled={studio.isRecording}
+      onchange={changeBpm}
+      onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+    />
+    <span class="text-label text-faint max-[1240px]:hidden">BPM</span>
+  </label>
+  <select
+    class="digits h-8 rounded-control bg-raised px-1.5 disabled:opacity-45"
+    title="Compás"
+    aria-label="Compás"
+    value={signature}
+    disabled={studio.isRecording}
+    onchange={(event) => changeSignature(event.currentTarget.value)}
+  >
+    {#each signatures as option (option)}<option>{option}</option>{/each}
+  </select>
+  <Popover label="Marcar el tempo y volumen del metrónomo">
+    {#snippet trigger()}<SlidersHorizontal size={16} />{/snippet}
+    <div class="w-56 p-2">
+      <p class="mb-1.5 font-semibold">Tempo</p>
+      <button
+        type="button"
+        class="h-9 w-full rounded-control bg-hover font-semibold active:bg-violet active:text-on-violet disabled:pointer-events-none disabled:opacity-45"
+        title="Marca el tempo: haz clic varias veces siguiendo el ritmo (T)"
         disabled={studio.isRecording}
-        onchange={changeBpm}
-        onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+        onclick={(event) => studio.tapTempo(event.timeStamp)}>Marcar siguiendo el ritmo</button
+      >
+      <p class="mt-4 mb-1 font-semibold">Metrónomo</p>
+      <Slider
+        label="Volumen del metrónomo"
+        min={-40}
+        max={6}
+        step={1}
+        value={settings.metronomeDb}
+        format={formatDb}
+        onslide={async (metronomeDb) => {
+          await studio.changeSettings({ metronomeDb });
+        }}
       />
-      <span class="text-label text-faint">BPM</span>
-    </label>
-    <select
-      class="digits h-8 rounded-control bg-raised px-1.5 disabled:opacity-45"
-      title="Compás"
-      aria-label="Compás"
-      value={signature}
-      disabled={studio.isRecording}
-      onchange={(event) => changeSignature(event.currentTarget.value)}
-    >
-      {#each signatures as option (option)}<option>{option}</option>{/each}
-    </select>
-  </div>
-  <div class="flex items-center">
-    <button
-      type="button"
-      class="mr-1 h-8 rounded-control bg-raised px-2.5 text-label font-semibold hover:bg-hover active:bg-violet active:text-on-violet disabled:pointer-events-none disabled:opacity-45"
-      title="Marca el tempo: haz clic varias veces siguiendo el ritmo (T)"
-      disabled={studio.isRecording}
-      onclick={(event) => studio.tapTempo(event.timeStamp)}>Marcar</button
-    >
-    <IconButton
-      label={settings.metronome ? "Apagar el metrónomo (M)" : "Encender el metrónomo (M)"}
-      pressed={settings.metronome}
-      onclick={() => studio.changeSettings({ metronome: !settings.metronome })}
-    >
-      <MetronomeIcon size={17} />
-    </IconButton>
-    <Popover label="Volumen del metrónomo">
-      {#snippet trigger()}<SlidersHorizontal size={15} />{/snippet}
-      <div class="w-48 p-2">
-        <p class="mb-1 font-semibold">Metrónomo</p>
-        <Slider
-          label="Volumen del metrónomo"
-          min={-40}
-          max={6}
-          step={1}
-          value={settings.metronomeDb}
-          format={formatDb}
-          onslide={async (metronomeDb) => {
-            await studio.changeSettings({ metronomeDb });
-          }}
-        />
-        <p class="mt-1 text-label text-faint">Nunca se exporta con la mezcla.</p>
-      </div>
-    </Popover>
-    <IconButton
-      label={project.loop.enabled ? "Quitar el bucle (L)" : "Repetir la región marcada (L)"}
-      pressed={project.loop.enabled}
-      disabled={studio.isRecording}
-      onclick={studio.toggleLoop}
-    >
-      <Repeat size={17} />
-    </IconButton>
-  </div>
+      <p class="mt-1 text-label text-faint">Nunca se exporta con la mezcla.</p>
+    </div>
+  </Popover>
+  <IconButton
+    label={settings.metronome ? "Apagar el metrónomo (M)" : "Encender el metrónomo (M)"}
+    pressed={settings.metronome}
+    onclick={() => studio.changeSettings({ metronome: !settings.metronome })}
+  >
+    <MetronomeIcon size={17} />
+  </IconButton>
+  <IconButton
+    label={project.loop.enabled ? "Quitar el bucle (L)" : "Repetir la región marcada (L)"}
+    pressed={project.loop.enabled}
+    disabled={studio.isRecording}
+    onclick={studio.toggleLoop}
+  >
+    <Repeat size={17} />
+  </IconButton>
 </div>

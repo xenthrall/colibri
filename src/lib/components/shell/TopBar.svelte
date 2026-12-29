@@ -16,9 +16,9 @@
   class="grid h-(--topbar-height) shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 bg-panel px-4 max-[1240px]:grid-cols-[minmax(0,1fr)_auto_auto]"
 >
   <div class="flex min-w-0 items-center gap-2">
-    <img src={mark} alt="" class="size-11 shrink-0 max-[1240px]:hidden" />
+    <img src={mark} alt="" class="size-9 shrink-0 max-[1240px]:hidden" />
     <div class="min-w-0 flex-1">
-      <h1 class="font-display text-lg font-semibold">
+      <h1 class="font-display text-base leading-5 font-semibold">
         {#if studio.project}
           <EditableName
             value={studio.project.name}
@@ -29,7 +29,7 @@
           <span class="px-1">Colibrí</span>
         {/if}
       </h1>
-      <p class="truncate px-1 text-label text-faint">
+      <p class="truncate px-1 text-[0.6875rem] leading-4 text-faint">
         {#if !studio.project}
           Ningún proyecto abierto
         {:else if studio.dirty}
@@ -56,20 +56,16 @@
 
   <Transport />
 
-  <div class="flex min-w-0 items-center justify-end gap-3">
+  <div class="flex min-w-0 items-center justify-end gap-2">
     {#if studio.settings}
-      <div class="flex min-w-0 max-[1240px]:max-w-44 flex-col items-end gap-2">
-        <MicrophonePanel settings={studio.settings} />
-        <InputMeter
-          open={studio.armedTrack !== null}
-          level={studio.level}
-          clipped={studio.clipped}
-        />
-      </div>
+      {#if studio.armedTrack !== null}
+        <InputMeter level={studio.level} clipped={studio.clipped} />
+      {/if}
+      <MicrophonePanel settings={studio.settings} />
     {/if}
     <button
       type="button"
-      class="flex h-9 shrink-0 items-center gap-2 rounded-control bg-raised px-3 font-semibold transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
+      class="flex h-8 shrink-0 items-center gap-2 rounded-control bg-raised px-3 font-semibold transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
       title="Exportar la mezcla a un archivo WAV"
       disabled={studio.length === 0 || studio.isRecording || studio.busy !== ""}
       onclick={studio.exportMix}

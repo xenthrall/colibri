@@ -4,9 +4,12 @@
   import Magnet from "@lucide/svelte/icons/magnet";
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
+  import Rows3 from "@lucide/svelte/icons/rows-3";
+  import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
+  import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import { NOTE_SHORTCUTS, SHORTCUTS } from "$lib/shortcuts";
   import { studio } from "$lib/studio.svelte";
-  import type { SnapStep } from "$lib/types";
+  import type { SnapStep, TrackSize } from "$lib/types";
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
@@ -16,6 +19,11 @@
     ["quarter", "Negra"],
     ["eighth", "Corchea"],
     ["sixteenth", "Semicorchea"],
+  ];
+  const TRACK_SIZES: [TrackSize, string][] = [
+    ["compact", "Compactas"],
+    ["normal", "Normales"],
+    ["large", "Grandes"],
   ];
 </script>
 
@@ -53,7 +61,7 @@
   {#if studio.settings}
     {const { snapTo, timelineUnit } = $derived(studio.settings)}
     <select
-      class="h-7 rounded-control bg-raised px-1.5"
+      class="h-5.5 rounded-[5px] bg-raised px-1.5"
       title="A qué se ajusta lo que mueves. En la vista de segundos, los audios se ajustan a los segundos"
       aria-label="Ajustar a"
       value={snapTo}
@@ -63,7 +71,7 @@
       {#each SNAP_STEPS as [step, name] (step)}<option value={step}>{name}</option>{/each}
     </select>
     <select
-      class="mx-1 h-7 rounded-control bg-raised px-1.5"
+      class="mx-1 h-5.5 rounded-[5px] bg-raised px-1.5"
       title="Unidad de la línea de tiempo"
       aria-label="Unidad de la línea de tiempo"
       value={timelineUnit}
@@ -86,13 +94,34 @@
 
   <ThemeMenu />
 
-  <p class="min-w-0 flex-1 truncate px-2 text-muted" role="status">{studio.busy}</p>
+  <p class={["truncate px-2 text-muted", { "sr-only": !studio.busy }]} role="status">
+    {studio.busy}
+  </p>
+  <div class="flex min-w-0 flex-1 justify-center">
+    {#if studio.project && studio.selection}
+      <SelectionInfo selection={studio.selection} project={studio.project} />
+    {/if}
+  </div>
 
   {#if studio.project}
-    <span class="digits px-2 text-faint" title="Frecuencia de muestreo del proyecto">
+    <span class="digits px-2 text-faint max-[1240px]:hidden" title="Frecuencia de muestreo del proyecto">
       {studio.project.sampleRate.toLocaleString("es-CO")} Hz
     </span>
   {/if}
+  <Popover label="Altura de las pistas">
+    {#snippet trigger()}<Rows3 size={16} />{/snippet}
+    {#snippet children(close)}
+      {#each TRACK_SIZES as [trackSize, name] (trackSize)}
+        <MenuItem
+          chosen={studio.settings?.trackSize === trackSize}
+          onclick={() => {
+            close();
+            void studio.changeSettings({ trackSize });
+          }}>{name}</MenuItem
+        >
+      {/each}
+    {/snippet}
+  </Popover>
   <IconButton
     label="Alejar (Ctrl+rueda)"
     onclick={() => studio.zoomTo(studio.pixelsPerSecond / 1.5)}
@@ -106,3 +135,10 @@
     <ZoomIn size={16} />
   </IconButton>
 </footer>
+
+<style>
+  footer :global(.icon-button) {
+    width: 1.625rem;
+    height: 1.5rem;
+  }
+</style>

@@ -8,6 +8,7 @@
   import { studio } from "$lib/studio.svelte";
   import { createGrid } from "$lib/grid";
   import type { Project, Settings } from "$lib/types";
+  import ClipMenu from "$lib/components/timeline/ClipMenu.svelte";
   import ClipView from "$lib/components/timeline/ClipView.svelte";
   import EmptyState from "$lib/components/ui/EmptyState.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
@@ -28,6 +29,7 @@
   const DRAW_BLOCK = 600;
 
   let scroller: HTMLDivElement;
+  let menu: ClipMenu;
   let headerWidth = $state(0);
   let viewportWidth = $state(0);
   let scrollLeft = $state(0);
@@ -115,6 +117,7 @@
   bind:this={scroller}
   bind:clientWidth={viewportWidth}
   class="timeline relative min-h-0 flex-1 overflow-auto"
+  data-track-size={settings.trackSize}
   onscroll={() => (scrollLeft = scroller.scrollLeft)}
   {onwheel}
 >
@@ -204,11 +207,15 @@
       class="body relative"
       style:width={`${headerWidth + laneWidth}px`}
       onpointerdown={clearSelection}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        menu.show(event);
+      }}
     >
       {#each project.tracks as track, index (track.id)}
         <div class="flex">
           <div class="sticky left-0 z-10 w-(--track-header-width) shrink-0 border-r border-line">
-            <TrackHeader {track} {index} count={project.tracks.length} />
+            <TrackHeader {track} {index} count={project.tracks.length} size={settings.trackSize} />
           </div>
           <!-- The same can be done from the editor's own button. -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -227,7 +234,7 @@
                 <span
                   class="pointer-events-none absolute inset-y-0 border-l border-line"
                   style:left={`${mark.x}px`}
-                  style:opacity={mark.label ? 1 : 0.55}
+                  style:opacity={mark.label ? 0.8 : 0.35}
                 ></span>
               {/each}
             {/if}
@@ -277,6 +284,7 @@
     </div>
   {/if}
 </div>
+<ClipMenu bind:this={menu} />
 
 <style>
   /* At least as tall as the screen, so the playhead reaches the bottom. */

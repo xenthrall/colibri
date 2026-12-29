@@ -20,7 +20,7 @@
 <button
   type="button"
   class={[
-    "grid size-7 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none",
+    "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none",
     pressed ? ["bg-raised", lit] : "text-faint",
   ]}
   title={label}

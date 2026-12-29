@@ -103,6 +103,7 @@
   style:width={`${width}px`}
   style:transform={drag.offsetY ? `translateY(${drag.offsetY}px)` : undefined}
   style:--track={`var(--color-track-${targetTrack.color})`}
+  data-clip={savedClip.id}
   role="button"
   tabindex="0"
   aria-pressed={selected}
@@ -113,7 +114,7 @@
   onpointerup={(event) => drag.end(event)}
   onpointercancel={() => drag.cancel()}
 >
-  <span class="absolute inset-x-0 top-5 bottom-1.5">
+  <span class="clip-content inset-x-0">
     {#if to > from && loaded}
       <Waveform
         peaks={loaded.peaks}

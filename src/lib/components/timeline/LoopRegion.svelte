@@ -83,7 +83,7 @@
 
 <div
   bind:this={strip}
-  class="absolute inset-x-0 top-0 z-1 h-3 touch-none"
+  class="absolute inset-x-0 top-0 z-1 h-2.5 touch-none"
   role="group"
   aria-label="Bucle"
   title="Arrastra para marcar la región que se repite"

@@ -7,7 +7,7 @@
 </script>
 
 <div
-  class="pointer-events-none fixed inset-x-0 bottom-14 z-40 flex flex-col items-center gap-2 px-6"
+  class="pointer-events-none fixed inset-x-0 bottom-10 z-40 flex flex-col items-center gap-2 px-6"
 >
   {#each studio.toasts as toast (toast.id)}
     <div

@@ -164,8 +164,13 @@ export type SnapStep = "bar" | "quarter" | "eighth" | "sixteenth";
 
 export type Theme = "system" | "light" | "dark";
 
+export type TrackSize = "compact" | "normal" | "large";
+
 export interface Settings {
   theme: Theme;
+  trackSize: TrackSize;
+  /** Height of the lower panel, in pixels. */
+  panelHeight: number;
   inputDevice: string | null;
   latencyMs: number;
   countIn: boolean;

@@ -12,9 +12,11 @@
     resetTo?: number;
     /** Shows the value beside the slider instead of below. */
     inline?: boolean;
+    /** Shows the value only while the slider is being used. */
+    quiet?: boolean;
   }
 
-  let { value, min, max, step, label, format, onslide, resetTo = 0, inline = false }: Props = $props();
+  let { value, min, max, step, label, format, onslide, resetTo = 0, inline = false, quiet = false }: Props = $props();
 
   // While dragging, the value under the finger wins over older answers.
   let dragged = $state<number | null>(null);
@@ -27,7 +29,7 @@
   }
 </script>
 
-<label class={["flex min-w-0", inline ? "items-center gap-2" : "flex-col gap-0.5"]}
+<label class={["relative flex min-w-0", { quiet }, inline ? "items-center gap-2" : "flex-col gap-0.5"]}
   title="{label}. Doble clic para volver a {resetTo}">
   <input
     type="range"
@@ -40,7 +42,7 @@
     oninput={(event) => slide(event.currentTarget.valueAsNumber)}
     ondblclick={() => slide(resetTo)}
   />
-  <span class={["digits truncate text-[0.6875rem] text-faint", { "w-14 shrink-0": inline }]}>{format(shown)}</span>
+  <span class={["value digits truncate text-[0.6875rem] text-faint", { "w-14 shrink-0": inline }]}>{format(shown)}</span>
 </label>
 
 <style>
@@ -63,5 +65,22 @@
 
   input:hover::-webkit-slider-thumb {
     background: var(--color-violet-bright);
+  }
+  .quiet .value {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    z-index: 1;
+    display: none;
+    padding: 0 0.375rem;
+    border-radius: 4px;
+    background: var(--color-hover);
+    color: var(--color-ink);
+    pointer-events: none;
+  }
+
+  .quiet:hover .value,
+  .quiet:focus-within:has(:focus-visible) .value {
+    display: block;
   }
 </style>

@@ -201,6 +201,7 @@ class Studio {
       forgetPeaks();
       this.selectedClipId = null;
       this.openIds = null;
+      this.lastIds = null;
       this.cursor = 0;
     }
     this.state = state;
@@ -343,7 +344,25 @@ class Studio {
     this.openIds = { track, pattern: pattern ?? used ?? this.openIds?.pattern ?? 0 };
   }
 
+  /** What the lower panel showed before it was closed. */
+  private lastIds: { track: number; pattern: number } | null = null;
+
+  /** Hides the lower panel, or shows the selected pattern or the last one. */
+  toggleEditor = () => {
+    if (this.editor) return this.closeEditor();
+    if (this.selection?.type === "pattern") {
+      const { track, pattern } = this.selection;
+      return this.openEditor(track.id, pattern.id);
+    }
+    const tracks = this.project?.tracks.filter(({ content }) => content.type === "instrument");
+    const last = tracks?.find(({ id }) => id === this.lastIds?.track);
+    const track = last ?? tracks?.[0];
+    if (track) this.openEditor(track.id, last && this.lastIds?.pattern);
+    else this.notify("Agrega una caja de ritmos o un sintetizador para editar sus notas.");
+  };
+
   closeEditor = () => {
+    this.lastIds = this.openIds;
     this.openIds = null;
     if (this.patternStatus) return this.run(api.pause);
   };

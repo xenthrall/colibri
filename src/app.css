@@ -63,8 +63,8 @@ select {
   .icon-button {
     display: grid;
     flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2rem;
+    height: 2rem;
     place-items: center;
     border-radius: var(--radius-control);
     color: var(--color-muted);
@@ -93,7 +93,7 @@ select {
 @layer components {
   .clip {
     position: absolute;
-    inset-block: 0.375rem;
+    inset-block: 0.1875rem;
     display: flex;
     align-items: flex-start;
     overflow: clip;
@@ -137,13 +137,19 @@ select {
     left: var(--track-header-width);
     max-width: 100%;
     overflow: hidden;
-    padding: 0.25rem 0.5rem 0;
+    padding: 0.125rem 0.5rem 0;
     font-size: var(--text-label);
     font-weight: 600;
     color: color-mix(in oklab, var(--track), var(--color-ink) var(--clip-name-ink));
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
+  }
+
+  /* What the clip holds, below its name. */
+  .clip-content {
+    position: absolute;
+    inset-block: 1.25rem 0.25rem;
   }
 
   .clip.selected .clip-name {

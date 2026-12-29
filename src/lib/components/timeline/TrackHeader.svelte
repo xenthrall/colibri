@@ -8,7 +8,7 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { studio } from "$lib/studio.svelte";
   import { formatDb, formatPan } from "$lib/time";
-  import { TRACK_COLORS, type Track, type TrackColor } from "$lib/types";
+  import { TRACK_COLORS, type Track, type TrackColor, type TrackSize } from "$lib/types";
   import EditableName from "$lib/components/ui/EditableName.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import Popover from "$lib/components/ui/Popover.svelte";
@@ -19,9 +19,10 @@
     track: Track;
     index: number;
     count: number;
+    size: TrackSize;
   }
 
-  let { track, index, count }: Props = $props();
+  let { track, index, count, size }: Props = $props();
 
   const armed = $derived(studio.armedTrack === track.id);
   const colors = Object.entries(TRACK_COLORS) as [TrackColor, string][];
@@ -30,7 +31,7 @@
   );
   const showingEditor = $derived(studio.editor?.track.id === track.id);
   const toggle =
-    "grid size-7 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
+    "grid size-6 shrink-0 place-items-center rounded-control text-label font-bold transition-colors duration-(--duration-quick) hover:bg-hover disabled:pointer-events-none";
 
   function choose(close: () => void, action: () => unknown) {
     return () => {
@@ -41,11 +42,14 @@
 </script>
 
 <div
-  class="flex h-(--track-height) flex-col justify-between border-b border-line bg-panel py-2.5 pr-2 pl-4"
+  class={[
+    "header relative flex h-(--track-height) flex-col border-b border-line bg-panel pr-2 pl-4",
+    size === "large" ? "justify-between py-2.5" : "justify-center gap-1",
+  ]}
   style:--track={`var(--color-track-${track.color})`}
 >
+  <span class="absolute inset-y-0.75 left-1 w-1 rounded-full bg-(--track)"></span>
   <div class="flex items-center gap-0.5">
-    <span class="mr-1 size-2.5 shrink-0 rounded-full bg-(--track)"></span>
     <h2 class="min-w-0 flex-1 font-semibold">
       <EditableName
         value={track.name}
@@ -81,7 +85,7 @@
       </ToggleButton>
     {:else}
       <ToggleButton
-        label={`${showingEditor ? "Cerrar" : "Abrir"} ${isSynth ? "el sintetizador" : "la caja de ritmos"}`}
+        label={`${showingEditor ? "Cerrar" : "Abrir"} ${isSynth ? "el sintetizador" : "la caja de ritmos"} (E)`}
         pressed={showingEditor}
         onclick={() => (showingEditor ? studio.closeEditor() : studio.openEditor(track.id))}
       >
@@ -140,24 +144,29 @@
     </Popover>
   </div>
 
-  <div class="grid grid-cols-[1fr_4.5rem] gap-x-4 pr-2">
-    <Slider
-      label="Volumen de {track.name}"
-      min={-60}
-      max={6}
-      step={0.5}
-      value={track.volumeDb}
-      format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
-      onslide={(db) => studio.editContinuously({ type: "setVolume", track: track.id, db })}
-    />
-    <Slider
-      label="Paneo de {track.name}"
-      min={-1}
-      max={1}
-      step={0.05}
-      value={track.pan}
-      format={formatPan}
-      onslide={(pan) => studio.editContinuously({ type: "setPan", track: track.id, pan })}
-    />
-  </div>
+  <!-- Compact tracks have no room for them. -->
+  {#if size !== "compact"}
+    <div class="grid grid-cols-[1fr_4.5rem] gap-x-4 px-1">
+      <Slider
+        label="Volumen de {track.name}"
+        quiet={size === "normal"}
+        min={-60}
+        max={6}
+        step={0.5}
+        value={track.volumeDb}
+        format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
+        onslide={(db) => studio.editContinuously({ type: "setVolume", track: track.id, db })}
+      />
+      <Slider
+        label="Paneo de {track.name}"
+        quiet={size === "normal"}
+        min={-1}
+        max={1}
+        step={0.05}
+        value={track.pan}
+        format={formatPan}
+        onslide={(pan) => studio.editContinuously({ type: "setPan", track: track.id, pan })}
+      />
+    </div>
+  {/if}
 </div>

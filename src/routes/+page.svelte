@@ -2,7 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { onFilesDropped } from "$lib/api";
-  import ClipInspector from "$lib/components/timeline/ClipInspector.svelte";
+  import BottomPanel from "$lib/components/shell/BottomPanel.svelte";
   import DrumMachine from "$lib/components/drums/DrumMachine.svelte";
   import SynthPanel from "$lib/components/synth/SynthPanel.svelte";
   import StatusBar from "$lib/components/shell/StatusBar.svelte";
@@ -55,16 +55,17 @@
       {#if studio.settings}
         <Timeline project={studio.project} settings={studio.settings} />
       {/if}
-      {#if studio.selection && !(studio.editor && studio.selection.type === "pattern")}
-        <ClipInspector selection={studio.selection} project={studio.project} />
-      {/if}
-      {#if studio.editor}
+      {#if studio.editor && studio.settings}
         {const { track, pattern, instrument } = $derived(studio.editor)}
-        {#if instrument.type === "drums"}
-          <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
-        {:else}
-          <SynthPanel {track} {pattern} synth={instrument} project={studio.project} />
-        {/if}
+        <BottomPanel label="Instrumento de {track.name}" height={studio.settings.panelHeight}>
+          <div class="contents" style:--track={`var(--color-track-${track.color})`}>
+            {#if instrument.type === "drums"}
+              <DrumMachine {track} {pattern} kit={instrument} project={studio.project} />
+            {:else}
+              <SynthPanel {track} {pattern} synth={instrument} project={studio.project} />
+            {/if}
+          </div>
+        </BottomPanel>
       {/if}
     {:else}
       <Welcome />

@@ -53,7 +53,7 @@
   --text-body--line-height: 1.25rem;
   --text-title: 1.375rem;
   --text-title--line-height: 1.75rem;
-  --text-clock: 2.125rem;
+  --text-clock: 1.5rem;
   --text-clock--line-height: 1;
 
   --spacing: 0.25rem;
@@ -68,14 +68,22 @@
   /* What the browser draws: checkboxes, scrollbars, open lists. */
   color-scheme: dark;
 
-  --topbar-height: 5.5rem;
-  --statusbar-height: 2.5rem;
-  --ruler-height: 2.75rem;
-  --track-height: 6.75rem;
+  --topbar-height: 3.5rem;
+  --statusbar-height: 1.75rem;
+  --ruler-height: 1.75rem;
+  --track-height: 4.5rem;
   --track-header-width: 15.5rem;
   --duration-quick: 140ms;
   /* How much of the text color goes into the name of a clip. */
   --clip-name-ink: 0%;
+}
+
+[data-track-size="compact"] {
+  --track-height: 3rem;
+}
+
+[data-track-size="large"] {
+  --track-height: 6.75rem;
 }
 
 /* The light theme: the same violet, seen by day. Text keeps a contrast of at

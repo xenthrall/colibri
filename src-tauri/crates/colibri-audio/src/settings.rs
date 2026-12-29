@@ -8,6 +8,8 @@ use crate::model::edit::{MAX_VOLUME_DB, MIN_VOLUME_DB};
 
 const MAX_RECENT: usize = 6;
 const MAX_LATENCY_MS: i32 = 500;
+const MIN_PANEL_HEIGHT: u32 = 200;
+const MAX_PANEL_HEIGHT: u32 = 2_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -25,6 +27,9 @@ pub struct Settings {
     pub snap_to: SnapStep,
     pub timeline_unit: TimelineUnit,
     pub theme: Theme,
+    pub track_size: TrackSize,
+    /// Height of the lower panel, in pixels.
+    pub panel_height: u32,
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
@@ -55,6 +60,14 @@ pub enum Theme {
     Dark,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackSize {
+    Compact,
+    Normal,
+    Large,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -68,6 +81,8 @@ impl Default for Settings {
             snap_to: SnapStep::Quarter,
             timeline_unit: TimelineUnit::Bars,
             theme: Theme::Dark,
+            track_size: TrackSize::Normal,
+            panel_height: 380,
             recent: Vec::new(),
         }
     }
@@ -86,6 +101,8 @@ impl Settings {
 
     pub fn cleaned(mut self) -> Self {
         self.latency_ms = self.latency_ms.clamp(-MAX_LATENCY_MS, MAX_LATENCY_MS);
+        // The interface also keeps it inside the window.
+        self.panel_height = self.panel_height.clamp(MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT);
         self.metronome_db = self.metronome_db.clamp(MIN_VOLUME_DB, MAX_VOLUME_DB);
         self
     }

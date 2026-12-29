@@ -21,11 +21,11 @@
 </script>
 
 <div
-  class="absolute inset-y-1.5 overflow-clip rounded-clip bg-rec-dim text-rec ring-1 ring-rec ring-inset"
+  class="absolute inset-y-0.75 overflow-clip rounded-clip bg-rec-dim text-rec ring-1 ring-rec ring-inset"
   style:left={`${left}px`}
   style:width={`${width}px`}
 >
-  <div class="absolute inset-x-0 top-5 bottom-1.5">
+  <div class="clip-content inset-x-0">
     {#if to > from}
       <Waveform
         peaks={studio.livePeaks}

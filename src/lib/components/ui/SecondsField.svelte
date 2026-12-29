@@ -2,12 +2,13 @@
 <script lang="ts">
   interface Props {
     label: string;
+    hint: string;
     samples: number;
     sampleRate: number;
     onchange: (samples: number) => unknown;
   }
 
-  let { label, samples, sampleRate, onchange }: Props = $props();
+  let { label, hint, samples, sampleRate, onchange }: Props = $props();
 
   const seconds = $derived((samples / sampleRate).toFixed(3));
 
@@ -18,18 +19,17 @@
   }
 </script>
 
-<label class="flex flex-col gap-0.5">
-  <span class="text-label whitespace-nowrap text-faint">{label}</span>
-  <span class="flex items-baseline gap-1">
-    <input
-      type="number"
-      min="0"
-      step="0.1"
-      value={seconds}
-      class="digits w-22 rounded-[4px] bg-raised px-1.5 py-0.5 text-body"
-      onchange={accept}
-      onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-    />
-    <span class="text-label text-faint">s</span>
-  </span>
+<label class="flex items-baseline gap-1.5 text-label" title={hint}>
+  <span class="whitespace-nowrap text-faint">{label}</span>
+  <input
+    type="number"
+    min="0"
+    step="0.1"
+    value={seconds}
+    class="digits w-19 rounded-[4px] bg-raised px-1.5"
+    aria-label={hint}
+    onchange={accept}
+    onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+  />
+  <span class="text-faint">s</span>
 </label>

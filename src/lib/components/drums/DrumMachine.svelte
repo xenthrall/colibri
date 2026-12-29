@@ -33,65 +33,63 @@
   }
 </script>
 
-<section
-  class="flex max-h-[55%] shrink-0 flex-col gap-3 overflow-y-auto border-t-2 border-violet bg-panel px-4 pt-2.5 pb-3"
-  style:--track={`var(--color-track-${track.color})`}
-  aria-label="Caja de ritmos de {track.name}"
->
-  <PatternBar {pattern} {project} examples={RHYTHMS} closeLabel="Cerrar la caja de ritmos">
-    <div class="ml-2 w-26 min-w-16">
-      <Slider
-        label="Intensidad de los pasos nuevos"
-        min={1}
-        max={127}
-        step={1}
-        value={brush}
-        resetTo={100}
-        format={(value) => `Intensidad ${value}`}
-        onslide={async (value) => {
-          brush = value;
-        }}
-      />
-    </div>
-  </PatternBar>
-
-  <div class="flex gap-4">
-    <div class="grid shrink-0 content-start gap-y-1">
-      {#each DRUM_SOUNDS as { sound, name } (sound)}
-        {const pad = $derived(padOf(sound))}
-        <div class="flex h-7.5 items-center gap-0.5">
-          <span class="w-28 truncate {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
-          <ToggleButton
-            label="Silenciar {name}"
-            tone="gold"
-            pressed={pad.muted}
-            onclick={() =>
-              studio.edit({ type: "setPadMuted", track: track.id, sound, muted: !pad.muted })}
-            >M</ToggleButton
-          >
-          <ToggleButton
-            label="Escuchar solo {name}"
-            pressed={pad.soloed}
-            onclick={() =>
-              studio.edit({ type: "setPadSoloed", track: track.id, sound, soloed: !pad.soloed })}
-            >S</ToggleButton
-          >
-          <div class="ml-1.5 w-32">
-            <Slider
-              inline
-              label="Volumen de {name}"
-              min={-60}
-              max={6}
-              step={0.5}
-              value={pad.volumeDb}
-              format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
-              onslide={(db) =>
-                studio.editContinuously({ type: "setPadVolume", track: track.id, sound, db })}
-            />
-          </div>
-        </div>
-      {/each}
-    </div>
-    <StepGrid {pattern} steps={pattern.bars * stepsPerBar} {stepsPerBar} {brush} {isHeard} />
+<PatternBar {pattern} {project} examples={RHYTHMS} closeLabel="Cerrar la caja de ritmos">
+  <div class="ml-2 w-26 min-w-16">
+    <Slider
+      label="Intensidad de los pasos nuevos"
+      min={1}
+      max={127}
+      step={1}
+      value={brush}
+      resetTo={100}
+      format={(value) => `Intensidad ${value}`}
+      onslide={async (value) => {
+        brush = value;
+      }}
+    />
   </div>
-</section>
+</PatternBar>
+
+<!-- Both sides share their rows, which grow with the panel. -->
+<div
+  class="flex min-h-0 flex-1 gap-4"
+  style:--rows={`repeat(${DRUM_SOUNDS.length}, minmax(1.875rem, 3rem))`}
+>
+  <div class="grid shrink-0 grid-rows-(--rows) content-start gap-y-1 pb-1">
+    {#each DRUM_SOUNDS as { sound, name } (sound)}
+      {const pad = $derived(padOf(sound))}
+      <div class="flex items-center gap-0.5">
+        <span class="w-28 truncate {isHeard(sound) ? '' : 'text-faint'}">{name}</span>
+        <ToggleButton
+          label="Silenciar {name}"
+          tone="gold"
+          pressed={pad.muted}
+          onclick={() =>
+            studio.edit({ type: "setPadMuted", track: track.id, sound, muted: !pad.muted })}
+          >M</ToggleButton
+        >
+        <ToggleButton
+          label="Escuchar solo {name}"
+          pressed={pad.soloed}
+          onclick={() =>
+            studio.edit({ type: "setPadSoloed", track: track.id, sound, soloed: !pad.soloed })}
+          >S</ToggleButton
+        >
+        <div class="ml-1.5 w-32">
+          <Slider
+            inline
+            label="Volumen de {name}"
+            min={-60}
+            max={6}
+            step={0.5}
+            value={pad.volumeDb}
+            format={(db) => (db <= -60 ? "Silencio" : formatDb(db))}
+            onslide={(db) =>
+              studio.editContinuously({ type: "setPadVolume", track: track.id, sound, db })}
+          />
+        </div>
+      </div>
+    {/each}
+  </div>
+  <StepGrid {pattern} steps={pattern.bars * stepsPerBar} {stepsPerBar} {brush} {isHeard} />
+</div>

@@ -14,7 +14,7 @@
   const disabled = $derived(!studio.project);
 </script>
 
-<div class="flex items-center gap-5">
+<div class="flex items-center gap-4 max-[1240px]:gap-3">
   <div class="flex items-center gap-1.5">
     <IconButton
       label="Ir al inicio (Inicio)"
@@ -32,22 +32,22 @@
     </IconButton>
     <button
       type="button"
-      class="grid size-12 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+      class="grid size-10 place-items-center rounded-full bg-violet text-on-violet transition-transform duration-(--duration-quick) ease-settle hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
       title={playing ? "Pausar (Espacio)" : "Reproducir (Espacio)"}
       aria-label={playing ? "Pausar" : "Reproducir"}
       disabled={disabled || studio.isRecording}
       onclick={studio.togglePlay}
     >
       {#if playing}
-        <Pause size={21} fill="currentColor" />
+        <Pause size={18} fill="currentColor" />
       {:else}
-        <Play size={21} fill="currentColor" class="translate-x-px" />
+        <Play size={18} fill="currentColor" class="translate-x-px" />
       {/if}
     </button>
     <button
       type="button"
       class={[
-        "ml-1 grid size-12 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
+        "grid size-10 place-items-center rounded-full border-2 border-line transition-colors duration-(--duration-quick) hover:border-rec disabled:pointer-events-none disabled:opacity-40",
         { recording: studio.isRecording },
       ]}
       title={studio.isRecording ? "Terminar la grabación (R)" : "Grabar desde el cursor (R)"}
@@ -55,25 +55,28 @@
       {disabled}
       onclick={studio.record}
     >
-      <span class="dot size-4.5 rounded-full bg-rec"></span>
+      <span class="dot size-3.5 rounded-full bg-rec"></span>
     </button>
   </div>
 
-  <div class="relative w-52 max-[1240px]:w-37">
+  <div class="flex items-baseline gap-2.5">
     <span
-      class={["digits block text-clock font-medium max-[1240px]:text-[1.75rem]", { "text-rec": studio.isRecording }]}
+      class={["digits w-34 text-clock font-medium", { "text-rec": studio.isRecording }]}
       role="timer"
       aria-label="Posición del cursor">{clock}</span
     >
-    {#if studio.isRecording}
-      <span class="absolute top-full left-0 text-label font-semibold text-rec" role="status">
-        {studio.countdown ? `Empieza en ${studio.countdown}…` : "Grabando"}
-      </span>
-    {:else if studio.project}
-      <span class="digits absolute top-full left-0 text-label text-faint" title="Compás y pulso">
-        {formatBar(Math.round(studio.cursor / studio.samplesPerTick), studio.project.tempo)}
-      </span>
-    {/if}
+    <!-- As wide as its longest text, so nothing moves around it. -->
+    <span class="w-24 truncate max-[1240px]:w-20">
+      {#if studio.isRecording}
+        <span class="text-label font-semibold text-rec" role="status">
+          {studio.countdown ? `Empieza en ${studio.countdown}…` : "Grabando"}
+        </span>
+      {:else if studio.project}
+        <span class="digits text-muted" title="Compás y pulso">
+          {formatBar(Math.round(studio.cursor / studio.samplesPerTick), studio.project.tempo)}
+        </span>
+      {/if}
+    </span>
   </div>
 
   {#if studio.project && studio.settings}

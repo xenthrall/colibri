@@ -39,7 +39,7 @@
 <div class="flex items-center gap-1.5">
   <button
     type="button"
-    class="mr-1 flex h-9 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold text-on-violet hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
+    class="mr-1 flex h-8 shrink-0 items-center gap-2 rounded-control bg-violet px-3 font-semibold text-on-violet hover:bg-violet/80 disabled:pointer-events-none disabled:opacity-40"
     title="Repetir solo este patrón (Mayús + Espacio)"
     aria-pressed={alone}
     disabled={blocked}

@@ -7,8 +7,10 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ["L", "Activar o quitar el bucle"],
   ["M", "Metrónomo"],
   ["T", "Marcar el tempo (varias veces)"],
+  ["E", "Mostrar u ocultar el editor"],
   ["Inicio", "Ir al inicio"],
   ["S", "Dividir en el cursor"],
+  ["Clic derecho", "Opciones del clip"],
   ["Supr", "Eliminar el clip"],
   ["Ctrl + D", "Duplicar el clip"],
   ["Ctrl + Z", "Deshacer"],
@@ -69,6 +71,8 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
       return () => studio.changeSettings({ metronome: !studio.settings?.metronome });
     case "t":
       return () => studio.tapTempo(event.timeStamp);
+    case "e":
+      return studio.toggleEditor;
     case "r":
       return studio.record;
     case "s":
