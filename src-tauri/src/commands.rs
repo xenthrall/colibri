@@ -18,7 +18,7 @@ use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Settings;
 use colibri_audio::studio::{State as StudioState, Status, Studio};
 use colibri_audio::{files::decode, files::export};
-use colibri_demos::{DEMOS, Demo};
+use colibri_demos::Listed;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -150,18 +150,19 @@ pub fn open_project(
 }
 
 #[tauri::command]
-pub fn demos() -> [Demo; DEMOS.len()] {
-    DEMOS
+pub fn demos(handle: AppHandle) -> Result<Vec<Listed>> {
+    Ok(colibri_demos::list(&demos_folder(&handle)?))
+}
+
+fn demos_folder(handle: &AppHandle) -> Result<PathBuf> {
+    let data = handle.path().app_data_dir();
+    Ok(data.map_err(|error| error.to_string())?.join("demos"))
 }
 
 /// The first time it also composes the song, which takes a moment.
 #[tauri::command(async)]
 pub fn open_demo(handle: AppHandle, app: State<'_, App>, name: String) -> Result<StudioState> {
-    let data = handle
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
-    let folder = colibri_demos::prepare(&name, &data.join("demos")).map_err(text)?;
+    let folder = colibri_demos::prepare(&name, &demos_folder(&handle)?).map_err(text)?;
     app.open(&folder)
 }
 

@@ -2,23 +2,22 @@
 
 use std::path::Path;
 
-use colibri_audio::files::session::{Session, import_file};
-use colibri_audio::files::wav;
+use colibri_audio::files::session::Session;
 use colibri_audio::model::edit::{Edit, Step};
 use colibri_audio::model::effects::{EffectsPreset, Send};
-use colibri_audio::model::instrument::DrumSound;
+use colibri_audio::model::guitar::Guitar;
+use colibri_audio::model::instrument::{DrumPreset, DrumSound};
 use colibri_audio::model::pattern::{self, PatternId, PatternKind};
+use colibri_audio::model::piano::Piano;
 use colibri_audio::model::project::TrackId;
-use colibri_audio::model::synth::SynthPreset;
-use colibri_audio::model::tempo::{Clock, LoopRegion, TICKS_PER_STEP};
+use colibri_audio::model::strumming::{Chord, ChordKind, PlacedChord, Stroke, Strumming};
+use colibri_audio::model::synth::Synth;
+use colibri_audio::model::tempo::{LoopRegion, TICKS_PER_STEP};
 use colibri_audio::{Error, Result};
 
-use crate::notes::{self, Note};
-use crate::synth::{TAIL_SECONDS, Voice};
+use crate::notes;
 
 const SAMPLE_RATE: u32 = 48_000;
-/// Every phrase is saved with this peak; the balance is made in the tracks.
-const PHRASE_PEAK: f32 = 0.7;
 
 pub struct Song {
     session: Session,
@@ -44,26 +43,59 @@ impl Song {
         self.session.edit(&edit)
     }
 
-    pub fn audio_track(&mut self, name: &str, db: f32, pan: f32) -> Result<TrackId> {
+    /// An empty track with the effects of a voice, ready to record.
+    pub fn voice_track(&mut self) -> Result<TrackId> {
         self.edit(Edit::AddTrack)?;
-        self.set_up_track(name, db, pan)
+        let track = self.set_up_track("Tu voz", 0.0, 0.0)?;
+        self.effects(track, EffectsPreset::Voice, 0.2, 0.3)?;
+        Ok(track)
     }
 
-    pub fn drum_track(&mut self, db: f32) -> Result<TrackId> {
-        self.edit(Edit::AddDrumTrack)?;
-        self.set_up_track("Batería", db, 0.0)
-    }
-
-    pub fn synth_track(
+    pub fn drum_track(
         &mut self,
         name: &str,
-        preset: SynthPreset,
+        preset: DrumPreset,
+        humanize: f32,
+        db: f32,
+    ) -> Result<TrackId> {
+        self.edit(Edit::AddDrumTrack)?;
+        let track = self.set_up_track(name, db, 0.0)?;
+        self.edit(Edit::SetDrumPreset { track, preset })?;
+        let amount = humanize;
+        self.edit(Edit::SetHumanize { track, amount })?;
+        Ok(track)
+    }
+
+    pub fn piano_track(&mut self, name: &str, piano: Piano, db: f32, pan: f32) -> Result<TrackId> {
+        self.edit(Edit::AddPianoTrack)?;
+        let track = self.set_up_track(name, db, pan)?;
+        let preset = piano.preset;
+        self.edit(Edit::SetPianoPreset { track, preset })?;
+        self.edit(Edit::SetPiano { track, piano })?;
+        Ok(track)
+    }
+
+    pub fn guitar_track(
+        &mut self,
+        name: &str,
+        guitar: Guitar,
         db: f32,
         pan: f32,
     ) -> Result<TrackId> {
+        self.edit(Edit::AddGuitarTrack)?;
+        let track = self.set_up_track(name, db, pan)?;
+        let preset = guitar.preset;
+        self.edit(Edit::SetGuitarPreset { track, preset })?;
+        self.edit(Edit::SetGuitar { track, guitar })?;
+        Ok(track)
+    }
+
+    pub fn synth_track(&mut self, name: &str, synth: Synth, db: f32, pan: f32) -> Result<TrackId> {
         self.edit(Edit::AddSynthTrack)?;
         let track = self.set_up_track(name, db, pan)?;
+        let preset = synth.preset;
         self.edit(Edit::SetSynthPreset { track, preset })?;
+        self.edit(Edit::SetSynth { track, synth })?;
         Ok(track)
     }
 
@@ -96,61 +128,8 @@ impl Song {
         Ok(())
     }
 
-    /// Plays a melody and places it at the start of each bar, counted from 1.
-    pub fn phrase(
-        &mut self,
-        track: TrackId,
-        name: &str,
-        voice: Voice,
-        melody: &str,
-        bars: &[u64],
-    ) -> Result<()> {
-        let clock = self.clock();
-        let (notes, length) = notes::parse(melody);
-        assert!(
-            length.is_multiple_of(self.steps_per_bar()),
-            "«{name}» no completa sus compases: dura {length} semicorcheas"
-        );
-        let samples = play(voice, &notes, length, clock);
-        let rough = std::env::temp_dir().join(format!("colibri-demo-{}", std::process::id()));
-        std::fs::create_dir_all(&rough).map_err(|error| Error::file("crear el audio", error))?;
-        let file = rough.join(format!("{name}.wav"));
-        let audio = wav::Audio {
-            samples,
-            channels: 2,
-            sample_rate: SAMPLE_RATE,
-        };
-        wav::write(&file, &audio)?;
-        let imported = import_file(&file, &self.session.audio_folder(), SAMPLE_RATE);
-        let _ = std::fs::remove_dir_all(&rough);
-
-        let starts: Vec<_> = bars
-            .iter()
-            .map(|bar| clock.samples(self.bar(*bar)))
-            .collect();
-        let (&first, others) = starts
-            .split_first()
-            .ok_or(Error::Invalid("Una frase necesita al menos un compás."))?;
-        self.session.add_import(imported?, Some(track), first)?;
-        let original = last(self.session.project().track(track)?.audio_clips(), |clip| {
-            clip.id
-        })?;
-        // The other clips share the same audio file.
-        for &timeline_start in others {
-            self.edit(Edit::DuplicateClip { clip: original })?;
-            let clips = self.session.project().track(track)?.audio_clips();
-            let clip = last(clips, |clip| clip.id)?;
-            self.edit(Edit::MoveClip {
-                clip,
-                track,
-                timeline_start,
-            })?;
-        }
-        Ok(())
-    }
-
-    /// One character per sixteenth: `X` strong, `x` normal, `o` soft, and from
-    /// `2` to `4` a roll of that many hits. Spaces only help to count.
+    /// One character per sixteenth: `X` strong, `x` normal, `o` soft, `g`
+    /// almost nothing, and from `2` to `4` a roll of that many hits. Spaces only help to count.
     pub fn pattern(
         &mut self,
         name: &str,
@@ -173,6 +152,7 @@ impl Song {
                     'X' => 120,
                     'x' => 92,
                     'o' => 50,
+                    'g' => 24,
                     _ => 0,
                 };
                 steps.push(Step {
@@ -191,9 +171,10 @@ impl Song {
         Ok(pattern)
     }
 
-    /// A melody for the synthesizer, written like the ones of `phrase`. The
-    /// notes on the beat are a little stronger.
-    pub fn melody(&mut self, name: &str, melody: &str) -> Result<PatternId> {
+    /// A melody written as text (see [`crate::notes`]). `velocity` is the one of
+    /// the notes on the beat: the rest are a little softer, and no two in a row
+    /// are the same.
+    pub fn melody(&mut self, name: &str, velocity: u8, melody: &str) -> Result<PatternId> {
         let pattern = self.empty_pattern(PatternKind::Melody)?;
         let (written, length) = notes::parse(melody);
         assert!(
@@ -204,10 +185,9 @@ impl Song {
             start: u64::from(note.start) * TICKS_PER_STEP,
             length: u64::from(note.length) * TICKS_PER_STEP,
             pitch: note.pitch,
-            velocity: if note.start.is_multiple_of(4) {
-                104
-            } else {
-                84
+            velocity: {
+                let accent = if note.start.is_multiple_of(4) { 0 } else { 14 };
+                velocity - accent - (note.start * 5 + u32::from(note.pitch) * 3) as u8 % 9
             },
         });
         let notes = notes.collect();
@@ -219,6 +199,41 @@ impl Song {
             notes,
             continuous: false,
         })?;
+        Ok(pattern)
+    }
+
+    /// Chords, each one with its bars, and what the right hand does in a bar.
+    pub fn strums(
+        &mut self,
+        name: &str,
+        chords: &[(u8, ChordKind, u64)],
+        strokes: [Stroke; 16],
+    ) -> Result<PatternId> {
+        self.edit(Edit::AddPattern {
+            kind: PatternKind::Chords,
+        })?;
+        let pattern = last(&self.session.project().patterns, |pattern| pattern.id)?;
+        let mut bars = 0;
+        let mut placed = Vec::new();
+        for &(root, kind, length) in chords {
+            placed.push(PlacedChord {
+                start: self.bar(bars + 1),
+                chord: Chord { root, kind },
+            });
+            bars += length;
+        }
+        let name = name.into();
+        self.edit(Edit::RenamePattern { pattern, name })?;
+        self.edit(Edit::SetPatternBars {
+            pattern,
+            bars: bars as u32,
+        })?;
+        let strumming = Strumming {
+            chords: placed,
+            strokes: strokes.to_vec(),
+            capo: 0,
+        };
+        self.edit(Edit::SetStrumming { pattern, strumming })?;
         Ok(pattern)
     }
 
@@ -271,10 +286,6 @@ impl Song {
         self.session.save()
     }
 
-    fn clock(&self) -> Clock {
-        self.session.project().clock()
-    }
-
     fn steps_per_bar(&self) -> u32 {
         (self.session.project().tempo.ticks_per_bar() / TICKS_PER_STEP) as u32
     }
@@ -287,31 +298,4 @@ impl Song {
 
 fn last<T, Id>(items: &[T], id: impl Fn(&T) -> Id) -> Result<Id> {
     items.last().map(id).ok_or(Error::UnknownClip)
-}
-
-fn play(voice: Voice, notes: &[Note], length: u32, clock: Clock) -> Vec<f32> {
-    let at = |step: u32| clock.samples(u64::from(step) * TICKS_PER_STEP) as usize;
-    let rate = clock.sample_rate as f32;
-    let tail = (TAIL_SECONDS * rate) as usize;
-    let mut out = vec![0.0; (at(length) + tail) * 2];
-
-    for note in notes {
-        let (start, end) = (at(note.start), at(note.start + note.length));
-        let seconds = (end - start) as f32 / rate;
-        let frames = out[start * 2..(end + tail) * 2].as_chunks_mut::<2>().0;
-        for (index, frame) in frames.iter_mut().enumerate() {
-            let (left, right) = voice(index as f32 / rate, seconds, note.frequency());
-            frame[0] += left;
-            frame[1] += right;
-        }
-    }
-
-    let peak = out
-        .iter()
-        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
-    if peak > 0.0 {
-        out.iter_mut()
-            .for_each(|sample| *sample *= PHRASE_PEAK / peak);
-    }
-    out
 }

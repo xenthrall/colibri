@@ -4,7 +4,6 @@
 mod notes;
 mod song;
 mod songs;
-mod synth;
 
 use std::path::{Path, PathBuf};
 
@@ -13,45 +12,67 @@ use serde::Serialize;
 
 use song::Song;
 
-#[derive(Serialize)]
 pub struct Demo {
     /// Also the name of its folder.
     pub name: &'static str,
-    pub description: &'static str,
-    #[serde(skip)]
+    description: &'static str,
     compose: fn(&Path) -> Result<Song>,
 }
 
-pub const DEMOS: [Demo; 4] = [
+pub const DEMOS: [Demo; 2] = [
     Demo {
-        name: "Luciérnagas",
-        description: "Electrónica tranquila con sintetizador, 100 BPM",
-        compose: songs::luciernagas::compose,
+        name: "Carta sin abrir",
+        description: "Base de trap triste con guitarra de nailon, 144 BPM",
+        compose: songs::carta_sin_abrir::compose,
     },
     Demo {
-        name: "Noche violeta",
-        description: "Hip hop lento con swing, 82 BPM",
-        compose: songs::noche_violeta::compose,
-    },
-    Demo {
-        name: "Vuelo",
-        description: "Pop por capas, 118 BPM",
-        compose: songs::vuelo::compose,
-    },
-    Demo {
-        name: "Vals de la pluma",
-        description: "Vals en 3/4, 132 BPM",
-        compose: songs::vals_de_la_pluma::compose,
+        name: "Madrugada sin ti",
+        description: "Base de balada lenta con piano y batería real, 76 BPM",
+        compose: songs::madrugada_sin_ti::compose,
     },
 ];
+
+/// Projects that somebody left here to have them at hand. They are not in the
+/// repository, so they can be versions of songs written by other people.
+const OWN: &str = "propias";
+
+/// What the application shows of a song.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Listed {
+    pub name: String,
+    pub description: String,
+}
+
+/// The demos, and the own songs that are inside `parent`.
+pub fn list(parent: &Path) -> Vec<Listed> {
+    let demos = DEMOS.iter().map(|demo| Listed {
+        name: demo.name.into(),
+        description: demo.description.into(),
+    });
+    let folders = std::fs::read_dir(parent.join(OWN)).into_iter().flatten();
+    let own = folders
+        .flatten()
+        .filter(|folder| folder.path().join("project.json").is_file())
+        .filter_map(|folder| folder.file_name().into_string().ok());
+    let mut own: Vec<_> = own.collect();
+    own.sort();
+    let own = own.into_iter().map(|name| Listed {
+        name,
+        description: "Solo en este computador".into(),
+    });
+    demos.chain(own).collect()
+}
 
 /// Folder of a demo inside `parent`. It is created the first time; afterwards
 /// it is never touched, because it could have changes made by the user.
 pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
-    let demo = DEMOS
-        .iter()
-        .find(|demo| demo.name == name)
-        .ok_or(Error::Invalid("Esa demo no existe."))?;
+    let Some(demo) = DEMOS.iter().find(|demo| demo.name == name) else {
+        let listed = list(parent).iter().any(|own| own.name == name);
+        return match listed {
+            true => Ok(parent.join(OWN).join(name)),
+            false => Err(Error::Invalid("Esa demo no existe.")),
+        };
+    };
     let folder = parent.join(demo.name);
     if folder.exists() {
         return Ok(folder);
@@ -100,13 +121,31 @@ mod tests {
     }
 
     #[test]
+    fn own_songs_are_listed_after_the_demos() {
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(list(root.path()).len(), DEMOS.len());
+
+        let own = root.path().join(OWN);
+        for name in ["Mía", "Vacía"] {
+            std::fs::create_dir_all(own.join(name)).unwrap();
+        }
+        std::fs::write(own.join("Mía/project.json"), "{}").unwrap();
+        let listed = list(root.path());
+        assert_eq!(listed.len(), DEMOS.len() + 1);
+        assert_eq!(listed.last().unwrap().name, "Mía");
+        assert_eq!(prepare("Mía", root.path()).unwrap(), own.join("Mía"));
+        assert!(prepare("Vacía", root.path()).is_err());
+        assert!(prepare("../otra", root.path()).is_err());
+    }
+
+    #[test]
     fn a_demo_changed_by_the_user_is_respected() {
         let root = tempfile::tempdir().unwrap();
-        let folder = root.path().join("Vuelo");
+        let folder = root.path().join("Carta sin abrir");
         std::fs::create_dir(&folder).unwrap();
         std::fs::write(folder.join("nota.txt"), "mía").unwrap();
 
-        assert_eq!(prepare("Vuelo", root.path()).unwrap(), folder);
+        assert_eq!(prepare("Carta sin abrir", root.path()).unwrap(), folder);
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
     }
 }

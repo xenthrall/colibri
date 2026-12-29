@@ -11,12 +11,6 @@ pub struct Note {
     pub pitch: u8,
 }
 
-impl Note {
-    pub fn frequency(&self) -> f32 {
-        440.0 * 2.0_f32.powf((f32::from(self.pitch) - 69.0) / 12.0)
-    }
-}
-
 /// The notes and the total length, in sixteenths. Panics with a clear message
 /// if the text is wrong: only who composes a demo sees it.
 pub fn parse(text: &str) -> (Vec<Note>, u32) {
