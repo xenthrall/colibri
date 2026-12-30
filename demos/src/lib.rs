@@ -1,22 +1,23 @@
 //! Demo songs, created as normal Colibrí projects through the same edits the
 //! application uses. See `demos/README.md`.
 
-mod notes;
-mod song;
 mod songs;
 
 use std::path::{Path, PathBuf};
 
+use colibri_audio::files::session::Session;
+use colibri_audio::model::composer::Composer;
+use colibri_audio::model::project::Project;
 use colibri_audio::{Action, Error, Result};
 use serde::Serialize;
 
-use song::Song;
+const SAMPLE_RATE: u32 = 48_000;
 
 pub struct Demo {
     /// Also the name of its folder.
     pub name: &'static str,
     description: Description,
-    compose: fn(&Path) -> Result<Song>,
+    compose: fn(&mut Composer) -> Result<()>,
 }
 
 pub const DEMOS: [Demo; 2] = [
@@ -95,7 +96,9 @@ pub fn prepare(name: &str, parent: &Path) -> Result<PathBuf> {
             .map_err(|error| Error::failed(Action::PrepareDemo, error))?;
     }
     let draft = unfinished.join(demo.name);
-    (demo.compose)(&draft)?.save()?;
+    let mut song = Composer::new(Project::new(demo.name.into(), SAMPLE_RATE));
+    (demo.compose)(&mut song)?;
+    Session::keep(&draft, song.finish())?;
     std::fs::rename(&draft, &folder)
         .and_then(|()| std::fs::remove_dir(&unfinished))
         .map_err(|error| Error::failed(Action::SaveDemo, error))?;

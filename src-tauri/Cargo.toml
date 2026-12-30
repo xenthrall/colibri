@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/colibri-audio", "../demos"]
+members = ["crates/colibri-assistant", "crates/colibri-audio", "../demos"]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,6 +24,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+colibri-assistant = { path = "crates/colibri-assistant" }
 colibri-audio = { path = "crates/colibri-audio" }
 colibri-demos = { path = "../demos" }
 serde = { version = "1", features = ["derive"] }

@@ -214,6 +214,92 @@ export const es = {
       "Los MP3 se crean con LAME (lame.sourceforge.io, licencia LGPL) y los FLAC con flacenc (licencia Apache 2.0). Sus licencias vienen con la aplicación.",
   },
 
+  assistant: {
+    title: "Asistente",
+    toggle: "Mostrar u ocultar el asistente (A)",
+    close: "Cerrar el asistente (A)",
+    isOff:
+      "Describe la base que buscas y el asistente la escribe en pistas que puedes editar. Usa un modelo en la nube con tu propia clave, y está apagado hasta que lo enciendas.",
+    needsKey: "Falta la clave del proveedor que elegiste.",
+    setUp: "Configurar",
+
+    what: "¿Qué base quieres?",
+    placeholder: "Un bolero triste a 80 BPM, con guitarra y espacio para mi voz…",
+    ideas: "Ideas",
+    ideaNames: {
+      trap: "Trap triste",
+      ballad: "Balada",
+      bolero: "Bolero",
+      lofi: "Lo-fi",
+      reggaeton: "Reguetón",
+    },
+    ideaRequests: {
+      trap: "Una base de trap triste, con guitarra y 808.",
+      ballad: "Una balada lenta y melancólica, con piano y batería suave.",
+      bolero: "Un bolero romántico y nostálgico, con guitarra de nailon.",
+      lofi: "Una base de lo-fi relajada, con acordes de jazz.",
+      reggaeton: "Un reguetón melancólico, con su ritmo bien marcado.",
+    },
+    care: "Cómo la hace",
+    cares: { quick: "Rápida", slow: "Pensada" },
+    careHints: {
+      quick: "Suele tardar entre uno y tres minutos.",
+      slow: "El modelo piensa más antes de escribir. Puede tardar más de cinco minutos y cuesta más.",
+    },
+    compose: "Crear base",
+
+    stages: {
+      composing: "Componiendo…",
+      correcting: (time: number) => (time === 1 ? "Corrigiendo…" : `Corrigiendo (${time})…`),
+      finishing: "Ajustando el volumen…",
+    },
+    keepWorking: "Puedes seguir trabajando mientras tanto.",
+    cancel: "Cancelar",
+    whereItGoes:
+      "Se agrega en pistas nuevas, desde el primer compás. Solo cambia el tempo y el tono si tu canción está vacía.",
+    add: "Agregar y escuchar",
+    forget: "Descartar",
+    isAdded: "Ya está en tu canción.",
+    keep: "Conservar",
+    remove: "Quitar",
+    changeModel: "Cambiar el proveedor o el modelo",
+
+    use: "Usar el asistente",
+    useHint:
+      "Solo se envía lo que escribes y el tempo, el compás y el tono de la canción. Nunca tus grabaciones.",
+    provider: "Proveedor",
+    providerHint: "Cada uno cobra por uso, en tu cuenta con él.",
+    providers: {
+      xiaomi: "Xiaomi MiMo",
+      anthropic: "Anthropic",
+      openAi: "OpenAI",
+      gemini: "Gemini",
+    },
+    providerNotes: {
+      xiaomi: "",
+      anthropic: "",
+      openAi: "",
+      gemini: "En su plan gratuito, Google puede usar lo que envías para mejorar sus productos.",
+    },
+    keyPlaces: {
+      xiaomi: "platform.xiaomimimo.com",
+      anthropic: "platform.claude.com",
+      openAi: "platform.openai.com",
+      gemini: "aistudio.google.com",
+    },
+    model: "Modelo",
+    key: (provider: string) => `Clave de ${provider}`,
+    keyHint: (place: string) =>
+      `Se crea en ${place}. La guarda el llavero de tu sistema, no el proyecto, y no se vuelve a mostrar.`,
+    keySaved: "Guardada. Escribe otra para cambiarla",
+    keyMissing: "Pega aquí tu clave",
+    saveKey: "Guardar",
+    tryKey: "Probar conexión",
+    removeKey: "Quitar clave",
+    trying: "Probando…",
+    keyWorks: "La clave funciona.",
+  },
+
   /** The window to export. */
   exporting: {
     title: "Exportar",
@@ -886,6 +972,7 @@ export const es = {
       ["L", "Activar o quitar el bucle"],
       ["M", "Metrónomo"],
       ["T", "Marcar el tempo (varias veces)"],
+      ["A", "Mostrar u ocultar el asistente"],
       ["E", "Mostrar u ocultar el editor"],
       ["P", "Tocar con el teclado"],
       ["X", "Mostrar u ocultar el mezclador"],
@@ -973,6 +1060,18 @@ export const es = {
 
   /** What can go wrong, by the code of Rust. */
   problems: {
+    assistantOff: "El asistente está apagado. Enciéndelo en la configuración.",
+    noKey: "Falta la clave de este proveedor. Agrégala en la configuración.",
+    keyRefused: "El proveedor no aceptó la clave. Revísala o crea otra.",
+    noCredit: "No queda saldo en tu cuenta con este proveedor.",
+    tooManyRequests: "El proveedor recibió demasiados pedidos. Espera un momento y vuelve a intentar.",
+    unknownModel: "Este proveedor no tiene ese modelo. Elige otro en la configuración.",
+    noConnection: "No se pudo llegar al proveedor. Revisa tu conexión a internet.",
+    tooSlow: "El modelo tardó demasiado. Vuelve a intentar o elige otro.",
+    notUnderstood: "El modelo no logró escribir una base correcta. Vuelve a intentar o elige otro.",
+    alreadyComposing: "El asistente ya está componiendo una base.",
+    doesNotFit: "La base tiene otro compás que tu canción. Pide una nueva.",
+    wrongNotation: "Hay una frase musical mal escrita.",
     microphoneMissing: "El micrófono elegido no está conectado. Conéctalo o elige otro.",
     noMicrophone: "No se encontró ningún micrófono. Conecta uno y vuelve a intentar.",
     noOutput: "No se encontró ninguna salida de sonido.",
@@ -1045,6 +1144,9 @@ export const es = {
   },
   /** The problems that need something more than their code. */
   problemsWith: {
+    keysUnavailable: (detail: string) =>
+      `El llavero del sistema no respondió, y ahí se guardan las claves. (${detail})`,
+    providerFailed: (detail: string) => `El proveedor respondió con un error: ${detail}`,
     failed: (action: string, detail: string) => `No se pudo ${action}. Detalle: ${detail}`,
     device: (action: string, reason: string) => `No se pudo ${action}. ${reason}`,
     file: (action: string, file: string) => `${action} «${file}»`,

@@ -199,6 +199,92 @@ export const en: Texts = {
       "MP3 files are made with LAME (lame.sourceforge.io, LGPL license) and FLAC files with flacenc (Apache 2.0 license). Their licenses come with the application.",
   },
 
+  assistant: {
+    title: "Assistant",
+    toggle: "Show or hide the assistant (A)",
+    close: "Close the assistant (A)",
+    isOff:
+      "Describe the beat you want and the assistant writes it in tracks that you can edit. It uses a cloud model with your own key, and it is off until you turn it on.",
+    needsKey: "The key of the provider you chose is missing.",
+    setUp: "Set up",
+
+    what: "What beat do you want?",
+    placeholder: "A sad bolero at 80 BPM, with guitar and room for my voice…",
+    ideas: "Ideas",
+    ideaNames: {
+      trap: "Sad trap",
+      ballad: "Ballad",
+      bolero: "Bolero",
+      lofi: "Lo-fi",
+      reggaeton: "Reggaeton",
+    },
+    ideaRequests: {
+      trap: "A sad trap beat, with guitar and 808.",
+      ballad: "A slow, melancholic ballad, with piano and soft drums.",
+      bolero: "A romantic, nostalgic bolero, with nylon guitar.",
+      lofi: "A relaxed lo-fi beat, with jazz chords.",
+      reggaeton: "A melancholic reggaeton with a strong rhythm.",
+    },
+    care: "How it is made",
+    cares: { quick: "Quick", slow: "Careful" },
+    careHints: {
+      quick: "It usually takes one to three minutes.",
+      slow: "The model thinks more before writing. It can take over five minutes and costs more.",
+    },
+    compose: "Create beat",
+
+    stages: {
+      composing: "Composing…",
+      correcting: (time) => (time === 1 ? "Correcting…" : `Correcting (${time})…`),
+      finishing: "Setting the volume…",
+    },
+    keepWorking: "You can keep working meanwhile.",
+    cancel: "Cancel",
+    whereItGoes:
+      "It goes into new tracks, from the first bar. It only changes the tempo and the key if your song is empty.",
+    add: "Add and listen",
+    forget: "Discard",
+    isAdded: "It is in your song.",
+    keep: "Keep",
+    remove: "Remove",
+    changeModel: "Change the provider or the model",
+
+    use: "Use the assistant",
+    useHint:
+      "Only what you write and the tempo, the bars and the key of the song are sent. Never your recordings.",
+    provider: "Provider",
+    providerHint: "Each one charges for use, in your account with it.",
+    providers: {
+      xiaomi: "Xiaomi MiMo",
+      anthropic: "Anthropic",
+      openAi: "OpenAI",
+      gemini: "Gemini",
+    },
+    providerNotes: {
+      xiaomi: "",
+      anthropic: "",
+      openAi: "",
+      gemini: "In its free plan, Google can use what you send to improve its products.",
+    },
+    keyPlaces: {
+      xiaomi: "platform.xiaomimimo.com",
+      anthropic: "platform.claude.com",
+      openAi: "platform.openai.com",
+      gemini: "aistudio.google.com",
+    },
+    model: "Model",
+    key: (provider) => `${provider} key`,
+    keyHint: (place) =>
+      `Create it at ${place}. The keyring of your system keeps it, not the project, and it is not shown again.`,
+    keySaved: "Saved. Write another one to change it",
+    keyMissing: "Paste your key here",
+    saveKey: "Save",
+    tryKey: "Test connection",
+    removeKey: "Remove key",
+    trying: "Testing…",
+    keyWorks: "The key works.",
+  },
+
   exporting: {
     title: "Export",
     close: "Close (Esc)",
@@ -826,6 +912,7 @@ export const en: Texts = {
       ["L", "Turn the loop on or off"],
       ["M", "Metronome"],
       ["T", "Tap tempo (several times)"],
+      ["A", "Show or hide the assistant"],
       ["E", "Show or hide the editor"],
       ["P", "Play with the keyboard"],
       ["X", "Show or hide the mixer"],
@@ -904,6 +991,18 @@ export const en: Texts = {
   },
 
   problems: {
+    assistantOff: "The assistant is off. Turn it on in the settings.",
+    noKey: "The key of this provider is missing. Add it in the settings.",
+    keyRefused: "The provider did not accept the key. Check it or create another one.",
+    noCredit: "There is no credit left in your account with this provider.",
+    tooManyRequests: "The provider received too many requests. Wait a moment and try again.",
+    unknownModel: "This provider does not have that model. Choose another one in the settings.",
+    noConnection: "The provider could not be reached. Check your internet connection.",
+    tooSlow: "The model took too long. Try again or choose another one.",
+    notUnderstood: "The model did not manage to write a correct beat. Try again or choose another one.",
+    alreadyComposing: "The assistant is already composing a beat.",
+    doesNotFit: "The beat has other bars than your song. Ask for a new one.",
+    wrongNotation: "A musical phrase is written wrong.",
     microphoneMissing: "The chosen microphone is not connected. Connect it or choose another.",
     noMicrophone: "No microphone was found. Connect one and try again.",
     noOutput: "No sound output was found.",
@@ -973,6 +1072,9 @@ export const en: Texts = {
     invalidChords: "Those chords are not valid.",
   },
   problemsWith: {
+    keysUnavailable: (detail) =>
+      `The keyring of the system, which keeps the keys, did not answer. (${detail})`,
+    providerFailed: (detail) => `The provider answered with an error: ${detail}`,
     failed: (action, detail) => `Could not ${action}. Details: ${detail}`,
     device: (action, reason) => `Could not ${action}. ${reason}`,
     file: (action, file) => `${action} “${file}”`,

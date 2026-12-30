@@ -2,6 +2,8 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { closePanelWindow, onFilesDropped, onPanelClosing } from "$lib/api";
+  import { assistant } from "$lib/assistant.svelte";
+  import AssistantPanel from "$lib/components/assistant/AssistantPanel.svelte";
   import ExportDialog from "$lib/components/shell/ExportDialog.svelte";
   import Panel from "$lib/components/shell/Panel.svelte";
   import PanelWindow from "$lib/components/shell/PanelWindow.svelte";
@@ -70,18 +72,21 @@
     {#if studio.loading}
       <p class="m-auto text-muted" role="status">{t.shell.opening}</p>
     {:else if studio.project && studio.settings}
-      <div class="panels">
-        <!-- `contents`, so it only decides whether the tracks can be used. -->
-        <div class="contents" inert={studio.fullPanel !== null}>
-          <Timeline project={studio.project} settings={studio.settings} />
+      <div class="flex min-h-0 flex-1">
+        <div class="panels">
+          <!-- `contents`, so it only decides whether the tracks can be used. -->
+          <div class="contents" inert={studio.fullPanel !== null}>
+            <Timeline project={studio.project} settings={studio.settings} />
+          </div>
+          {#each PANELS as panel (panel)}
+            {#if studio.isPanelShown(panel) && studio.detached[panel]}
+              <PanelWindow {panel} />
+            {:else if studio.isPanelShown(panel)}
+              <Panel {panel} settings={studio.settings} />
+            {/if}
+          {/each}
         </div>
-        {#each PANELS as panel (panel)}
-          {#if studio.isPanelShown(panel) && studio.detached[panel]}
-            <PanelWindow {panel} />
-          {:else if studio.isPanelShown(panel)}
-            <Panel {panel} settings={studio.settings} />
-          {/if}
-        {/each}
+        {#if assistant.open}<AssistantPanel settings={studio.settings} />{/if}
       </div>
     {:else}
       <Welcome />
@@ -96,8 +101,8 @@
   </main>
 
   {#if studio.project}<StatusBar />{/if}
-  {#if studio.settingsOpen && studio.settings}
-    <SettingsDialog settings={studio.settings} />
+  {#if studio.settingsSection && studio.settings}
+    <SettingsDialog settings={studio.settings} section={studio.settingsSection} />
   {:else if studio.exporting && studio.project}
     <ExportDialog project={studio.project} asked={studio.exporting} />
   {:else}
@@ -111,6 +116,7 @@
     display: grid;
     flex: 1;
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    min-width: 0;
     min-height: 0;
     container-type: size;
   }

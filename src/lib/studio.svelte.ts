@@ -53,6 +53,8 @@ export interface Toast {
   kind: "info" | "error";
 }
 
+export type SettingsSection = "general" | "audio" | "editing" | "assistant" | "about";
+
 type Selection =
   | { type: "audio"; track: Track; clip: Clip }
   | { type: "pattern"; track: Track; clip: PatternClip; pattern: Pattern };
@@ -114,6 +116,7 @@ class Studio {
   dirty = $derived(this.state?.dirty ?? false);
   canUndo = $derived(this.state?.canUndo ?? false);
   canRedo = $derived(this.state?.canRedo ?? false);
+  baseAdded = $derived(this.state?.baseAdded ?? false);
   armedTrack = $derived(this.state?.armedTrack ?? null);
   folder = $derived(this.state?.folder ?? null);
 
@@ -137,7 +140,8 @@ class Studio {
   /** What the pattern editor shows, or `null` if it is closed. */
   private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
-  settingsOpen = $state(false);
+  /** The section that the settings show. `null` while they are closed. */
+  settingsSection = $state<SettingsSection | null>(null);
   /** What is chosen when the export window opens. `null` while it is closed. */
   exporting = $state.raw<ExportPart | null>(null);
   exportFormat = $state<ExportFormat>("mp3Best");
@@ -412,6 +416,10 @@ class Studio {
   edit = (edit: Edit) => this.run(() => api.edit(edit));
   undo = () => this.run(api.undo);
   redo = () => this.run(api.redo);
+
+  /** What the assistant wrote. */
+  addBase = () => this.run(api.addBase);
+  removeBase = () => this.run(api.removeBase);
 
   private slide: { waiting: Edit | null; running: Promise<void> | null } = {
     waiting: null,
@@ -739,6 +747,11 @@ class Studio {
   zoomTo(pixelsPerSecond: number) {
     this.pixelsPerSecond = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pixelsPerSecond));
   }
+
+  openSettings = (section: SettingsSection = "general") => {
+    this.exporting = null;
+    this.settingsSection = section;
+  };
 
   changeSettings = (changes: Partial<Settings>) => this.run(() => api.changeSettings(changes));
 

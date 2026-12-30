@@ -1,5 +1,5 @@
 // The only file that talks to Rust.
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -7,6 +7,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "./i18n/index.svelte";
 import type { PanelName } from "./panels";
 import type {
+  Base,
+  Care,
   Demo,
   Edit,
   Equalizer,
@@ -16,6 +18,9 @@ import type {
   InputDevice,
   KeyEvent,
   Presets,
+  Progress,
+  Provider,
+  ProviderState,
   Settings,
   Singing,
   Status,
@@ -79,6 +84,25 @@ export const inputDevices = (): Promise<InputDevice[]> => invoke("input_devices"
 /** Only what changes. */
 export const changeSettings = (changes: Partial<Settings>): Changed =>
   invoke("change_settings", { changes });
+
+export const assistantProviders = (): Promise<ProviderState[]> => invoke("assistant_providers");
+/** The system keeps it, and it never comes back here. */
+export const saveAssistantKey = (provider: Provider, key: string): Promise<void> =>
+  invoke("save_assistant_key", { provider, key });
+/** Also tells whether the key works. */
+export const assistantModels = (provider: Provider): Promise<string[]> =>
+  invoke("assistant_models", { provider });
+/** `null` if it was cancelled. */
+export const composeBase = (
+  request: string,
+  care: Care,
+  onprogress: (progress: Progress) => void,
+): Promise<Base | null> =>
+  invoke("compose_base", { request, care, progress: new Channel<Progress>(onprogress) });
+export const cancelBase = (): Promise<void> => invoke("cancel_base");
+export const addBase = (): Changed => invoke("add_base");
+export const removeBase = (): Changed => invoke("remove_base");
+export const forgetBase = (): Promise<void> => invoke("forget_base");
 
 /** Pairs of `min, max` with 16 bits each. */
 export async function sourcePeaks(source: string, samplesPerPeak: number): Promise<Int16Array> {

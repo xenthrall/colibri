@@ -1,4 +1,5 @@
 // Their list for the user is in `i18n`, in `shortcuts`.
+import { assistant } from "./assistant.svelte";
 import { keyboard } from "./keyboard.svelte";
 import { studio } from "./studio.svelte";
 
@@ -18,12 +19,11 @@ function handleShortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key === ",") {
     event.preventDefault();
     keyboard.releaseAll();
-    studio.exporting = null;
-    studio.settingsOpen = true;
+    studio.openSettings();
     return;
   }
   // What is behind a window waits.
-  if (studio.settingsOpen || studio.exporting || event.altKey || isTyping(event.target)) return;
+  if (studio.settingsSection || studio.exporting || event.altKey || isTyping(event.target)) return;
   if (keyboard.handleDown(event)) return;
   const action = actionFor(event);
   if (!action) return;
@@ -60,6 +60,8 @@ function actionFor(event: KeyboardEvent): (() => unknown) | null {
       return () => studio.changeSettings({ metronome: !studio.settings?.metronome });
     case "t":
       return () => studio.tapTempo(event.timeStamp);
+    case "a":
+      return assistant.toggle;
     case "e":
       return studio.toggleEditor;
     case "f":

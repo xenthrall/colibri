@@ -1,9 +1,11 @@
+mod assistant;
 mod commands;
 mod window;
 
 use std::sync::Mutex;
 use std::time::Duration;
 
+use colibri_assistant::Assistant;
 use colibri_audio::instruments::recording;
 use colibri_audio::studio::Studio;
 use commands::App;
@@ -21,6 +23,7 @@ pub fn run() -> tauri::Result<()> {
             let studio = Studio::new(folder.join("settings.json"));
             let theme = studio.settings().theme;
             app.manage(App(Mutex::new(studio)));
+            app.manage(Assistant::default());
             window::open(app.handle(), theme)?;
             autosave_forever(app.handle().clone());
             Ok(())
@@ -55,6 +58,14 @@ pub fn run() -> tauri::Result<()> {
             commands::input_devices,
             commands::change_settings,
             commands::close_panel,
+            assistant::assistant_providers,
+            assistant::save_assistant_key,
+            assistant::assistant_models,
+            assistant::compose_base,
+            assistant::cancel_base,
+            assistant::add_base,
+            assistant::remove_base,
+            assistant::forget_base,
         ])
         .build(tauri::generate_context!())?;
 

@@ -27,6 +27,7 @@ use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
 use crate::instruments::{drum_kit, guitar, piano};
+use crate::model::composer::Composer;
 use crate::model::edit::{Edit, NewInstrument, takes};
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
@@ -40,6 +41,8 @@ pub struct Studio {
     settings_file: PathBuf,
     settings: Settings,
     session: Option<Session>,
+    /// How the project was left when a base was added to it.
+    with_base: Option<Project>,
     player: Option<Player>,
     /// The pattern the player is repeating, instead of the song.
     previewing: Option<(TrackId, PatternId)>,
@@ -96,6 +99,7 @@ impl Studio {
             settings: Settings::load(&settings_file),
             settings_file,
             session: None,
+            with_base: None,
             player: None,
             previewing: None,
             keyboard: None,
@@ -126,6 +130,7 @@ impl Studio {
             dirty: session.is_some_and(Session::has_unsaved_changes),
             can_undo: session.is_some_and(|session| session.history().can_undo()),
             can_redo: session.is_some_and(|session| session.history().can_redo()),
+            base_added: self.is_base_last(),
             armed_track: self.armed,
             source_lengths: session.map_or_else(HashMap::new, |session| {
                 let sources = session.bank().audio.iter();
@@ -256,6 +261,7 @@ impl Studio {
         self.disarm();
         self.close_keyboard();
         self.session = None;
+        self.with_base = None;
         self.position = 0;
         self.return_to = 0;
         self.revision += 1;
@@ -271,6 +277,10 @@ impl Studio {
             Some(session) => session.autosave(),
             None => Ok(()),
         }
+    }
+
+    pub fn project(&self) -> Result<&Project> {
+        Ok(self.session()?.project())
     }
 
     pub fn audio_folder(&self) -> Result<PathBuf> {
@@ -372,6 +382,36 @@ impl Studio {
             return Err(Error::RecordingBlocksEditing);
         }
         self.change_project(|session| session.edit(edit))
+    }
+
+    /// Adds music written with code, which is undone at once.
+    pub fn add_base<E: From<Error>>(
+        &mut self,
+        write: impl FnOnce(&mut Composer) -> std::result::Result<(), E>,
+    ) -> std::result::Result<(), E> {
+        if self.is_recording() {
+            return Err(Error::RecordingBlocksEditing.into());
+        }
+        // Apart from the project, so that nothing changes if it fails.
+        let mut composer = Composer::new(self.session()?.project().clone());
+        write(&mut composer)?;
+        let project = composer.finish();
+        self.change_project(|session| session.replace(project))?;
+        self.with_base = Some(self.session()?.project().clone());
+        Ok(())
+    }
+
+    /// Only while nothing else has changed: undoing would take that instead.
+    pub fn remove_base(&mut self) -> Result<()> {
+        if self.is_base_last() {
+            self.undo()?;
+        }
+        Ok(())
+    }
+
+    fn is_base_last(&self) -> bool {
+        let project = self.session.as_ref().map(Session::project);
+        project.is_some() && project == self.with_base.as_ref()
     }
 
     pub fn undo(&mut self) -> Result<()> {
@@ -817,5 +857,33 @@ mod tests {
     fn an_empty_project_has_nothing_to_play() {
         let root = tempfile::tempdir().unwrap();
         assert!(studio(root.path()).play().is_err());
+    }
+
+    #[test]
+    fn a_base_is_removed_only_while_it_is_the_last_change() {
+        let root = tempfile::tempdir().unwrap();
+        let mut studio = studio(root.path());
+        let write = |song: &mut Composer| song.voice_track().map(|_| ());
+        let tracks = |studio: &Studio| studio.project().unwrap().tracks.len();
+        let before = tracks(&studio);
+
+        let wrong = studio.add_base(|song| {
+            song.voice_track()?;
+            Err(Error::InvalidBars)
+        });
+        assert_eq!((wrong, tracks(&studio)), (Err(Error::InvalidBars), before));
+
+        studio.add_base(write).unwrap();
+        assert!(studio.state().base_added);
+        studio.remove_base().unwrap();
+        assert_eq!(tracks(&studio), before);
+        assert!(!studio.state().base_added);
+
+        studio.add_base(write).unwrap();
+        studio.edit(&Edit::SetMasterVolume { db: -3.0 }).unwrap();
+        studio.remove_base().unwrap();
+        assert_eq!(tracks(&studio), before + 1);
+        studio.undo().unwrap();
+        assert!(studio.state().base_added);
     }
 }

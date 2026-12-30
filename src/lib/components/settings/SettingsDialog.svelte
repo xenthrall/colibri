@@ -4,30 +4,30 @@
   import AudioLines from "@lucide/svelte/icons/audio-lines";
   import Info from "@lucide/svelte/icons/info";
   import Magnet from "@lucide/svelte/icons/magnet";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import X from "@lucide/svelte/icons/x";
   import AboutColibri from "$lib/components/settings/AboutColibri.svelte";
+  import AssistantSettings from "$lib/components/settings/AssistantSettings.svelte";
   import AudioSettings from "$lib/components/settings/AudioSettings.svelte";
   import EditingSettings from "$lib/components/settings/EditingSettings.svelte";
   import GeneralSettings from "$lib/components/settings/GeneralSettings.svelte";
   import Dialog from "$lib/components/shell/Dialog.svelte";
   import IconButton from "$lib/components/ui/IconButton.svelte";
   import { t } from "$lib/i18n/index.svelte";
-  import { studio } from "$lib/studio.svelte";
+  import { type SettingsSection, studio } from "$lib/studio.svelte";
   import type { Settings } from "$lib/types";
 
-  let { settings }: { settings: Settings } = $props();
-
-  type SettingsSection = "general" | "audio" | "editing" | "about";
+  let { settings, section }: { settings: Settings; section: SettingsSection } = $props();
 
   const sections = $derived<[SettingsSection, string, typeof Info][]>([
     ["general", t.settings.general, SlidersHorizontal],
     ["audio", t.settings.audio, AudioLines],
     ["editing", t.settings.editing, Magnet],
+    ["assistant", t.assistant.title, Sparkles],
     ["about", t.settings.about, Info],
   ]);
 
-  let section = $state<SettingsSection>("general");
   const title = $derived(sections.find(([id]) => id === section)?.[1]);
 
   let close = $state<() => void>();
@@ -37,7 +37,7 @@
   label={t.settings.title}
   class="h-120 w-180"
   bind:close
-  onclose={() => (studio.settingsOpen = false)}
+  onclose={() => (studio.settingsSection = null)}
 >
   <div class="grid h-full grid-cols-[11rem_1fr]">
     <nav class="flex flex-col gap-0.5 border-r border-line bg-canvas p-2.5" aria-label={t.settings.sections}>
@@ -52,7 +52,7 @@
               : "text-muted hover:bg-hover hover:text-ink",
           ]}
           aria-current={id === section ? "page" : undefined}
-          onclick={() => (section = id)}
+          onclick={() => (studio.settingsSection = id)}
         >
           <Icon size={16} />
           {name}
@@ -74,6 +74,8 @@
           <AudioSettings {settings} />
         {:else if section === "editing"}
           <EditingSettings {settings} />
+        {:else if section === "assistant"}
+          <AssistantSettings {settings} />
         {:else}
           <AboutColibri />
         {/if}

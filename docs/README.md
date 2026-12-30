@@ -10,6 +10,7 @@ Para quien vaya a mantener o ampliar Colibrí. Las reglas obligatorias están en
 | Tocar algo que suena o graba | [Motor de audio](motor-de-audio.md) |
 | Tocar la pantalla | [Interfaz](interfaz.md) |
 | Agregar una función nueva | [Cómo agregar cosas](agregar-funciones.md) |
+| Cambiar el asistente | [Su recorrido](arquitectura.md#recorrido-de-una-base) y [cómo probarlo](pruebas.md#probar-el-asistente) |
 | Crear una canción de prueba | [Demos](../demos/README.md) |
 | Comprobar un cambio | [Pruebas](pruebas.md) |
 | Saber por qué algo es como es | [Decisiones](decisiones.md) |

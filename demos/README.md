@@ -64,4 +64,4 @@ cuál.
 
 Es un crate, `colibri-demos`, que usa las mismas ediciones que la app, así que los
 proyectos siempre salen en el formato actual y todo se puede editar: pasos, notas y
-acordes. `song.rs` tiene lo que necesita una canción; cada una está en `songs/`.
+acordes. Se escriben con `Composer`, de `colibri-audio`; cada una está en `songs/`.

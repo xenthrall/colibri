@@ -12,6 +12,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `src/lib/i18n/` | Todos los textos, en español (`es.ts`) y en inglés (`en.ts`) |
 | `src/lib/problems.ts` | De los códigos de error y de aviso de Rust a frases |
 | `src/lib/studio.svelte.ts` | Estado de la pantalla y acciones |
+| `src/lib/assistant.svelte.ts` | Qué está haciendo el asistente |
 | `src/lib/music.ts`, `grid.ts`, `time.ts` | Tiempo musical, líneas de la regla y cómo se escribe |
 | `src/lib/clip-drag.svelte.ts` | Seguir el puntero al arrastrar cualquier clip |
 | `src/lib/dragging.ts` | Cómo queda cada tipo de clip y qué edición le corresponde |
@@ -56,6 +57,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |
 | `synth/` | Ajustes del sintetizador |
 | `settings/` | Ventana de configuración, con un componente por sección |
+| `assistant/` | Panel para pedir una base, oírla y conservarla o quitarla |
 | `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 
 La música ocupa la pantalla; los controles, lo mínimo:
@@ -75,6 +77,9 @@ La música ocupa la pantalla; los controles, lo mínimo:
 - **Configuración** (`SettingsDialog`, Ctrl + ,): todas las preferencias. Se aplican y se
   guardan al instante. `changeSettings` manda solo lo que cambia. Lo que se usa a menudo
   tiene además un acceso en las barras. Mientras está abierta, los atajos no actúan.
+- **Asistente** (`AssistantPanel`, A): una columna fija a la derecha de los paneles. Si se
+  cierra mientras compone, sigue, y se abre al terminar. El proveedor, el modelo y las
+  claves se eligen en la configuración (`studio.openSettings("assistant")`).
 - **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
   opción tiene también su atajo.
 - **Tomas** (`TakeRows`): una fila por toma debajo de su pista, que se abre y se cierra

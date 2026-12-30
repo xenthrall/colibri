@@ -1,9 +1,8 @@
 //! Sad trap in E minor: a nylon guitar that never stops, a distant piano, and
 //! room for a voice in the verses.
 
-use std::path::Path;
-
 use colibri_audio::Result;
+use colibri_audio::model::composer::Composer;
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::{Echo, EchoTime, EffectsPreset, Reverb, Space};
 use colibri_audio::model::guitar::{Guitar, GuitarPreset};
@@ -15,8 +14,6 @@ use colibri_audio::model::key::{Key, Scale};
 use colibri_audio::model::piano::{Piano, PianoPreset};
 use colibri_audio::model::synth::{Synth, SynthPreset};
 
-use crate::song::Song;
-
 /// Where each part begins, in bars.
 const VERSE: u64 = 9;
 const HOOK: u64 = 25;
@@ -25,8 +22,8 @@ const VERSE_2: u64 = 49;
 const HOOK_2: u64 = 65;
 const END: u64 = 81;
 
-pub fn compose(folder: &Path) -> Result<Song> {
-    let mut song = Song::new(folder, 144, 4)?;
+pub fn compose(song: &mut Composer) -> Result<()> {
+    song.set_tempo(144, 4)?;
     song.edit(Edit::SetKey {
         key: Some(Key {
             root: 4,
@@ -163,5 +160,5 @@ pub fn compose(folder: &Path) -> Result<Song> {
     song.effects(cymbal, EffectsPreset::Clean, 0.0, 0.3)?;
     song.edit(Edit::SetMasterVolume { db: -2.5 })?;
     song.mark_loop(HOOK, 16)?;
-    Ok(song)
+    Ok(())
 }

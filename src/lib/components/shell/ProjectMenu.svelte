@@ -61,7 +61,7 @@
       <Download size={16} /> {t.shell.exportAudio}
     </MenuItem>
     <hr class="my-1.5 border-line" />
-    <MenuItem shortcut="Ctrl + ," onclick={choose(close, () => (studio.settingsOpen = true))}>
+    <MenuItem shortcut="Ctrl + ," onclick={choose(close, () => studio.openSettings())}>
       <SettingsIcon size={16} /> {t.shell.settings}
     </MenuItem>
   {/snippet}

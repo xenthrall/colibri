@@ -1,5 +1,6 @@
 //! Preferences of this computer, not of a project.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,11 @@ pub struct Settings {
     pub mixer_place: PanelPlace,
     pub editor_window: PanelWindow,
     pub mixer_window: PanelWindow,
+    /// Whether the assistant can be used. Off, nothing leaves this computer.
+    pub assistant: bool,
+    pub assistant_provider: Provider,
+    /// The model chosen for each provider. Without one, the usual one.
+    pub assistant_models: BTreeMap<Provider, String>,
     /// Folders of the last projects, the newest first.
     pub recent: Vec<PathBuf>,
 }
@@ -107,6 +113,21 @@ pub enum TrackSize {
     Large,
 }
 
+/// Who answers when the assistant is asked. Their keys are not here: the system
+/// keeps them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Provider {
+    Xiaomi,
+    Anthropic,
+    OpenAi,
+    Gemini,
+}
+
+impl Provider {
+    pub const ALL: [Self; 4] = [Self::Xiaomi, Self::Anthropic, Self::OpenAi, Self::Gemini];
+}
+
 /// Where a panel is, next to the tracks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -164,6 +185,9 @@ impl Default for Settings {
             mixer_place: PanelPlace::Right,
             editor_window: PanelWindow::USUAL,
             mixer_window: PanelWindow::USUAL,
+            assistant: false,
+            assistant_provider: Provider::Xiaomi,
+            assistant_models: BTreeMap::new(),
             recent: Vec::new(),
         }
     }

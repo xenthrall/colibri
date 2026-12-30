@@ -57,6 +57,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Códigos de error y nombres que da la interfaz | `error.rs`, `model/edit/patterns.rs` |
 | Que cada código tenga su frase | `src-tauri/tests/phrases.rs` |
 | Varias tomas: elegir partes, uniones sin chasquidos | `model/edit/takes.rs` |
+| Asistente: lo que escribe el modelo, sus errores y su lugar en la canción | `colibri-assistant/src/base.rs`, `tidy.rs` |
 | Alineación de tomas | `studio/recording.rs` |
 
 Todo lo nuevo que suene se prueba también con bloques de 64, 256 y 1024 muestras.
@@ -69,6 +70,18 @@ micrófono real.
 
 La alineación medida así varía entre 0 y unos 11 ms de una grabación a otra. Es
 una medida del cable virtual, no de una tarjeta real.
+
+## Probar el asistente
+
+Las pruebas no usan internet. Para pedir una base de verdad, en `src-tauri` y con la clave
+en `CLAVE`:
+
+```bash
+cargo run -p colibri-assistant --example componer -- xiaomi mimo-v2.6-flash quick "un bolero triste" bolero.mp3
+```
+
+Muestra cada intento con sus errores: dicen qué explicar mejor en `prompt.md` o qué
+corregir en `tidy.rs`. Tiene un costo, en la cuenta de la clave.
 
 ## Lo que requiere a una persona
 

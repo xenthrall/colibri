@@ -412,6 +412,11 @@ impl Project {
         self.patterns.iter().try_for_each(Pattern::check)
     }
 
+    /// Whether there is nothing to hear yet.
+    pub fn is_empty(&self) -> bool {
+        self.tracks.iter().all(Track::is_empty)
+    }
+
     pub fn clock(&self) -> Clock {
         Clock {
             tempo: self.tempo,

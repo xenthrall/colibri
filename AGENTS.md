@@ -13,6 +13,8 @@ cuando una función real la necesita.
   hilos), rubato (cambio de frecuencia), realfft (separar frecuencias),
   symphonia (importar MP3, FLAC, OGG, M4A, AIFF y WAV), mp3lame-encoder y flacenc
   (exportar MP3 y FLAC) y serde. Cada dependencia se agrega cuando una función la usa.
+- Asistente en Rust: genai (modelos de varios proveedores) y keyring (llavero del
+  sistema, donde van las claves).
 - Iconos: solo Lucide. Fuentes incluidas: Outfit (títulos),
   Instrument Sans (texto) y Martian Mono (números).
 
@@ -27,10 +29,13 @@ cuando una función real la necesita.
   - `lib/api.ts`: único archivo que llama a Rust.
   - `lib/i18n/`: todos los textos, en español e inglés.
   - `lib/studio.svelte.ts`: estado de la interfaz.
+  - `lib/assistant.svelte.ts`: estado del asistente.
   - `lib/components/`: `ui`, `shell`, `transport`, `timeline`, `pattern`,
-    `drums`, `piano`, `chords`, `melodic`, `synth`, `mixer` y
+    `drums`, `piano`, `chords`, `melodic`, `synth`, `mixer`, `assistant` y
     `settings`.
 - `src-tauri/`: comandos delgados, sin lógica de audio.
+- `src-tauri/crates/colibri-assistant/`: pide música a un modelo y la convierte en
+  pistas. Es lo único que usa internet.
 - `src-tauri/crates/colibri-audio/src/`: todo lo demás, sin depender de Tauri.
   - `model/`: qué es una canción, ediciones y deshacer.
   - `instruments/`: cómo suena cada instrumento.
@@ -69,6 +74,16 @@ Modelo:
 - Si cambia `project.json`, sube su versión, migra los anteriores y agrega una
   prueba (ver `docs/modelo.md`).
 
+Asistente:
+
+- La nube se usa solo aquí, con la clave del usuario y si lo encendió.
+- Se envía lo que el usuario escribe y datos de la canción (tempo, compás, tono).
+  Nunca sus grabaciones.
+- Las claves viven en el llavero del sistema. No van a archivos, al proyecto, a los
+  mensajes de error ni de vuelta a la interfaz.
+- El modelo no toca el proyecto: lo que escribe se comprueba y espera a que el usuario lo
+  agregue. Se deshace en un paso.
+
 Código:
 
 - Los textos para el usuario viven en `src/lib/i18n/`, en español y en inglés; ninguno
@@ -81,7 +96,7 @@ Código:
 - No hacer commit ni push sin aprobación.
 
 Fuera de alcance por ahora: plugins, MIDI, SoundFont, automatización,
-nube, cuentas.
+cuentas, y la nube para algo que no sea el asistente.
 
 ## Identidad
 

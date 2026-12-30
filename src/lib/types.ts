@@ -435,7 +435,37 @@ export interface Settings {
   snap: boolean;
   snapTo: SnapStep;
   timelineUnit: TimelineUnit;
+  /** Off, nothing leaves this computer. */
+  assistant: boolean;
+  assistantProvider: Provider;
+  /** Without one, the usual one of that provider. */
+  assistantModels: Partial<Record<Provider, string>>;
   recent: string[];
+}
+
+export type Provider = "xiaomi" | "anthropic" | "openAi" | "gemini";
+
+export interface ProviderState {
+  provider: Provider;
+  hasKey: boolean;
+  /** The usual ones. The first one is used if none is chosen. */
+  models: string[];
+}
+
+/** How much the model thinks before writing. */
+export type Care = "quick" | "slow";
+
+export type Progress =
+  | { stage: "composing" | "finishing" }
+  | { stage: "correcting"; time: number };
+
+/** What can be seen of a base before adding it. */
+export interface Base {
+  title: string;
+  bpm: number;
+  key: Key;
+  /** Their names. */
+  tracks: string[];
 }
 
 /** A song that comes with the application. */
@@ -450,6 +480,8 @@ export interface StudioState {
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
+  /** Whether the last change is the base that the assistant wrote. */
+  baseAdded: boolean;
   armedTrack: number | null;
   /** Length of each audio file, by name. */
   sourceLengths: Record<string, number>;
@@ -530,6 +562,7 @@ export type Problem =
   | { code: "unknownFormat"; format: string }
   | { code: "unknownSource"; name: string }
   | { code: "unknownPeakLevel"; level: number }
+  | { code: "keysUnavailable" | "providerFailed"; detail: string }
   | { code: keyof Texts["problems"] };
 
 /** What the user has to know, although nothing was asked. */

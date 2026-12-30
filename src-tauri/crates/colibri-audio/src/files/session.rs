@@ -43,6 +43,14 @@ pub struct Session {
     notices: Vec<Notice>,
 }
 
+/// Reads the recordings that an instrument needs, only the first time.
+pub fn prepare_instrument(instrument: &Instrument) -> Result<()> {
+    match instrument {
+        Instrument::Drums(kit) => drum_kit::prepare(kit.preset),
+        other => Melodic::of(other).map_or(Ok(()), Melodic::prepare),
+    }
+}
+
 #[derive(Serialize)]
 struct ProjectFileOut<'a> {
     version: u64,
@@ -71,6 +79,14 @@ pub struct Imported {
 impl Session {
     /// `track` is the name of its first track, which is empty.
     pub fn create(folder: &Path, sample_rate: u32, track: &str) -> Result<Self> {
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        let mut project = Project::new(name.to_string_lossy().into_owned(), sample_rate);
+        project.add_track(track.into());
+        Self::keep(folder, project)
+    }
+
+    /// Gives its own folder to a project without recordings.
+    pub fn keep(folder: &Path, project: Project) -> Result<Self> {
         let occupied = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some());
         if occupied {
             return Err(Error::FolderInUse);
@@ -78,16 +94,12 @@ impl Session {
         std::fs::create_dir_all(folder.join(AUDIO_FOLDER))
             .map_err(|error| Error::failed(Action::CreateProject, error))?;
 
-        let name = folder.file_name().unwrap_or(folder.as_os_str());
-        let mut project = Project::new(name.to_string_lossy().into_owned(), sample_rate);
-        project.add_track(track.into());
-
         let mut session = Self {
             folder: folder.to_path_buf(),
+            bank: SoundBank::new(project.sample_rate),
             saved: project.clone(),
             autosaved: project.clone(),
             project,
-            bank: SoundBank::new(sample_rate),
             history: History::default(),
             notices: Vec::new(),
         };
@@ -126,12 +138,8 @@ impl Session {
             }
         }
         for instrument in session.project.instruments() {
-            let ready = match instrument {
-                Instrument::Drums(kit) => drum_kit::prepare(kit.preset),
-                other => Melodic::of(other).map_or(Ok(()), Melodic::prepare),
-            };
             // Without its recordings the song can still be opened.
-            if let Err(error) = ready {
+            if let Err(error) = prepare_instrument(instrument) {
                 let notice = Notice::from(error);
                 if !session.notices.contains(&notice) {
                     session.notices.push(notice);
@@ -172,6 +180,14 @@ impl Session {
     pub fn edit(&mut self, edit: &Edit) -> Result<()> {
         self.change(edit.merge_key(), |project, sources| {
             edit.apply(project, sources)
+        })
+    }
+
+    /// Many edits already made to a copy of the project, undone as one.
+    pub fn replace(&mut self, edited: Project) -> Result<()> {
+        self.change(None, |project, _| {
+            *project = edited;
+            Ok(())
         })
     }
 

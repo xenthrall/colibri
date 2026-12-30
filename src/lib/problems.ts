@@ -19,6 +19,9 @@ export function problemText(problem: Problem): string {
       return t.problemsWith.unknownFormat(problem.format);
     case "unknownSource":
       return t.problemsWith.unknownSource(problem.name);
+    case "keysUnavailable":
+    case "providerFailed":
+      return t.problemsWith[problem.code](problem.detail);
     case "unknownPeakLevel":
       return t.problemsWith.unexpected(problem.code);
     default:

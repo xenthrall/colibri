@@ -40,6 +40,11 @@ No se deshace ni va en el proyecto.
 - **Idioma**: un archivo como `en.ts`, su lugar en `i18n/index.svelte.ts`, una variante
   en `Language` (`settings.rs` y `types.ts`) y su opción en `GeneralSettings`.
 
+## Un proveedor del asistente
+
+Variante en `Provider` (`settings.rs` y `types.ts`), sus modelos y cómo conectarse en
+`provider.rs`, y su nombre, su nota y dónde se crea la clave en `t.assistant`.
+
 ## Un sonido de batería
 
 1. Variante en `DrumSound`, con su nota General MIDI y qué corta (`cuts`).

@@ -20,6 +20,8 @@ pub struct State {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// Whether the last change is the base that the assistant wrote.
+    pub base_added: bool,
     pub armed_track: Option<TrackId>,
     /// Length of each audio file, to limit how far a clip can be extended.
     pub source_lengths: HashMap<String, u64>,

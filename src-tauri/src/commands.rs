@@ -39,7 +39,7 @@ impl App {
     }
 
     /// Runs an action and returns everything the interface has to show.
-    fn change(&self, action: impl FnOnce(&mut Studio) -> Result<()>) -> Result<StudioState> {
+    pub fn change(&self, action: impl FnOnce(&mut Studio) -> Result<()>) -> Result<StudioState> {
         let mut studio = self.studio();
         action(&mut studio)?;
         Ok(studio.state())

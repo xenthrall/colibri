@@ -7,6 +7,8 @@
   import Rows3 from "@lucide/svelte/icons/rows-3";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import { assistant } from "$lib/assistant.svelte";
   import SelectionInfo from "$lib/components/shell/SelectionInfo.svelte";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
   import { entriesOf, t } from "$lib/i18n/index.svelte";
@@ -84,7 +86,7 @@
   </Popover>
 
   <ThemeMenu />
-  <IconButton label={t.shell.openSettings} onclick={() => (studio.settingsOpen = true)}>
+  <IconButton label={t.shell.openSettings} onclick={() => studio.openSettings()}>
     <SettingsIcon size={16} />
   </IconButton>
 
@@ -114,6 +116,18 @@
       onclick={studio.toggleMixer}
     >
       <SlidersVertical size={15} /> {t.shell.mixer}
+    </button>
+    <button
+      type="button"
+      class={[
+        "mr-1 flex h-5.5 shrink-0 items-center gap-1.5 rounded-[5px] px-2 transition-colors duration-(--duration-quick) hover:bg-hover",
+        assistant.open ? "bg-raised text-violet-bright" : "text-muted",
+      ]}
+      title={t.assistant.toggle}
+      aria-pressed={assistant.open}
+      onclick={assistant.toggle}
+    >
+      <Sparkles size={15} /> {t.assistant.title}
     </button>
   {/if}
   <Popover label={t.shell.trackHeight}>

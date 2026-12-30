@@ -19,6 +19,10 @@ Todo lo que está debajo de los comandos vive en
 `demos/` es un crate aparte: compone canciones con las mismas ediciones que usa la
 interfaz, y los comandos lo llaman para abrirlas.
 
+`src-tauri/crates/colibri-assistant/` es otro: el asistente. Usa `colibri-audio`, que no
+sabe que existe. Los dos escriben música con `Composer` (`model/composer.rs`), que mide
+todo en compases, y con las melodías como texto de `model/notation.rs`.
+
 `src-tauri/src/window.rs` abre las ventanas y les pone el tema claro u oscuro: la
 principal y, si se pide, una por panel (ver "Paneles" en [`interfaz.md`](interfaz.md)).
 
@@ -46,6 +50,19 @@ reciben `Sources` (de `files/source.rs`) para saber cuánto dura un audio.
 5. El comando devuelve el estado completo y la interfaz lo muestra.
 
 Una función nueva casi siempre sigue este mismo camino.
+
+## Recorrido de una base
+
+1. El panel llama a `composeBase`. `compose_base` (`src-tauri/src/assistant.rs`) toma una
+   copia de la canción y suelta el `Studio`: se puede seguir trabajando.
+2. `Assistant::compose` manda el pedido, `prompt.md` y lo que se sabe de la canción
+   (`base::context`). El modelo responde con una herramienta, `write_song`.
+3. `tidy.rs` corrige los descuadres pequeños y `Base::read` escribe todo en una canción de
+   prueba. Lo que esté mal vuelve al modelo, junto, y él manda solo esas pistas
+   (`fix_tracks`). Son cuatro intentos.
+4. `Base::level` la mezcla para decidir su volumen, y queda esperando en Rust.
+5. Al agregarla, `Studio::add_base` la escribe como un solo cambio. `remove_base` lo quita
+   mientras siga siendo el último.
 
 ## Hilos
 

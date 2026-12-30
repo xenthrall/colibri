@@ -139,6 +139,24 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
 - **Movimiento reducido quita las transiciones** en lugar de acortarlas: una
   duración corta sobre `*` termina animando `width` y `left`.
 
+## Asistente
+
+- **Escribe notas, no audio.** Todo lo que hace se puede editar, y suena con los
+  instrumentos de Colibrí.
+- **`genai` para hablar con los cuatro proveedores.** Es de la comunidad y todavía cambia,
+  así que su versión va fija y solo `provider.rs` lo conoce.
+- **Cada usuario pone su clave.** Colibrí no tiene servidor ni cuentas.
+- **Las claves, en el llavero del sistema.** `settings.json` es texto que cualquiera puede
+  leer o compartir.
+- **«Rápida» apaga el razonamiento del modelo**: tarda la mitad o menos. Los errores que
+  comete de más son de contar, y esos los corrige `tidy.rs`.
+- **Se arregla lo que está casi bien.** Un compás al que le falta o le sobra hasta un
+  cuarto se completa o se recorta; pedirlo otra vez tarda más y a menudo vuelve igual.
+- **Si la canción ya tiene música, manda ella**: la base usa su tempo, compás y tono.
+- **Su volumen lo decide Colibrí**, midiendo la mezcla. El modelo no la oye.
+- **El asistente tiene su propia columna**, no es un tercer panel móvil: se usa junto al
+  editor y al mezclador.
+
 ## Exportar
 
 - **MP3 con LAME y FLAC con `flacenc`.** LAME es LGPL: se usa sin modificar, se cita en

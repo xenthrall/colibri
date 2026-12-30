@@ -47,6 +47,11 @@ pub enum Error {
     // Files.
     NotAudio,
     NothingToExport,
+    /// Music written as text, by a demo or by the assistant. `detail` is for
+    /// who wrote it.
+    WrongNotation {
+        detail: String,
+    },
     NotALocalFolder,
     FolderInUse,
     ProjectChanged,

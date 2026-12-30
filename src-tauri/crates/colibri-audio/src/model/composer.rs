@@ -1,48 +1,62 @@
-//! Builds a project measuring everything in bars.
+//! Writes music in a project with code, measuring everything in bars. The demos
+//! and the assistant use it.
+//!
+//! It only makes edits, as the interface does, so whatever it writes can be
+//! changed by hand later.
 
-use std::path::Path;
+use crate::files::source::Sources;
+use crate::model::edit::{Edit, NewInstrument, Step};
+use crate::model::effects::{EffectsPreset, Send};
+use crate::model::guitar::Guitar;
+use crate::model::instrument::{DrumPreset, DrumSound};
+use crate::model::notation;
+use crate::model::pattern::{self, PatternId, PatternKind};
+use crate::model::piano::Piano;
+use crate::model::project::{Project, TrackId};
+use crate::model::strumming::{Chord, ChordKind, PlacedChord, Stroke, Strumming};
+use crate::model::synth::Synth;
+use crate::model::tempo::{LoopRegion, TICKS_PER_STEP};
+use crate::{Error, Result};
 
-use colibri_audio::files::session::Session;
-use colibri_audio::model::edit::{Edit, NewInstrument, Step};
-use colibri_audio::model::effects::{EffectsPreset, Send};
-use colibri_audio::model::guitar::Guitar;
-use colibri_audio::model::instrument::{DrumPreset, DrumSound};
-use colibri_audio::model::pattern::{self, PatternId, PatternKind};
-use colibri_audio::model::piano::Piano;
-use colibri_audio::model::project::TrackId;
-use colibri_audio::model::strumming::{Chord, ChordKind, PlacedChord, Stroke, Strumming};
-use colibri_audio::model::synth::Synth;
-use colibri_audio::model::tempo::{LoopRegion, TICKS_PER_STEP};
-use colibri_audio::{Error, Result};
-
-use crate::notes;
-
-const SAMPLE_RATE: u32 = 48_000;
 /// Until the pattern is written, which gives it its name.
 const UNNAMED: &str = "Sin nombre";
 
-pub struct Song {
-    session: Session,
+pub struct Composer {
+    project: Project,
+    /// The first pattern that is not from before.
+    first_pattern: PatternId,
 }
 
-impl Song {
-    pub fn new(folder: &Path, bpm: u32, beats: u32) -> Result<Self> {
-        let session = Session::create(folder, SAMPLE_RATE, "Voz")?;
-        let mut song = Self { session };
-        song.edit(Edit::SetBpm {
-            centi_bpm: bpm * 100,
-        })?;
-        song.edit(Edit::SetSignature {
-            beats,
-            beat_unit: 4,
-        })?;
-        // The empty track of every new project is not needed.
-        song.edit(Edit::DeleteTrack { track: 1 })?;
-        Ok(song)
+impl Composer {
+    /// Adds to a project without touching what it already has.
+    pub fn new(project: Project) -> Self {
+        Self {
+            first_pattern: project.next_pattern_id(),
+            project,
+        }
+    }
+
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
+    pub fn finish(self) -> Project {
+        self.project
     }
 
     pub fn edit(&mut self, edit: Edit) -> Result<()> {
-        self.session.edit(&edit)
+        // Nothing written with code uses recordings.
+        edit.apply(&mut self.project, &Sources::new())
+    }
+
+    pub fn set_tempo(&mut self, bpm: u32, beats: u32) -> Result<()> {
+        self.edit(Edit::SetBpm {
+            centi_bpm: bpm.saturating_mul(100),
+        })?;
+        self.edit(Edit::SetSignature {
+            beats,
+            beat_unit: 4,
+        })
     }
 
     /// An empty track with the effects of a voice, ready to record.
@@ -110,7 +124,7 @@ impl Song {
     }
 
     fn set_up_track(&mut self, name: &str, db: f32, pan: f32) -> Result<TrackId> {
-        let track = last(&self.session.project().tracks, |track| track.id)?;
+        let track = last(&self.project.tracks, |track| track.id)?;
         let name = name.into();
         self.edit(Edit::RenameTrack { track, name })?;
         self.edit(Edit::SetVolume { track, db })?;
@@ -151,11 +165,13 @@ impl Song {
         let mut steps = Vec::new();
         for &(sound, row) in rows {
             let marks: Vec<_> = row.chars().filter(|mark| *mark != ' ').collect();
-            assert_eq!(
-                marks.len() as u32,
-                bars * self.steps_per_bar(),
-                "pasos de {sound:?} en «{name}»"
-            );
+            let expected = u64::from(bars) * self.steps_per_bar();
+            if marks.len() as u64 != expected {
+                let written = marks.len();
+                return Err(wrong(format!(
+                    "{sound:?} has {written} steps and must have {expected}"
+                )));
+            }
             for (step, mark) in (0..).zip(marks) {
                 let velocity = match mark {
                     '2'..='4' => 92,
@@ -181,27 +197,25 @@ impl Song {
         Ok(pattern)
     }
 
-    /// A melody written as text (see [`crate::notes`]). `velocity` is the one of
+    /// A melody written as text (see [`notation`]). `velocity` is the one of
     /// the notes on the beat: the rest are a little softer, and no two in a row
     /// are the same.
     pub fn melody(&mut self, name: &str, velocity: u8, melody: &str) -> Result<PatternId> {
         let pattern = self.empty_pattern(PatternKind::Melody)?;
-        let (written, length) = notes::parse(melody);
-        assert!(
-            length.is_multiple_of(self.steps_per_bar()),
-            "«{name}» no completa sus compases: dura {length} semicorcheas"
-        );
+        let (written, length) = notation::parse(melody)?;
+        let bar = self.steps_per_bar();
+        notation::check_bars(melody, bar)?;
         let notes = written.iter().map(|note| pattern::Note {
-            start: u64::from(note.start) * TICKS_PER_STEP,
-            length: u64::from(note.length) * TICKS_PER_STEP,
+            start: note.start * TICKS_PER_STEP,
+            length: note.length * TICKS_PER_STEP,
             pitch: note.pitch,
             velocity: {
                 let accent = if note.start.is_multiple_of(4) { 0 } else { 14 };
-                velocity - accent - (note.start * 5 + u32::from(note.pitch) * 3) as u8 % 9
+                velocity - accent - (note.start * 5 + u64::from(note.pitch) * 3) as u8 % 9
             },
         });
         let notes = notes.collect();
-        let (name, bars) = (name.into(), length / self.steps_per_bar());
+        let (name, bars) = (name.into(), (length / bar) as u32);
         self.edit(Edit::RenamePattern { pattern, name })?;
         self.edit(Edit::SetPatternBars { pattern, bars })?;
         self.edit(Edit::SetNotes {
@@ -223,7 +237,7 @@ impl Song {
             kind: PatternKind::Chords,
             name: name.into(),
         })?;
-        let pattern = last(&self.session.project().patterns, |pattern| pattern.id)?;
+        let pattern = last(&self.project.patterns, |pattern| pattern.id)?;
         let mut bars = 0;
         let mut placed = Vec::new();
         for &(root, kind, length) in chords {
@@ -250,10 +264,10 @@ impl Song {
 
     /// The one that a new instrument brings, or another if it is in use.
     fn empty_pattern(&mut self, kind: PatternKind) -> Result<PatternId> {
-        let patterns = &self.session.project().patterns;
-        let unused = patterns
-            .iter()
-            .find(|pattern| pattern.kind == kind && pattern.notes.is_empty());
+        let patterns = &self.project.patterns;
+        let unused = patterns.iter().find(|pattern| {
+            pattern.id >= self.first_pattern && pattern.kind == kind && pattern.notes.is_empty()
+        });
         if let Some(pattern) = unused {
             return Ok(pattern.id);
         }
@@ -261,7 +275,7 @@ impl Song {
             kind,
             name: UNNAMED.into(),
         })?;
-        last(&self.session.project().patterns, |pattern| pattern.id)
+        last(&self.project.patterns, |pattern| pattern.id)
     }
 
     /// Repeats a pattern from a bar, during a number of bars.
@@ -277,9 +291,7 @@ impl Song {
             pattern,
             start: self.bar(bar),
         })?;
-        let clip = last(self.session.project().track(track)?.pattern_clips(), |c| {
-            c.id
-        })?;
+        let clip = last(self.project.track(track)?.pattern_clips(), |c| c.id)?;
         self.edit(Edit::TrimPatternEnd {
             clip,
             to: self.bar(bar + bars),
@@ -296,18 +308,18 @@ impl Song {
         self.edit(Edit::SetLoop { region })
     }
 
-    pub fn save(mut self) -> Result<()> {
-        self.session.save()
-    }
-
-    fn steps_per_bar(&self) -> u32 {
-        (self.session.project().tempo.ticks_per_bar() / TICKS_PER_STEP) as u32
+    pub fn steps_per_bar(&self) -> u64 {
+        self.project.tempo.ticks_per_bar() / TICKS_PER_STEP
     }
 
     /// First tick of a bar, counted from 1.
     fn bar(&self, bar: u64) -> u64 {
-        (bar - 1) * self.session.project().tempo.ticks_per_bar()
+        (bar - 1) * self.project.tempo.ticks_per_bar()
     }
+}
+
+fn wrong(detail: String) -> Error {
+    Error::WrongNotation { detail }
 }
 
 fn last<T, Id>(items: &[T], id: impl Fn(&T) -> Id) -> Result<Id> {

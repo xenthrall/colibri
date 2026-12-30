@@ -1,9 +1,8 @@
 //! Slow ballad in D minor, played almost like a band in a small room: piano,
 //! electric guitar and a drummer who does not hurry.
 
-use std::path::Path;
-
 use colibri_audio::Result;
+use colibri_audio::model::composer::Composer;
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::{Echo, EchoTime, EffectsPreset, Reverb, Space};
 use colibri_audio::model::guitar::{Guitar, GuitarPreset};
@@ -17,8 +16,6 @@ use colibri_audio::model::strumming::ChordKind::{MajorSeventh, Minor, MinorSeven
 use colibri_audio::model::strumming::Stroke::{Bass, First, Rest, Second, Third};
 use colibri_audio::model::synth::SynthPreset;
 
-use crate::song::Song;
-
 /// Where each part begins, in bars.
 const VERSE: u64 = 5;
 const CHORUS: u64 = 13;
@@ -27,8 +24,8 @@ const VERSE_2: u64 = 25;
 const CHORUS_2: u64 = 33;
 const END: u64 = 41;
 
-pub fn compose(folder: &Path) -> Result<Song> {
-    let mut song = Song::new(folder, 76, 4)?;
+pub fn compose(song: &mut Composer) -> Result<()> {
+    song.set_tempo(76, 4)?;
     song.edit(Edit::SetKey {
         key: Some(Key {
             root: 2,
@@ -181,5 +178,5 @@ pub fn compose(folder: &Path) -> Result<Song> {
     song.effects(drums, EffectsPreset::Drums, 0.0, 0.2)?;
     song.edit(Edit::SetMasterVolume { db: -2.0 })?;
     song.mark_loop(CHORUS, 8)?;
-    Ok(song)
+    Ok(())
 }

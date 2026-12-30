@@ -3,12 +3,14 @@
 
 pub mod choir;
 pub mod cleaning;
+pub mod composer;
 pub mod edit;
 pub mod effects;
 pub mod guitar;
 pub mod history;
 pub mod instrument;
 pub mod key;
+pub mod notation;
 pub mod pattern;
 pub mod piano;
 pub mod presets;
