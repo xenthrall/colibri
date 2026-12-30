@@ -70,6 +70,8 @@ La música ocupa la pantalla; los controles, lo mínimo:
   tamaño. También puede ir en su propia ventana. Un editor nuevo es una carpeta nueva y llena el espacio que el panel le da.
 - **Barra de estado**: preferencias de la vista y datos del clip seleccionado, sin
   empujar nada al aparecer.
+- **Exportar** (`ExportDialog`): qué (la canción, una pista o todas separadas) y en qué
+  formato. El menú de cada pista la abre con esa pista elegida.
 - **Configuración** (`SettingsDialog`, Ctrl + ,): todas las preferencias. Se aplican y se
   guardan al instante. `changeSettings` manda solo lo que cambia. Lo que se usa a menudo
   tiene además un acceso en las barras. Mientras está abierta, los atajos no actúan.

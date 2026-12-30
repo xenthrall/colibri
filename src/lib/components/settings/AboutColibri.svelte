@@ -16,3 +16,4 @@
 </div>
 <p>{t.settings.description}</p>
 <p class="text-label text-muted">{t.settings.license}</p>
+<p class="text-label text-muted">{t.settings.credits}</p>

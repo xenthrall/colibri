@@ -18,11 +18,12 @@ function handleShortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key === ",") {
     event.preventDefault();
     keyboard.releaseAll();
+    studio.exporting = null;
     studio.settingsOpen = true;
     return;
   }
-  // What is behind the settings waits.
-  if (studio.settingsOpen || event.altKey || isTyping(event.target)) return;
+  // What is behind a window waits.
+  if (studio.settingsOpen || studio.exporting || event.altKey || isTyping(event.target)) return;
   if (keyboard.handleDown(event)) return;
   const action = actionFor(event);
   if (!action) return;

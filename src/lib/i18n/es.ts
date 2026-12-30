@@ -92,7 +92,7 @@ export const es = {
     openProject: "Abrir proyecto…",
     save: "Guardar",
     importAudio: "Importar audio…",
-    exportWav: "Exportar mezcla a WAV…",
+    exportAudio: "Exportar…",
     settings: "Configuración…",
 
     projectName: "Nombre del proyecto",
@@ -100,7 +100,7 @@ export const es = {
     saved: "Guardado",
     undo: "Deshacer (Ctrl+Z)",
     redo: "Rehacer (Ctrl+Mayús+Z)",
-    exportHint: "Exportar la mezcla a un archivo WAV",
+    exportHint: "Exportar la canción o sus pistas a MP3, WAV o FLAC",
     export: "Exportar",
 
     window: "Ventana",
@@ -210,6 +210,41 @@ export const es = {
     version: (version: string) => `Versión ${version}`,
     description: "Estudio de producción musical de escritorio, libre y de código abierto.",
     license: "Licencia MIT. © 2026 Jhon Tequia.",
+    credits:
+      "Los MP3 se crean con LAME (lame.sourceforge.io, licencia LGPL) y los FLAC con flacenc (licencia Apache 2.0). Sus licencias vienen con la aplicación.",
+  },
+
+  /** The window to export. */
+  exporting: {
+    title: "Exportar",
+    close: "Cerrar (Esc)",
+    what: "Qué",
+    parts: { song: "La canción", track: "Una pista", tracks: "Todas las pistas, separadas" },
+    partHints: {
+      song: "La mezcla completa, tal como suena.",
+      track: "Con sus efectos, aunque esté silenciada.",
+      tracks:
+        "Un archivo por pista, con sus efectos, en una carpeta nueva. Todas empiezan a la vez, para mezclarlas en otro programa. Las silenciadas no se incluyen.",
+    },
+    track: "Pista",
+    folder: (project: string) => `${project} - pistas`,
+    format: "Formato",
+    formats: {
+      mp3Best: "MP3 320",
+      mp3Small: "MP3 192",
+      wav24: "WAV 24 bits",
+      wav16: "WAV 16 bits",
+      flac: "FLAC",
+    },
+    formatHints: {
+      mp3Best: "Para compartir y escuchar en cualquier parte, con la mejor calidad de MP3.",
+      mp3Small: "Pesa menos, ideal para mandar por chat.",
+      wav24: "Sin perder nada. Para seguir trabajando la canción o subirla a plataformas.",
+      wav16: "Sin comprimir, con la calidad de un CD.",
+      flac: "Lo mismo que el WAV de 24 bits, pero pesa menos.",
+    },
+    cancel: "Cancelar",
+    start: "Exportar",
   },
 
   transport: {
@@ -302,6 +337,7 @@ export const es = {
     trackEffects: "Efectos de la pista",
     voiceAndEffects: "Voz y efectos",
     importHere: "Importar audio aquí…",
+    exportTrack: "Exportar esta pista…",
     moveUp: "Subir",
     moveDown: "Bajar",
     deleteTrack: "Eliminar pista",
@@ -896,14 +932,18 @@ export const es = {
     newProject: "Nombre y lugar del proyecto nuevo",
     openProject: "Abrir la carpeta de un proyecto",
     importAudio: "Importar audio",
-    exportMix: "Exportar la mezcla",
+    exportAudio: {
+      song: "Exportar la canción",
+      track: "Exportar la pista",
+      tracks: "Dónde crear la carpeta de las pistas",
+    },
   },
 
   messages: {
     openingProject: "Abriendo proyecto…",
     preparingDemo: "Preparando la demo…",
     importing: "Importando audio…",
-    exporting: "Exportando la mezcla…",
+    exporting: "Exportando…",
     preparingInstrument: "Preparando el instrumento…",
     dropWithoutProject: "Primero crea o abre un proyecto. Luego suelta aquí tus audios.",
     selectToSplit: "Selecciona un clip para dividirlo en el cursor.",
@@ -914,7 +954,7 @@ export const es = {
     pasteDoesNotFit: "La copia no cabe. Usa más compases en el patrón.",
     exported: (name: string) => `Se exportó «${name}».`,
     exportedTooLoud: (name: string, decibels: number) =>
-      `Se exportó «${name}». Estaba tan fuerte que el limitador bajó hasta ${decibels} dB. Si suena aplastada, baja el volumen general y exporta otra vez.`,
+      `Se exportó «${name}». Estaba tan fuerte que el limitador bajó hasta ${decibels} dB. Si suena aplastado, baja el volumen y exporta otra vez.`,
   },
 
   /** What Rust tells without being asked, by its code. See `error.rs`. */

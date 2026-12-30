@@ -12,6 +12,8 @@ import type {
   Edit,
   ExamplePattern,
   Exported,
+  ExportFormat,
+  ExportPart,
   GuitarPreset,
   Instrument,
   Level,
@@ -136,6 +138,9 @@ class Studio {
   private openIds = $state.raw<{ track: number; pattern: number } | null>(null);
 
   settingsOpen = $state(false);
+  /** What is chosen when the export window opens. `null` while it is closed. */
+  exporting = $state.raw<ExportPart | null>(null);
+  exportFormat = $state<ExportFormat>("mp3Best");
 
   private mixerOpen = $state(false);
   /** The panel that covers the tracks, if any. */
@@ -312,6 +317,7 @@ class Studio {
       this.lastIds = null;
       this.wantedChannel = null;
       this.openTakes = [];
+      this.exporting = null;
       this.cursor = 0;
     } else {
       this.showNewTakes(state);
@@ -390,10 +396,10 @@ class Studio {
   importAudio = (paths: string[] | null = null, track: number | null = null, at = this.cursor) =>
     this.runSlowly(t.messages.importing, () => api.importAudio(paths, track, at));
 
-  exportMix = async () => {
+  exportAudio = async (part: ExportPart, name: string) => {
     this.busy = t.messages.exporting;
     try {
-      const exported = await api.exportMix();
+      const exported = await api.exportAudio(part, this.exportFormat, name);
       if (exported) this.notify(exportedText(exported));
     } catch (error) {
       this.fail(error);

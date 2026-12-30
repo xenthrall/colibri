@@ -539,6 +539,10 @@ export type Notice =
   | { code: "sourceMissing"; name: string }
   | { code: "changesRecovered" | "takeRecovered" | "soundLost" | "takeTooShort" | "notesNotKept" };
 
+/** What goes into a file. Mirrors `Part` in `commands.rs`. */
+export type ExportPart = { type: "song" } | { type: "track"; track: number } | { type: "tracks" };
+export type ExportFormat = "mp3Best" | "mp3Small" | "wav24" | "wav16" | "flac";
+
 export interface Exported {
   name: string;
   /** How much the limiter lowered the loudest instant, in decibels. */

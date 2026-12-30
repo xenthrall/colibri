@@ -88,6 +88,11 @@ impl Track {
         }
     }
 
+    /// Whether it has no clips.
+    pub fn is_empty(&self) -> bool {
+        self.audio_clips().is_empty() && self.pattern_clips().is_empty()
+    }
+
     pub fn takes(&self) -> &[KeptTake] {
         match &self.content {
             TrackContent::Audio { takes, .. } => takes,
@@ -429,6 +434,19 @@ impl Project {
 
     pub fn pattern_clips(&self) -> impl Iterator<Item = &PatternClip> {
         self.tracks.iter().flat_map(Track::pattern_clips)
+    }
+
+    /// The same song with a single track, which is heard.
+    pub fn with_only(&self, id: TrackId) -> Result<Self> {
+        let track = Track {
+            muted: false,
+            soloed: false,
+            ..self.track(id)?.clone()
+        };
+        Ok(Self {
+            tracks: vec![track],
+            ..self.clone()
+        })
     }
 
     pub fn track(&self, id: TrackId) -> Result<&Track> {

@@ -2,6 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { closePanelWindow, onFilesDropped, onPanelClosing } from "$lib/api";
+  import ExportDialog from "$lib/components/shell/ExportDialog.svelte";
   import Panel from "$lib/components/shell/Panel.svelte";
   import PanelWindow from "$lib/components/shell/PanelWindow.svelte";
   import SettingsDialog from "$lib/components/settings/SettingsDialog.svelte";
@@ -97,6 +98,8 @@
   {#if studio.project}<StatusBar />{/if}
   {#if studio.settingsOpen && studio.settings}
     <SettingsDialog settings={studio.settings} />
+  {:else if studio.exporting && studio.project}
+    <ExportDialog project={studio.project} asked={studio.exporting} />
   {:else}
     <Toasts />
   {/if}

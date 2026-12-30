@@ -54,8 +54,11 @@
     <MenuItem disabled={blocked || !studio.project} onclick={choose(close, () => studio.importAudio())}>
       <FileMusic size={16} /> {t.shell.importAudio}
     </MenuItem>
-    <MenuItem disabled={blocked || !studio.project} onclick={choose(close, studio.exportMix)}>
-      <Download size={16} /> {t.shell.exportWav}
+    <MenuItem
+      disabled={blocked || studio.length === 0}
+      onclick={choose(close, () => (studio.exporting = { type: "song" }))}
+    >
+      <Download size={16} /> {t.shell.exportAudio}
     </MenuItem>
     <hr class="my-1.5 border-line" />
     <MenuItem shortcut="Ctrl + ," onclick={choose(close, () => (studio.settingsOpen = true))}>

@@ -85,7 +85,7 @@ export const en: Texts = {
     openProject: "Open project…",
     save: "Save",
     importAudio: "Import audio…",
-    exportWav: "Export mix to WAV…",
+    exportAudio: "Export…",
     settings: "Settings…",
 
     projectName: "Project name",
@@ -93,7 +93,7 @@ export const en: Texts = {
     saved: "Saved",
     undo: "Undo (Ctrl+Z)",
     redo: "Redo (Ctrl+Shift+Z)",
-    exportHint: "Export the mix to a WAV file",
+    exportHint: "Export the song or its tracks to MP3, WAV or FLAC",
     export: "Export",
 
     window: "Window",
@@ -195,6 +195,40 @@ export const en: Texts = {
     version: (version) => `Version ${version}`,
     description: "Desktop music production studio, free and open source.",
     license: "MIT License. © 2026 Jhon Tequia.",
+    credits:
+      "MP3 files are made with LAME (lame.sourceforge.io, LGPL license) and FLAC files with flacenc (Apache 2.0 license). Their licenses come with the application.",
+  },
+
+  exporting: {
+    title: "Export",
+    close: "Close (Esc)",
+    what: "What",
+    parts: { song: "The song", track: "One track", tracks: "All the tracks, separately" },
+    partHints: {
+      song: "The whole mix, just as it sounds.",
+      track: "With its effects, even if it is muted.",
+      tracks:
+        "One file per track, with its effects, in a new folder. They all begin at the same time, to mix them in another program. Muted tracks are not included.",
+    },
+    track: "Track",
+    folder: (project) => `${project} - tracks`,
+    format: "Format",
+    formats: {
+      mp3Best: "MP3 320",
+      mp3Small: "MP3 192",
+      wav24: "WAV 24-bit",
+      wav16: "WAV 16-bit",
+      flac: "FLAC",
+    },
+    formatHints: {
+      mp3Best: "To share and listen anywhere, with the best MP3 quality.",
+      mp3Small: "Takes less space, ideal to send in a chat.",
+      wav24: "Nothing is lost. To keep working on the song or upload it to platforms.",
+      wav16: "Uncompressed, with the quality of a CD.",
+      flac: "The same as the 24-bit WAV, in less space.",
+    },
+    cancel: "Cancel",
+    start: "Export",
   },
 
   transport: {
@@ -282,6 +316,7 @@ export const en: Texts = {
     trackEffects: "Track effects",
     voiceAndEffects: "Voice and effects",
     importHere: "Import audio here…",
+    exportTrack: "Export this track…",
     moveUp: "Move up",
     moveDown: "Move down",
     deleteTrack: "Delete track",
@@ -834,14 +869,18 @@ export const en: Texts = {
     newProject: "Name and location of the new project",
     openProject: "Open a project folder",
     importAudio: "Import audio",
-    exportMix: "Export the mix",
+    exportAudio: {
+      song: "Export the song",
+      track: "Export the track",
+      tracks: "Where to create the folder of the tracks",
+    },
   },
 
   messages: {
     openingProject: "Opening project…",
     preparingDemo: "Preparing the demo…",
     importing: "Importing audio…",
-    exporting: "Exporting the mix…",
+    exporting: "Exporting…",
     preparingInstrument: "Preparing the instrument…",
     dropWithoutProject: "Create or open a project first. Then drop your audio here.",
     selectToSplit: "Select a clip to split it at the playhead.",
@@ -851,7 +890,7 @@ export const en: Texts = {
     pasteDoesNotFit: "The copy does not fit. Use more bars in the pattern.",
     exported: (name) => `“${name}” was exported.`,
     exportedTooLoud: (name, decibels) =>
-      `“${name}” was exported. It was so loud that the limiter lowered it by up to ${decibels} dB. If it sounds squashed, lower the master volume and export again.`,
+      `“${name}” was exported. It was so loud that the limiter lowered it by up to ${decibels} dB. If it sounds squashed, lower the volume and export again.`,
   },
 
   notices: {

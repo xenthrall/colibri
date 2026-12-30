@@ -138,3 +138,12 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   el audio sin optimizar es demasiado lento.
 - **Movimiento reducido quita las transiciones** en lugar de acortarlas: una
   duración corta sobre `*` termina animando `width` y `left`.
+
+## Exportar
+
+- **MP3 con LAME y FLAC con `flacenc`.** LAME es LGPL: se usa sin modificar, se cita en
+  «Acerca de» y su licencia va con la app (`src-tauri/licenses/`). El código abierto de
+  Colibrí permite compilarla con otra versión de LAME.
+- **Las pistas separadas llevan sus efectos y el volumen general**, para que al juntarlas
+  suenen como la canción.
+- **Nunca se reemplaza lo que el usuario no eligió**: la carpeta de las pistas siempre es nueva.

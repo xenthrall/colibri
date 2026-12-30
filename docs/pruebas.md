@@ -52,6 +52,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Volumen, paneo, fundidos | `engine/mix.rs` |
 | Eco y reverb sobre ediciones y bucles, final de la canción | `engine/sequencer.rs` |
 | Cada efecto: lo que dice, y su dibujo | `effects/` |
+| Exportar: que cada formato se lea y suene igual, pistas separadas | `files/export.rs` |
 | Guardar, recuperar, abrir versiones anteriores | `files/session.rs` |
 | Códigos de error y nombres que da la interfaz | `error.rs`, `model/edit/patterns.rs` |
 | Que cada código tenga su frase | `src-tauri/tests/phrases.rs` |
@@ -72,6 +73,7 @@ una medida del cable virtual, no de una tarjeta real.
 ## Lo que requiere a una persona
 
 - Tocar: si se siente inmediato, y cuántas teclas a la vez admite el teclado.
+- Exportar: elegir el archivo en la ventana del sistema y abrirlo en otro programa.
 - Cómo suena: baterías, piano, guitarra, sintetizador, efectos, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.

@@ -10,6 +10,8 @@ use std::sync::{Mutex, MutexGuard};
 use crate::window;
 use colibri_audio::engine::devices::{self, InputDevice};
 use colibri_audio::engine::keys::KeyEvent;
+use colibri_audio::files::decode;
+use colibri_audio::files::export::{self, Format};
 use colibri_audio::files::session::{self, Session};
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::Equalizer;
@@ -19,9 +21,8 @@ use colibri_audio::model::project::TrackId;
 use colibri_audio::settings::Changes;
 use colibri_audio::studio::{RecordingNames, Singing, State as StudioState, Status, Studio};
 use colibri_audio::{Action, Error, FailedImport, Result};
-use colibri_audio::{files::decode, files::export};
 use colibri_demos::Listed;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -239,39 +240,69 @@ pub struct Exported {
     reduction: f32,
 }
 
+/// What goes into a file.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Part {
+    Song,
+    Track {
+        track: TrackId,
+    },
+    /// Each one in its own file.
+    Tracks,
+}
+
+/// `name` is the one that the file, or the folder of the tracks, will have
+/// unless the user changes it.
 #[tauri::command(async)]
-pub fn export_mix(
+pub fn export(
     handle: AppHandle,
     app: State<'_, App>,
+    part: Part,
+    format: Format,
     title: String,
+    name: String,
 ) -> Result<Option<Exported>> {
-    let (song, name) = {
-        let mut studio = app.studio();
-        let song = studio.song()?;
-        let project = studio.state().project.ok_or(Error::NoProject)?;
-        let name = project.name.replace(['/', '\\'], "-");
-        (song, name)
+    let name = export::safe_name(&name);
+    let dialog = handle.dialog().file().set_title(title);
+    let plan = match part {
+        Part::Song => app.studio().song()?,
+        Part::Track { track } => app.studio().track_alone(track)?,
+        Part::Tracks => {
+            let tracks = app.studio().tracks_apart()?;
+            if tracks.is_empty() {
+                return Err(Error::NothingToExport);
+            }
+            let Some(place) = dialog.blocking_pick_folder() else {
+                return Ok(None);
+            };
+            let folder = export::free_path(chosen_path(place)?.join(name));
+            let reduction = export::export_tracks(tracks, format, &folder)?;
+            let name = file_name(&folder);
+            return Ok(Some(Exported { name, reduction }));
+        }
     };
-    if song.mix.length() == 0 {
+    if plan.mix.length() == 0 {
         return Err(Error::NothingToExport);
     }
 
-    let chosen = handle
-        .dialog()
-        .file()
-        .set_title(title)
-        .add_filter("Audio WAV", &["wav"])
-        .set_file_name(format!("{name}.wav"))
+    let extension = format.extension();
+    let chosen = dialog
+        .add_filter(extension.to_uppercase(), &[extension])
+        .set_file_name(format!("{name}.{extension}"))
         .blocking_save_file();
     let Some(path) = chosen else {
         return Ok(None);
     };
     let mut path = chosen_path(path)?;
-    if path.extension().is_none() {
-        path.set_extension("wav");
+    if !path
+        .extension()
+        .is_some_and(|written| written.eq_ignore_ascii_case(extension))
+    {
+        // Nobody asked to replace what has the complete name.
+        path = export::free_path(path.with_file_name(format!("{}.{extension}", file_name(&path))));
     }
-
-    let reduction = export::export_wav(song, &path)?;
+    let reduction = export::export(plan, format, &path)?;
     let name = file_name(&path);
     Ok(Some(Exported { name, reduction }))
 }

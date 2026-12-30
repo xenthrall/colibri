@@ -78,7 +78,7 @@
         class="flex h-8 shrink-0 items-center gap-2 rounded-control bg-raised px-3 font-semibold transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
         title={t.shell.exportHint}
         disabled={studio.length === 0 || studio.isRecording || studio.busy !== ""}
-        onclick={studio.exportMix}
+        onclick={() => (studio.exporting = { type: "song" })}
       >
         <Download size={16} /> <span class="max-[1240px]:sr-only">{t.shell.export}</span>
       </button>

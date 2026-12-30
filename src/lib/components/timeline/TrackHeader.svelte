@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Download from "@lucide/svelte/icons/download";
   import Drum from "@lucide/svelte/icons/drum";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import FileMusic from "@lucide/svelte/icons/file-music";
@@ -161,6 +162,12 @@
             <FileMusic size={16} /> {t.timeline.importHere}
           </MenuItem>
         {/if}
+        <MenuItem
+          disabled={track.content.clips.length === 0 || studio.isRecording || studio.busy !== ""}
+          onclick={choose(close, () => (studio.exporting = { type: "track", track: track.id }))}
+        >
+          <Download size={16} /> {t.timeline.exportTrack}
+        </MenuItem>
         <MenuItem
           disabled={index === 0}
           onclick={choose(close, () =>

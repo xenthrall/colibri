@@ -11,6 +11,8 @@ import type {
   Edit,
   Equalizer,
   Exported,
+  ExportFormat,
+  ExportPart,
   InputDevice,
   KeyEvent,
   Presets,
@@ -44,8 +46,13 @@ export const importAudio = (
   at: number,
 ): Chosen<StudioState> =>
   invoke("import_audio", { paths, track, at, title: t.dialogs.importAudio });
-export const exportMix = (): Chosen<Exported> =>
-  invoke("export_mix", { title: t.dialogs.exportMix });
+/** `name` is the one that the file, or the folder of the tracks, will have. */
+export const exportAudio = (
+  part: ExportPart,
+  format: ExportFormat,
+  name: string,
+): Chosen<Exported> =>
+  invoke("export", { part, format, name, title: t.dialogs.exportAudio[part.type] });
 
 export const edit = (edit: Edit): Changed => invoke("edit", { edit });
 export const undo = (): Changed => invoke("undo");

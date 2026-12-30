@@ -39,7 +39,7 @@ pub fn run() -> tauri::Result<()> {
             commands::open_demo,
             commands::save,
             commands::import_audio,
-            commands::export_mix,
+            commands::export,
             commands::edit,
             commands::undo,
             commands::redo,

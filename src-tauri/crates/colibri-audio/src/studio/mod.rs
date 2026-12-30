@@ -289,6 +289,23 @@ impl Studio {
         Ok(Plan::song(session.project(), session.bank()))
     }
 
+    /// The same for one track, although it is muted.
+    pub fn track_alone(&self, track: TrackId) -> Result<Plan> {
+        let session = self.session()?;
+        let project = session.project().with_only(track)?;
+        Ok(Plan::song(&project, session.bank()))
+    }
+
+    /// The same for each track that is not muted and has something, with its
+    /// name. Together they are the song.
+    pub fn tracks_apart(&self) -> Result<Vec<(String, Plan)>> {
+        let tracks = self.session()?.project().tracks.iter();
+        tracks
+            .filter(|track| !track.muted && !track.is_empty())
+            .map(|track| Ok((track.name.clone(), self.track_alone(track.id)?)))
+            .collect()
+    }
+
     pub fn add_import(
         &mut self,
         folder: &Path,

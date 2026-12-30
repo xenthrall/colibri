@@ -299,3 +299,17 @@ se estaba oyendo.
   metrónomo.
 - Al dar la vuelta se oye lo ya grabado. La toma es **una** edición al terminar.
 - El pedal alarga las notas escritas: el patrón no guarda pedal.
+
+## Exportar
+
+`files/export.rs` escribe lo que da `Sequencer` en WAV (24 o 16 bits), FLAC (24 bits) o
+MP3 (320 o 192 kbps, con LAME). Primero en un archivo `.parcial`: si algo falla, el
+anterior queda intacto.
+
+- **Una pista** es la misma canción con una sola pista (`Project::with_only`), con sus
+  efectos, el eco, la reverb y el volumen general. Suena aunque esté silenciada.
+- **Todas separadas** van a una carpeta nueva, sin las silenciadas ni las vacías. Todas
+  empiezan en el inicio de la canción. Sumadas dan la mezcla, mientras el limitador no actúe.
+- Un MP3 llega hasta 48 kHz: una canción con más frecuencia se convierte.
+- Un FLAC se codifica bloque a bloque. En los muy fuertes `flacenc` desborda sus cuentas y
+  puede pedir gigabytes: si un bloque sale mayor que sin comprimir, se guarda sin comprimir.
