@@ -62,6 +62,7 @@ pub fn run() -> tauri::Result<()> {
             assistant::save_assistant_key,
             assistant::assistant_models,
             assistant::compose_base,
+            assistant::change_song,
             assistant::cancel_base,
             assistant::add_base,
             assistant::remove_base,

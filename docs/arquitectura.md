@@ -55,7 +55,7 @@ Una función nueva casi siempre sigue este mismo camino.
 
 1. El panel llama a `composeBase`. `compose_base` (`src-tauri/src/assistant.rs`) toma una
    copia de la canción y suelta el `Studio`: se puede seguir trabajando.
-2. `Assistant::compose` manda el pedido, `prompt.md` y lo que se sabe de la canción
+2. `Assistant::compose` manda el pedido, `prompts/base.md` y lo que se sabe de la canción
    (`base::context`). El modelo responde con una herramienta, `write_song`.
 3. `tidy.rs` corrige los descuadres pequeños y `Base::read` escribe todo en una canción de
    prueba. Lo que esté mal vuelve al modelo, junto, y él manda solo esas pistas
@@ -63,6 +63,23 @@ Una función nueva casi siempre sigue este mismo camino.
 4. `Base::level` la mezcla para decidir su volumen, y queda esperando en Rust.
 5. Al agregarla, `Studio::add_base` la escribe como un solo cambio. `remove_base` lo quita
    mientras siga siendo el último.
+
+## Recorrido de un cambio
+
+1. El panel llama a `changeSong`, para toda la canción o para una sola pista.
+2. `score::describe` escribe la canción como texto: partes, notas, acordes, golpes y
+   ajustes. De una grabación solo dice en qué compases suena.
+3. El modelo responde con `change_song`, solo lo que debe quedar distinto. `Change::read`
+   lo aplica a una copia; lo que no toca sigue idéntico, y las notas que siguen conservan
+   su fuerza y su soltura.
+4. Colibrí compara la copia con la original y le muestra al modelo las diferencias reales,
+   para que las revise una vez contra el pedido. Esas mismas ve el usuario.
+5. Al escucharlo se escribe como una base, en un solo paso. «Antes» y «Después» lo quitan y
+   lo ponen mientras suena. Si las pistas que toca cambiaron entretanto, no se aplica
+   (`SongChanged`).
+
+`written.rs` tiene lo que comparten los dos recorridos, y `prompts/notation.md`, la notación
+que se le explica al modelo.
 
 ## Hilos
 

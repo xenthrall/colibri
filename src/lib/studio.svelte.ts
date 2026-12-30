@@ -420,6 +420,7 @@ class Studio {
   /** What the assistant wrote. */
   addBase = () => this.run(api.addBase);
   removeBase = () => this.run(api.removeBase);
+  forgetBase = () => this.run(api.forgetBase);
 
   private slide: { waiting: Edit | null; running: Promise<void> | null } = {
     waiting: null,

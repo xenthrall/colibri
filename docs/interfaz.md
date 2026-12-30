@@ -57,7 +57,7 @@ recibe y pide cambios. No guarda una copia editable del proyecto.
 | `melodic/` | Editor de lo que toca notas: melodía, sonido, barra de «Tocar» y ajustes de lo grabado (piano y guitarra), con su crédito |
 | `synth/` | Ajustes del sintetizador |
 | `settings/` | Ventana de configuración, con un componente por sección |
-| `assistant/` | Panel para pedir una base, oírla y conservarla o quitarla |
+| `assistant/` | Panel para pedir una base o un cambio, oírlo y conservarlo o quitarlo |
 | `mixer/` | Columnas de volumen, efectos de una pista, eco, reverb y general |
 
 La música ocupa la pantalla; los controles, lo mínimo:
@@ -79,7 +79,9 @@ La música ocupa la pantalla; los controles, lo mínimo:
   tiene además un acceso en las barras. Mientras está abierta, los atajos no actúan.
 - **Asistente** (`AssistantPanel`, A): una columna fija a la derecha de los paneles. Si se
   cierra mientras compone, sigue, y se abre al terminar. El proveedor, el modelo y las
-  claves se eligen en la configuración (`studio.openSettings("assistant")`).
+  claves se eligen en la configuración (`studio.openSettings("assistant")`). «Cambiar mi
+  canción» solo aparece si ya hay música. Un cambio (`ChangeCard`) se compara con «Antes» y
+  «Después» sin detener la canción.
 - **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
   opción tiene también su atajo.
 - **Tomas** (`TakeRows`): una fila por toma debajo de su pista, que se abre y se cierra

@@ -9,6 +9,14 @@ const TOLERANCE: u64 = 4;
 /// Each bar of a melody, with a rest at the end if it is a little short or
 /// without its end if it is a little long.
 pub fn melody(text: &str, bar: u64) -> String {
+    let voices: Vec<_> = text
+        .split('/')
+        .map(|voice| tidy_voice(voice, bar))
+        .collect();
+    voices.join(" / ")
+}
+
+fn tidy_voice(text: &str, bar: u64) -> String {
     let bars = text.split('|').filter(|part| !part.trim().is_empty());
     let bars: Vec<_> = bars.map(|part| tidy_bar(part, bar)).collect();
     bars.join(" | ")
@@ -65,7 +73,7 @@ fn nearest(length: u64, bar: u64) -> u64 {
 }
 
 /// The rows of a rhythm and how many bars they last. The ones that are shorter
-/// are repeated until they last the same.
+/// are repeated until they last the same. An empty row lasts what the others do.
 pub fn rhythm(rows: &[&str], bar: u64) -> (u32, Vec<String>) {
     let mut rows: Vec<Vec<char>> = rows
         .iter()
@@ -76,10 +84,18 @@ pub fn rhythm(rows: &[&str], bar: u64) -> (u32, Vec<String>) {
             marks
         })
         .collect();
+    let silent = |row: &Vec<char>| row.iter().all(|mark| *mark == '.');
+    if !rows.iter().all(silent) {
+        rows.iter_mut()
+            .filter(|row| silent(row))
+            .for_each(Vec::clear);
+    }
     let longest = rows.iter().map(Vec::len).max().unwrap_or(0);
     let longest = longest.next_multiple_of(bar as usize);
     for row in &mut rows {
-        if !row.is_empty() && longest.is_multiple_of(row.len()) {
+        if row.is_empty() {
+            row.resize(longest, '.');
+        } else if longest.is_multiple_of(row.len()) {
             *row = row.repeat(longest / row.len());
         }
     }
@@ -97,6 +113,7 @@ mod tests {
         let expected = "A3:8 C4:8 | A3:8 C4:4 -:4 | A3:8 -:4 C4:4";
         assert_eq!(melody(text, 16), expected);
         assert_eq!(melody("A3:32", 16), "A3:32");
+        assert_eq!(melody("A3:15 / C4:18", 16), "A3:15 -:1 / C4:16");
     }
 
     #[test]

@@ -456,7 +456,7 @@ export interface ProviderState {
 export type Care = "quick" | "slow";
 
 export type Progress =
-  | { stage: "composing" | "finishing" }
+  | { stage: "composing" | "checking" | "finishing" }
   | { stage: "correcting"; time: number };
 
 /** What can be seen of a base before adding it. */
@@ -467,6 +467,26 @@ export interface Base {
   /** Their names. */
   tracks: string[];
 }
+
+/** A change to the song, before making it. */
+export interface Change {
+  /** What the model says, which is not always what it does. */
+  text: string;
+  /** What is really different. Empty if the model only answered. */
+  differences: Difference[];
+  /** Sample where the first one is heard. */
+  from: number;
+}
+
+export type Difference =
+  | { type: "tempo"; bpm: number }
+  | { type: "key"; key: Key }
+  | { type: "newTrack" | "removed" | "sound" | "pan"; track: string }
+  | { type: "renamed"; track: string; name: string }
+  | { type: "volume"; track: string; db: number }
+  | { type: "echo" | "reverb"; track: string; more: boolean }
+  /** Bars counted from 1: the first and the last one of each group. */
+  | { type: "notes"; track: string; bars: [number, number][] };
 
 /** A song that comes with the application. */
 export interface Demo {

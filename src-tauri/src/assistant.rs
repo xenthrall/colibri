@@ -1,8 +1,8 @@
 //! Between the interface and `colibri-assistant`.
 
-use colibri_assistant::base::Summary;
 use colibri_assistant::provider::{self, Care, Connection};
-use colibri_assistant::{Assistant, Error, Progress, keys};
+use colibri_assistant::{Assistant, Error, Model, Progress, base, change, keys};
+use colibri_audio::model::project::{Project, TrackId};
 use colibri_audio::settings::Provider;
 use colibri_audio::studio::{State as StudioState, Studio};
 use serde::Serialize;
@@ -58,19 +58,42 @@ pub async fn compose_base(
     request: String,
     care: Care,
     progress: Channel<Progress>,
-) -> Result<Option<Summary>, Error> {
+) -> Result<Option<base::Summary>, Error> {
+    let (model, song) = prepare(&app, care).await?;
+    let base = assistant.compose(&model, &request, &song, tell(progress));
+    base.await
+}
+
+/// The same, for a change to the song or to one of its tracks.
+#[tauri::command]
+pub async fn change_song(
+    app: State<'_, App>,
+    assistant: State<'_, Assistant>,
+    request: String,
+    care: Care,
+    track: Option<TrackId>,
+    progress: Channel<Progress>,
+) -> Result<Option<change::Summary>, Error> {
+    let (model, song) = prepare(&app, care).await?;
+    let change = assistant.change(&model, &request, &song, track, tell(progress));
+    change.await
+}
+
+/// The song as it is now, so the studio is free while the model works.
+async fn prepare(app: &App, care: Care) -> Result<(Model, Project), Error> {
     let (settings, song) = {
         let studio = app.studio();
         (studio.settings().clone(), studio.project()?.clone())
     };
-    let (connection, model) = apart(move || colibri_assistant::connect(&settings)).await?;
-    let tell = |step| {
+    let model = apart(move || colibri_assistant::connect(&settings, care)).await?;
+    Ok((model, song))
+}
+
+fn tell(progress: Channel<Progress>) -> impl Fn(Progress) {
+    move |step| {
         // Without a window there is nobody to tell.
         let _ = progress.send(step);
-    };
-    assistant
-        .compose(&connection, &model, &request, care, &song, tell)
-        .await
+    }
 }
 
 #[tauri::command]
@@ -78,15 +101,15 @@ pub fn cancel_base(assistant: State<'_, Assistant>) {
     assistant.cancel();
 }
 
-/// Puts in the song the base that was waiting.
+/// Puts in the song what was waiting: a base or a change.
 #[tauri::command(async)]
 pub fn add_base(
     app: State<'_, App>,
     assistant: State<'_, Assistant>,
 ) -> Result<StudioState, Error> {
     let mut studio = app.studio();
-    if let Some(base) = assistant.ready() {
-        studio.add_base(|song| base.write(song))?;
+    if let Some(written) = assistant.ready() {
+        studio.add_base(|song| written.write(song))?;
     }
     Ok(studio.state())
 }
@@ -96,9 +119,13 @@ pub fn remove_base(app: State<'_, App>) -> Result<StudioState, Error> {
     Ok(app.change(Studio::remove_base)?)
 }
 
+/// Nothing waits any more. If it was in the song, it stays there.
 #[tauri::command]
-pub fn forget_base(assistant: State<'_, Assistant>) {
+pub fn forget_base(app: State<'_, App>, assistant: State<'_, Assistant>) -> StudioState {
     assistant.forget();
+    let mut studio = app.studio();
+    studio.keep_base();
+    studio.state()
 }
 
 /// The keyring can wait for the user, so it is read in its own thread.

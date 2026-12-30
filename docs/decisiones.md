@@ -154,6 +154,15 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   cuarto se completa o se recorta; pedirlo otra vez tarda más y a menudo vuelve igual.
 - **Si la canción ya tiene música, manda ella**: la base usa su tempo, compás y tono.
 - **Su volumen lo decide Colibrí**, midiendo la mezcla. El modelo no la oye.
+- **Los cambios se muestran como diferencias medidas por Colibrí.** Lo que el modelo dice que
+  hizo no siempre es lo que hizo: en las pruebas dijo que tocó el coro y tocó también la
+  estrofa.
+- **Subir o bajar toda la canción lo calcula Colibrí** (`transpose`). Es una cuenta exacta, y
+  el modelo solo cambiaba el nombre del tono.
+- **Los errores de forma los arregla Colibrí** si solo tienen una lectura: una llave que falta
+  o un lugar escrito dentro del patrón. El modelo los repite aunque se le digan.
+- **El volumen se pide como diferencia**, no como valor: con valores, «más suave» salía más
+  fuerte.
 - **El asistente tiene su propia columna**, no es un tercer panel móvil: se usa junto al
   editor y al mezclador.
 

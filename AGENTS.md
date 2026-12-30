@@ -34,8 +34,8 @@ cuando una función real la necesita.
     `drums`, `piano`, `chords`, `melodic`, `synth`, `mixer`, `assistant` y
     `settings`.
 - `src-tauri/`: comandos delgados, sin lógica de audio.
-- `src-tauri/crates/colibri-assistant/`: pide música a un modelo y la convierte en
-  pistas. Es lo único que usa internet.
+- `src-tauri/crates/colibri-assistant/`: pide música o cambios a un modelo y los
+  convierte en ediciones. Es lo único que usa internet.
 - `src-tauri/crates/colibri-audio/src/`: todo lo demás, sin depender de Tauri.
   - `model/`: qué es una canción, ediciones y deshacer.
   - `instruments/`: cómo suena cada instrumento.
@@ -77,8 +77,9 @@ Modelo:
 Asistente:
 
 - La nube se usa solo aquí, con la clave del usuario y si lo encendió.
-- Se envía lo que el usuario escribe y datos de la canción (tempo, compás, tono).
-  Nunca sus grabaciones.
+- Se envía lo que el usuario escribe y datos de la canción (tempo, compás, tono). Al pedir
+  un cambio, también las notas, los nombres y los ajustes de las pistas. Nunca sus
+  grabaciones.
 - Las claves viven en el llavero del sistema. No van a archivos, al proyecto, a los
   mensajes de error ni de vuelta a la interfaz.
 - El modelo no toca el proyecto: lo que escribe se comprueba y espera a que el usuario lo

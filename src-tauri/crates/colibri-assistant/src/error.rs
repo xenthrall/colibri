@@ -16,6 +16,8 @@ pub enum Error {
     /// The model never wrote something that could be used.
     NotUnderstood,
     AlreadyComposing,
+    /// What a change was written for is no longer there.
+    SongChanged,
     /// The song has other bars than when the base was asked for.
     DoesNotFit,
     /// The system did not keep or return a key.

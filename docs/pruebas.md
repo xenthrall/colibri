@@ -58,6 +58,7 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Que cada código tenga su frase | `src-tauri/tests/phrases.rs` |
 | Varias tomas: elegir partes, uniones sin chasquidos | `model/edit/takes.rs` |
 | Asistente: lo que escribe el modelo, sus errores y su lugar en la canción | `colibri-assistant/src/base.rs`, `tidy.rs` |
+| Asistente: que un cambio toque solo lo pedido y diga lo que hizo | `colibri-assistant/src/change.rs` |
 | Alineación de tomas | `studio/recording.rs` |
 
 Todo lo nuevo que suene se prueba también con bloques de 64, 256 y 1024 muestras.
@@ -80,7 +81,10 @@ en `CLAVE`:
 cargo run -p colibri-assistant --example componer -- xiaomi mimo-v2.6-flash quick "un bolero triste" bolero.mp3
 ```
 
-Muestra cada intento con sus errores: dicen qué explicar mejor en `prompt.md` o qué
+Con la carpeta de un proyecto al final, pide un cambio a esa canción. El resultado va al MP3
+y a un `.json`, para ver qué quedó distinto; el proyecto no se toca.
+
+Muestra cada intento con sus errores: dicen qué explicar mejor en `prompts/` o qué
 corregir en `tidy.rs`. Tiene un costo, en la cuenta de la clave.
 
 ## Lo que requiere a una persona

@@ -5,23 +5,19 @@ use colibri_audio::engine::sequencer::{Plan, Sequencer};
 use colibri_audio::files::session;
 use colibri_audio::model::composer::Composer;
 use colibri_audio::model::edit::{Edit, MAX_VOLUME_DB};
-use colibri_audio::model::effects::EffectsPreset;
-use colibri_audio::model::guitar::GuitarPreset;
-use colibri_audio::model::instrument::{DrumPreset, DrumSound};
-use colibri_audio::model::key::{Key, Scale};
+use colibri_audio::model::key::Key;
 use colibri_audio::model::pattern::PatternId;
-use colibri_audio::model::piano::PianoPreset;
-use colibri_audio::model::project::{Project, TrackId};
-use colibri_audio::model::synth::SynthPreset;
+use colibri_audio::model::project::Project;
 use colibri_audio::model::tempo::TICKS_PER_STEP;
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{Error, tidy};
+use crate::Error;
+use crate::written::{
+    self, MAX_BARS, Pattern, ROOTS, Sound, TRACKS_AS_TEXT, Written, WrittenKey, add_pattern,
+    add_track, note, unwrapped,
+};
 
-/// Longer than any song, so a mistake does not make an endless one.
-const MAX_BARS: u64 = 400;
 /// How loud its loudest instant is.
 const PEAK_DB: f32 = -1.0;
 const QUIET_DB: f32 = -30.0;
@@ -40,12 +36,6 @@ pub struct Base {
 }
 
 #[derive(Clone, Deserialize)]
-struct WrittenKey {
-    root: String,
-    scale: Scale,
-}
-
-#[derive(Clone, Deserialize)]
 struct Track {
     name: String,
     /// Family and sound, such as `piano.intimate`.
@@ -59,43 +49,24 @@ struct Track {
 }
 
 #[derive(Clone, Deserialize)]
-struct Pattern {
-    name: String,
-    notes: Option<String>,
-    drums: Option<Drums>,
-}
-
-#[derive(Clone, Deserialize)]
-struct Drums {
-    swing: u8,
-    rows: Vec<Row>,
-}
-
-#[derive(Clone, Deserialize)]
-struct Row {
-    sound: DrumSound,
-    steps: String,
-}
-
-#[derive(Clone, Deserialize)]
 struct Clip {
     pattern: String,
     bar: u64,
     bars: u64,
 }
 
-impl From<Key> for WrittenKey {
-    fn from(key: Key) -> Self {
-        Self {
-            root: ROOTS[usize::from(key.root % 12)].into(),
-            scale: key.scale,
+impl Track {
+    fn sound(&self) -> Sound<'_> {
+        Sound {
+            name: &self.name,
+            instrument: &self.instrument,
+            volume_db: self.volume_db,
+            pan: self.pan,
+            echo: self.echo,
+            reverb: self.reverb,
         }
     }
 }
-
-const ROOTS: [&str; 12] = [
-    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
-];
 
 /// The same shape, as the model receives it.
 pub fn schema() -> Value {
@@ -108,26 +79,13 @@ pub fn schema() -> Value {
             "title": text,
             "bpm": {"type": "integer", "minimum": 40, "maximum": 220},
             "beats_per_bar": {"type": "integer", "minimum": 2, "maximum": 7},
-            "key": {
-                "type": "object",
-                "required": ["root", "scale"],
-                "properties": {
-                    "root": {"type": "string", "enum": ROOTS},
-                    "scale": {"type": "string", "enum": ["major", "minor", "harmonicMinor", "dorian"]}
-                }
-            },
+            "key": written::key_schema(),
             "tracks": {"type": "array", "items": {
                 "type": "object",
                 "required": ["name", "instrument", "volume_db", "pan", "echo", "reverb", "patterns", "clips"],
                 "properties": {
                     "name": text,
-                    "instrument": {"type": "string", "enum": [
-                        "piano.concert", "piano.intimate", "piano.bright",
-                        "guitar.steel", "guitar.nylon", "guitar.jazz",
-                        "synth.bass", "synth.subBass", "synth.bass808", "synth.electricPiano",
-                        "synth.organ", "synth.pad", "synth.bell", "synth.pluck", "synth.lead",
-                        "drums.electronic", "drums.acoustic", "drums.rock", "drums.jazz"
-                    ]},
+                    "instrument": written::instrument_schema(),
                     "volume_db": {"type": "number", "minimum": -24, "maximum": 6},
                     "pan": {"type": "number", "minimum": -1, "maximum": 1},
                     "echo": amount,
@@ -138,25 +96,7 @@ pub fn schema() -> Value {
                         "properties": {
                             "name": text,
                             "notes": {"type": "string", "description": "Only for piano, guitar and synth"},
-                            "drums": {
-                                "type": "object",
-                                "description": "Only for drums",
-                                "required": ["swing", "rows"],
-                                "properties": {
-                                    "swing": {"type": "integer", "minimum": 0, "maximum": 60},
-                                    "rows": {"type": "array", "items": {
-                                        "type": "object",
-                                        "required": ["sound", "steps"],
-                                        "properties": {
-                                            "sound": {"type": "string", "enum": [
-                                                "kick", "snare", "closedHat", "openHat", "clap", "rim",
-                                                "lowTom", "midTom", "highTom", "crash", "ride"
-                                            ]},
-                                            "steps": text
-                                        }
-                                    }}
-                                }
-                            }
+                            "drums": written::drums_schema()
                         }
                     }},
                     "clips": {"type": "array", "items": {
@@ -199,7 +139,7 @@ impl Base {
     pub fn read(arguments: &Value, song: &Project) -> Result<Self, Vec<String>> {
         let arguments = unwrapped(arguments);
         if arguments["tracks"].is_string() {
-            return Err(vec!["`tracks` must be a list, and it is a text".into()]);
+            return Err(vec![TRACKS_AS_TEXT.into()]);
         }
         let mut base: Self = serde_json::from_value(arguments)
             .map_err(|error| vec![format!("invalid arguments: {:.300}", error.to_string())])?;
@@ -249,12 +189,8 @@ impl Base {
 
     fn set_up(&self, song: &mut Composer) -> Written<()> {
         song.set_tempo(self.bpm, self.beats_per_bar)?;
-        let root = ROOTS.iter().position(|root| *root == self.key.root);
-        let root = root.ok_or("key.root is not one of the allowed notes")? as u8;
-        let scale = self.key.scale;
-        song.edit(Edit::SetKey {
-            key: Some(Key { root, scale }),
-        })?;
+        let key = Some(self.key.key()?);
+        song.edit(Edit::SetKey { key })?;
         Ok(())
     }
 
@@ -347,30 +283,16 @@ pub fn replace_tracks(draft: &mut Value, fixed: &Value) {
     }
 }
 
-/// Some models send the whole thing, or its tracks, as text.
-fn unwrapped(value: &Value) -> Value {
-    let inside = |value: &Value| {
-        let read = value
-            .as_str()
-            .and_then(|text| serde_json::from_str(text).ok());
-        read.unwrap_or_else(|| value.clone())
-    };
-    let mut value = inside(value);
-    if let Some(tracks) = value.get_mut("tracks") {
-        *tracks = inside(tracks);
-    }
-    value
-}
-
 fn write_track(song: &mut Composer, track: &Track, problems: &mut Vec<String>) {
     let place = format!("track «{}»", track.name);
-    let Some(id) = note(problems, &place, add_track(song, track)) else {
+    let Some(id) = note(problems, &place, add_track(song, &track.sound())) else {
         return;
     };
+    let drums = track.instrument.starts_with("drums");
     let mut patterns: Vec<(&str, PatternId)> = Vec::new();
     for pattern in &track.patterns {
         let place = format!("{place}, pattern «{}»", pattern.name);
-        if let Some(written) = note(problems, &place, add_pattern(song, track, pattern)) {
+        if let Some(written) = note(problems, &place, add_pattern(song, drums, pattern)) {
             patterns.push((&pattern.name, written));
         }
     }
@@ -400,102 +322,6 @@ fn write_track(song: &mut Composer, track: &Track, problems: &mut Vec<String>) {
             note(problems, &place, repeated.map_err(Into::into));
         }
     }
-}
-
-/// Keeps what went wrong to tell it to the model, all together.
-fn note<T>(problems: &mut Vec<String>, place: &str, written: Written<T>) -> Option<T> {
-    written
-        .map_err(|Wrong(problem)| problems.push(format!("{place}: {problem}")))
-        .ok()
-}
-
-type Written<T> = Result<T, Wrong>;
-
-/// A sentence for the model.
-struct Wrong(String);
-
-impl From<&str> for Wrong {
-    fn from(problem: &str) -> Self {
-        Self(problem.into())
-    }
-}
-
-impl From<colibri_audio::Error> for Wrong {
-    fn from(error: colibri_audio::Error) -> Self {
-        Self(match error {
-            colibri_audio::Error::WrongNotation { detail } => detail,
-            colibri_audio::Error::InvalidBars => {
-                "a pattern has exactly 1, 2, 4 or 8 bars, not another number".into()
-            }
-            other => other.to_string(),
-        })
-    }
-}
-
-fn add_track(song: &mut Composer, track: &Track) -> Written<TrackId> {
-    let Track {
-        name,
-        volume_db: db,
-        pan,
-        ..
-    } = track;
-    let (family, sound) = track.instrument.split_once('.').unwrap_or_default();
-    let (id, preset) = match family {
-        "piano" => {
-            let piano = named::<PianoPreset>(sound)?.piano();
-            (
-                song.piano_track(name, piano, *db, *pan)?,
-                EffectsPreset::Clean,
-            )
-        }
-        "guitar" => {
-            let guitar = named::<GuitarPreset>(sound)?.guitar();
-            (
-                song.guitar_track(name, guitar, *db, *pan)?,
-                EffectsPreset::Clean,
-            )
-        }
-        "synth" => {
-            let synth = named::<SynthPreset>(sound)?.synth();
-            let effects = match sound {
-                "bass" | "subBass" | "bass808" => EffectsPreset::Bass,
-                "pad" => EffectsPreset::Pad,
-                _ => EffectsPreset::Clean,
-            };
-            (song.synth_track(name, synth, *db, *pan)?, effects)
-        }
-        "drums" => {
-            let kit = named::<DrumPreset>(sound)?;
-            (song.drum_track(name, kit, 0.25, *db)?, EffectsPreset::Drums)
-        }
-        _ => return Err("that instrument does not exist".into()),
-    };
-    song.effects(id, preset, track.echo, track.reverb)?;
-    Ok(id)
-}
-
-fn add_pattern(song: &mut Composer, track: &Track, pattern: &Pattern) -> Written<PatternId> {
-    let drums = track.instrument.starts_with("drums");
-    let bar = song.steps_per_bar();
-    match (&pattern.notes, &pattern.drums) {
-        (_, Some(written)) if drums => {
-            let steps: Vec<_> = written.rows.iter().map(|row| &row.steps[..]).collect();
-            let (bars, steps) = tidy::rhythm(&steps, bar);
-            let rows = written.rows.iter().zip(&steps);
-            let rows: Vec<_> = rows.map(|(row, steps)| (row.sound, &steps[..])).collect();
-            Ok(song.pattern(&pattern.name, bars, written.swing, &rows)?)
-        }
-        (Some(notes), _) if !drums => {
-            Ok(song.melody(&pattern.name, 100, &tidy::melody(notes, bar))?)
-        }
-        _ if drums => Err("drums need `drums`".into()),
-        _ => Err("this instrument needs `notes`".into()),
-    }
-}
-
-fn named<T: DeserializeOwned>(name: &str) -> Written<T> {
-    serde_json::from_value(name.into())
-        .map_err(|_| Wrong(format!("there is no sound called «{name}»")))
 }
 
 #[cfg(test)]

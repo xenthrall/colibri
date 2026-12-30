@@ -1,20 +1,38 @@
-// What the assistant is doing. The base that it writes waits in Rust until it is
-// added; here is only what can be seen of it.
+// What the assistant is doing. The base or the change that it writes waits in
+// Rust until it is added; here is only what can be seen of it.
 import * as api from "./api";
 import { studio } from "./studio.svelte";
-import type { Base, Care, Progress, ProviderState } from "./types";
+import type { Base, Care, Change, Progress, ProviderState } from "./types";
+
+export type Task = "create" | "change";
+
+type Written = { task: "create"; base: Base } | { task: "change"; change: Change };
 
 class Assistant {
   open = $state(false);
-  request = $state("");
+  requests = $state<Record<Task, string>>({ create: "", change: "" });
+  private chosenTask = $state<Task>("change");
+  private chosenTrack = $state<number | null>(null);
   care = $state<Care>("quick");
 
   /** Unknown until the keyring answers. */
   providers = $state.raw<ProviderState[] | null>(null);
   progress = $state.raw<Progress | null>(null);
   seconds = $state(0);
-  base = $state.raw<Base | null>(null);
+  written = $state.raw<Written | null>(null);
   private added = $state(false);
+  /** Whether what waits was already played in the song. */
+  heard = $state(false);
+
+  /** In an empty song there is nothing to change. */
+  canChange = $derived(
+    studio.project?.tracks.some(({ content }) => content.clips.length > 0) ?? false,
+  );
+  task = $derived<Task>(this.canChange ? this.chosenTask : "create");
+  /** The only track that can change, or `null` for all the song. */
+  track = $derived(
+    studio.project?.tracks.find(({ id }) => id === this.chosenTrack)?.id ?? null,
+  );
 
   /** The provider that the user chose, and what is known of it. */
   provider = $derived(
@@ -29,7 +47,7 @@ class Assistant {
    *  it is a part of the song like any other. */
   stage = $derived.by((): "asking" | "working" | "ready" | "added" => {
     if (this.progress) return "working";
-    if (!this.base) return "asking";
+    if (!this.written) return "asking";
     if (studio.baseAdded) return "added";
     return this.added ? "asking" : "ready";
   });
@@ -59,23 +77,31 @@ class Assistant {
     }
   }
 
-  compose = async () => {
-    const request = this.request.trim();
+  choose = (task: Task) => (this.chosenTask = task);
+  limitTo = (track: number | null) => (this.chosenTrack = track);
+
+  ask = async () => {
+    const { task, track, care } = this;
+    const request = this.requests[task].trim();
     if (!request || this.progress) return;
     const start = performance.now();
     this.seconds = 0;
     this.progress = { stage: "composing" };
+    // What is already in the song stays: the new request begins there.
+    if (this.added) await this.forget();
     const clock = setInterval(() => {
       this.seconds = Math.floor((performance.now() - start) / 1000);
     }, 1000);
+    const follow = (progress: Progress) => {
+      this.progress = progress;
+    };
     try {
-      const base = await api.composeBase(request, this.care, (progress) => {
-        this.progress = progress;
-      });
-      if (base) {
-        this.base = base;
-        this.added = false;
-        this.open = true;
+      if (task === "create") {
+        const base = await api.composeBase(request, care, follow);
+        if (base) this.receive({ task, base });
+      } else {
+        const change = await api.changeSong(request, care, track, follow);
+        if (change) this.receive({ task, change });
       }
     } catch (error) {
       studio.fail(error);
@@ -84,24 +110,52 @@ class Assistant {
     this.progress = null;
   };
 
+  private receive(written: Written) {
+    this.written = written;
+    this.added = false;
+    this.heard = false;
+    this.open = true;
+  }
+
   cancel = () => api.cancelBase();
 
-  /** Adds it to the song and plays it from the beginning. */
+  /** Puts it in the song. What is playing goes on. */
   add = async () => {
-    if (!(await studio.addBase())) return;
-    this.added = true;
-    studio.seek(0);
+    if (this.stage === "added") return true;
+    this.added = await studio.addBase();
+    return this.added;
+  };
+
+  /** Puts it in the song and plays it from where it begins. */
+  listen = async () => {
+    const { written } = this;
+    if (!written || !(await this.add())) return;
+    this.heard = true;
+    studio.seek(written.task === "change" ? written.change.from : 0);
     if (studio.transport !== "playing") await studio.togglePlay();
   };
 
+  /** Leaves the song as it was, without forgetting it. */
   remove = async () => {
-    if (await studio.removeBase()) this.added = false;
+    if (this.stage !== "added") return true;
+    if (!(await studio.removeBase())) return false;
+    this.added = false;
+    return true;
   };
 
-  forget = () => {
-    this.base = null;
-    return api.forgetBase();
+  keep = async () => {
+    if (await this.add()) await this.forget();
   };
+
+  discard = async () => {
+    if (await this.remove()) await this.forget();
+  };
+
+  private forget() {
+    this.written = null;
+    this.added = false;
+    return studio.forgetBase();
+  }
 }
 
 export const assistant = new Assistant();

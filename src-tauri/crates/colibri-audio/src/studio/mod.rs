@@ -409,6 +409,11 @@ impl Studio {
         Ok(())
     }
 
+    /// It stays as one more part of the song. Undoing still takes it away.
+    pub fn keep_base(&mut self) {
+        self.with_base = None;
+    }
+
     fn is_base_last(&self) -> bool {
         let project = self.session.as_ref().map(Session::project);
         project.is_some() && project == self.with_base.as_ref()
@@ -885,5 +890,10 @@ mod tests {
         assert_eq!(tracks(&studio), before + 1);
         studio.undo().unwrap();
         assert!(studio.state().base_added);
+
+        studio.keep_base();
+        assert!(!studio.state().base_added);
+        studio.remove_base().unwrap();
+        assert_eq!(tracks(&studio), before + 1);
     }
 }

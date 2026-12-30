@@ -9,6 +9,7 @@ import type { PanelName } from "./panels";
 import type {
   Base,
   Care,
+  Change,
   Demo,
   Edit,
   Equalizer,
@@ -99,10 +100,18 @@ export const composeBase = (
   onprogress: (progress: Progress) => void,
 ): Promise<Base | null> =>
   invoke("compose_base", { request, care, progress: new Channel<Progress>(onprogress) });
+/** To one track, or to all the song. `null` if it was cancelled. */
+export const changeSong = (
+  request: string,
+  care: Care,
+  track: number | null,
+  onprogress: (progress: Progress) => void,
+): Promise<Change | null> =>
+  invoke("change_song", { request, care, track, progress: new Channel<Progress>(onprogress) });
 export const cancelBase = (): Promise<void> => invoke("cancel_base");
 export const addBase = (): Changed => invoke("add_base");
 export const removeBase = (): Changed => invoke("remove_base");
-export const forgetBase = (): Promise<void> => invoke("forget_base");
+export const forgetBase = (): Promise<StudioState> => invoke("forget_base");
 
 /** Pairs of `min, max` with 16 bits each. */
 export async function sourcePeaks(source: string, samplesPerPeak: number): Promise<Int16Array> {
