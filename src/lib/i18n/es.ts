@@ -211,7 +211,7 @@ export const es = {
     description: "Estudio de producción musical de escritorio, libre y de código abierto.",
     license: "Licencia MIT. © 2026 Jhon Tequia.",
     credits:
-      "Los MP3 se crean con LAME (lame.sourceforge.io, licencia LGPL) y los FLAC con flacenc (licencia Apache 2.0). Sus licencias vienen con la aplicación.",
+      "Los MP3 se crean con LAME (lame.sourceforge.io, licencia LGPL) y los FLAC con flacenc (licencia Apache 2.0). Las notas de una grabación se encuentran con Basic Pitch, de Spotify (licencia Apache 2.0). Sus licencias vienen con la aplicación.",
   },
 
   assistant: {
@@ -357,6 +357,61 @@ export const es = {
     keyWorks: "La clave funciona.",
   },
 
+  /** The window that finds the tempo of a recording. */
+  fitting: {
+    title: "Tempo y tono de la grabación",
+    close: "Cerrar (Esc)",
+    states: {
+      listening: "Escuchando la grabación…",
+      found:
+        "Esto es lo que se detectó. Escúchalo con el metrónomo y corrige lo que no coincida.",
+      nothing: "No se encontró un ritmo claro. Puedes marcarlo tú: escribe el tempo y arrastra el compás 1.",
+    },
+    waveHint: "Haz clic para escuchar desde aquí",
+    firstBar: "Compás 1",
+    firstBarHint: "Arrastra para mover el compás 1. Con las flechas se ajusta fino",
+    beatBefore: "Un tiempo antes",
+    beatAfter: "Un tiempo después",
+    tempo: "Tempo (BPM)",
+    halfHint: "La mitad: si el metrónomo va el doble de rápido que la canción",
+    doubleHint: "El doble: si el metrónomo va a la mitad de la canción",
+    key: "Tonalidad",
+    zoomIn: "Acercar",
+    zoomOut: "Alejar",
+    whatChanges:
+      "El proyecto tomará este tempo y esta tonalidad. Tus grabaciones se moverán juntas para que los compases coincidan; lo demás seguirá en su compás.",
+    listen: "Escuchar con metrónomo",
+    listenHint: "Suena la grabación sola, con un clic en cada tiempo",
+    stop: "Detener",
+    cancel: "Cancelar",
+    accept: "Usar en el proyecto",
+  },
+
+  /** The window that turns a recording into notes. */
+  transcribing: {
+    title: "Pasar a notas de piano",
+    close: "Cerrar (Esc)",
+    listening: "Escuchando la grabación… Tarda unos segundos por cada minuto.",
+    found: (count: number) =>
+      count === 1
+        ? "Se encontró 1 nota. Compárala con la grabación."
+        : `Se encontraron ${count} notas. Compáralas con la grabación.`,
+    nothing: "No se encontraron notas. Prueba a subir la cantidad.",
+    failed: "No se pudieron buscar las notas.",
+    viewHint: "Haz clic para escuchar desde aquí",
+    amount: "Cantidad de notas",
+    snap: "Ajustar al ritmo",
+    snapHint: "Lleva cada nota a la semicorchea más cercana. Necesita que el tempo del proyecto sea el de la grabación",
+    limits:
+      "Funciona mejor con un piano solo. En una canción completa también aparecen notas de otros instrumentos, y algunas del piano pueden faltar. Después las corriges en el piano roll.",
+    listen: "Escuchar",
+    stop: "Detener",
+    compare: "Qué se escucha",
+    sounds: { recording: "Grabación", notes: "Notas" },
+    cancel: "Cancelar",
+    accept: "Crear pista de piano",
+  },
+
   /** The window to export. */
   exporting: {
     title: "Exportar",
@@ -490,6 +545,8 @@ export const es = {
       melody: "Editar las notas",
       chords: "Editar los acordes",
     },
+    fitTempo: "Detectar tempo y tono…",
+    toPiano: "Pasar a notas de piano…",
     split: "Dividir en el cursor",
     duplicate: "Duplicar",
     delete: "Eliminar",
@@ -1198,6 +1255,8 @@ export const es = {
     invalidBars: "Un patrón dura 1, 2, 4 u 8 compases.",
     invalidTempo: "Ese tempo o compás no es válido.",
     invalidKey: "Esa tonalidad no existe.",
+    notesNotHeard: "No se pudieron buscar las notas de la grabación.",
+    noNotes: "No hay notas para escribir.",
     invalidChords: "Esos acordes no son válidos.",
   },
   /** The problems that need something more than their code. */

@@ -196,7 +196,7 @@ export const en: Texts = {
     description: "Desktop music production studio, free and open source.",
     license: "MIT License. © 2026 Jhon Tequia.",
     credits:
-      "MP3 files are made with LAME (lame.sourceforge.io, LGPL license) and FLAC files with flacenc (Apache 2.0 license). Their licenses come with the application.",
+      "MP3 files are made with LAME (lame.sourceforge.io, LGPL license) and FLAC files with flacenc (Apache 2.0 license). The notes of a recording are found with Basic Pitch, by Spotify (Apache 2.0 license). Their licenses come with the application.",
   },
 
   assistant: {
@@ -341,6 +341,58 @@ export const en: Texts = {
     keyWorks: "The key works.",
   },
 
+  fitting: {
+    title: "Tempo and key of the recording",
+    close: "Close (Esc)",
+    states: {
+      listening: "Listening to the recording…",
+      found: "This is what was detected. Listen to it with the metronome and correct what does not match.",
+      nothing: "No clear rhythm was found. You can mark it yourself: type the tempo and drag bar 1.",
+    },
+    waveHint: "Click to listen from here",
+    firstBar: "Bar 1",
+    firstBarHint: "Drag to move bar 1. The arrow keys fine-tune it",
+    beatBefore: "One beat earlier",
+    beatAfter: "One beat later",
+    tempo: "Tempo (BPM)",
+    halfHint: "Half: if the metronome goes twice as fast as the song",
+    doubleHint: "Double: if the metronome goes at half the speed of the song",
+    key: "Key",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    whatChanges:
+      "The project will take this tempo and this key. Your recordings will move together so that the bars match; everything else stays in its bar.",
+    listen: "Listen with metronome",
+    listenHint: "Plays the recording alone, with a click on each beat",
+    stop: "Stop",
+    cancel: "Cancel",
+    accept: "Use in the project",
+  },
+
+  transcribing: {
+    title: "Turn into piano notes",
+    close: "Close (Esc)",
+    listening: "Listening to the recording… It takes a few seconds per minute.",
+    found: (count: number) =>
+      count === 1
+        ? "1 note was found. Compare it with the recording."
+        : `${count} notes were found. Compare them with the recording.`,
+    nothing: "No notes were found. Try a higher amount.",
+    failed: "The notes could not be found.",
+    viewHint: "Click to listen from here",
+    amount: "Amount of notes",
+    snap: "Snap to the rhythm",
+    snapHint: "Takes each note to the closest sixteenth. It needs the project to have the tempo of the recording",
+    limits:
+      "It works best with a piano alone. In a whole song, notes of other instruments also appear, and some of the piano may be missing. You can correct them later in the piano roll.",
+    listen: "Listen",
+    stop: "Stop",
+    compare: "What is heard",
+    sounds: { recording: "Recording", notes: "Notes" },
+    cancel: "Cancel",
+    accept: "Create piano track",
+  },
+
   exporting: {
     title: "Export",
     close: "Close (Esc)",
@@ -464,6 +516,8 @@ export const en: Texts = {
     deleteTrack: "Delete track",
 
     editPattern: { drums: "Edit the beat", melody: "Edit the notes", chords: "Edit the chords" },
+    fitTempo: "Detect tempo and key…",
+    toPiano: "Turn into piano notes…",
     split: "Split at playhead",
     duplicate: "Duplicate",
     delete: "Delete",
@@ -1126,6 +1180,8 @@ export const en: Texts = {
     invalidBars: "A pattern lasts 1, 2, 4 or 8 bars.",
     invalidTempo: "That tempo or time signature is not valid.",
     invalidKey: "That key does not exist.",
+    notesNotHeard: "The notes of the recording could not be found.",
+    noNotes: "There are no notes to write.",
     invalidChords: "Those chords are not valid.",
   },
   problemsWith: {

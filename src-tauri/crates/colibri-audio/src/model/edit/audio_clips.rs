@@ -2,7 +2,7 @@
 
 use super::MIN_CLIP_LENGTH;
 use crate::files::source::Sources;
-use crate::model::project::{Clip, ClipId, Project, TrackId};
+use crate::model::project::{Clip, ClipId, Project, TrackContent, TrackId};
 use crate::{Error, Result};
 
 pub fn find(project: &mut Project, id: ClipId) -> Result<&mut Clip> {
@@ -34,6 +34,36 @@ pub fn relocate(
     project.track_mut(track)?.audio_clips_mut()?;
     list_with(project, id)?.retain(|clip| clip.id != id);
     project.track_mut(track)?.audio_clips_mut()?.push(moved);
+    Ok(())
+}
+
+/// Moves every recording the same, so that a sample of the source of a clip is
+/// where a bar begins: the closest one that leaves nothing before the song.
+pub fn put_on_a_bar(project: &mut Project, clip: ClipId, sample: u64) -> Result<()> {
+    let clock = project.clock();
+    let clip = find(project, clip)?;
+    // It can be in a part of the source that the clip does not show.
+    let place = (clip.timeline_start + sample).cast_signed() - clip.source_start.cast_signed();
+
+    let mut starts: Vec<&mut u64> = Vec::new();
+    for track in &mut project.tracks {
+        if let TrackContent::Audio { clips, takes, .. } = &mut track.content {
+            starts.extend(clips.iter_mut().map(|clip| &mut clip.timeline_start));
+            starts.extend(takes.iter_mut().map(|take| &mut take.timeline_start));
+        }
+    }
+    let earliest = starts.iter().map(|start| **start).min().unwrap_or(0);
+
+    let ticks_per_bar = clock.tempo.ticks_per_bar();
+    let closest = (clock.ticks(place.max(0).cast_unsigned()) + ticks_per_bar / 2) / ticks_per_bar;
+    let moves = |bar: u64| clock.samples(bar * ticks_per_bar).cast_signed() - place;
+    let shift = (closest..)
+        .map(moves)
+        .find(|shift| earliest.checked_add_signed(*shift).is_some())
+        .unwrap_or(0);
+    for start in starts {
+        *start = start.saturating_add_signed(shift);
+    }
     Ok(())
 }
 

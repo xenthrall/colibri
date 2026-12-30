@@ -300,6 +300,36 @@ se estaba oyendo.
 - Al dar la vuelta se oye lo ya grabado. La toma es **una** edición al terminar.
 - El pedal alarga las notas escritas: el patrón no guarda pedal.
 
+## Oír una grabación
+
+`hearing/` propone el tempo, dónde empieza un compás y el tono. Oye hasta 4 minutos y tarda
+menos de un segundo:
+
+- **Tempo** (`beat.rs`): mide qué tan fuerte empieza a sonar algo en cada momento y busca la
+  rejilla de semicorcheas, siempre iguales, que mejor le queda a toda la grabación. Una
+  rejilla también encaja a la mitad o al doble, así que gana la más cercana a 90 BPM.
+- **Compás**: de los lugares posibles, el que tiene cambios de acorde y bombo, y la caja en
+  los tiempos 2 y 4.
+- **Tono** (`harmony.rs`): compara cuánto suena cada una de las doce notas con lo que se
+  espera en cada tonalidad mayor y menor.
+
+Supone un tempo fijo: una grabación tocada sin metrónomo se va separando de los compases.
+`Studio::play_with_clicks` la hace sonar sola, con los clics del tempo que se le pida.
+
+**Notas** (`notes.rs`): las encuentra Basic Pitch, una red pequeña de Spotify que viene en
+`assets/notes/` y corre en el computador con `rten`. Dice, unas 86 veces por segundo, cuáles
+de las 88 teclas suenan y cuáles empiezan; `Sounding::notes` lo convierte en notas:
+
+- Una nota empieza donde su comienzo es más fuerte que antes y después, y dura mientras se
+  siga oyendo. La cantidad de notas es qué tan segura debe estar la red.
+- Oír es lo lento y se hace una vez por grabación (`Source::sounding`). Cambiar la cantidad
+  es inmediato.
+- No distingue instrumentos. En dos canciones de prueba, con la cantidad en la mitad: del
+  piano solo encontró el 90 y el 96 % de las notas; de la canción completa, el 64 y el 83 %,
+  y cerca del 92 % de lo que encontró estaba bien.
+
+`Studio::play_heard` hace sonar la grabación o sus notas en el mismo lugar, para compararlas.
+
 ## Exportar
 
 `files/export.rs` escribe lo que da `Sequencer` en WAV (24 o 16 bits), FLAC (24 bits) o

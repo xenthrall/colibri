@@ -9,6 +9,7 @@ Studio                     lo que la app puede hacer
    ├── files               disco: proyecto, audio, importar, exportar
    ├── model               qué es una canción y cómo se edita
    ├── engine              convierte el modelo en sonido y graba
+   ├── hearing             averigua el tempo, los compases, el tono y las notas de una grabación
    ├── instruments         cómo suena cada instrumento
    └── effects             qué le pasa a un sonido ya hecho
 ```
@@ -34,6 +35,7 @@ principal y, si se pide, una por panel (ver "Paneles" en [`interfaz.md`](interfa
 | `instruments/` | Cómo suena cada instrumento | Cuándo suena cada nota |
 | `effects/` | Ecualizador, compresor, eco, reverb, limitador | En qué orden se aplican |
 | `engine/` | Mezcla, consola, secuenciador, metrónomo, reproducción, tocar en vivo, micrófono | Reglas de edición |
+| `hearing/` | Lo que se sabe de una grabación al oírla | Cambiar el proyecto: solo propone |
 | `files/` | Sesión, migraciones, WAV, decodificar, picos, exportar | Nada de tiempo real |
 | `studio/` | Une todo: transporte, grabación, estado para la interfaz | Cálculo de audio |
 

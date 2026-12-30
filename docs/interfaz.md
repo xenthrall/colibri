@@ -82,8 +82,14 @@ La música ocupa la pantalla; los controles, lo mínimo:
   claves se eligen en la configuración (`studio.openSettings("assistant")`). «Cambiar mi
   canción» solo aparece si ya hay música. Un cambio (`ChangeCard`) se compara con «Antes» y
   «Después» sin detener la canción.
-- **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Cada
-  opción tiene también su atajo.
+- **Menú del clip** (`ClipMenu`, clic derecho): lo que se puede hacer con él. Las de
+  siempre tienen también su atajo.
+- **Tempo y tono de una grabación** (`FitDialog`, desde el menú de un clip de audio): lo que
+  se detectó, sobre la onda. Se corrige con ½ y ×2, arrastrando el compás 1 o moviéndolo un
+  tiempo, y se oye con el metrónomo. Nada cambia hasta «Usar en el proyecto».
+- **Pasar a notas de piano** (`NotesDialog`, en el mismo menú): las notas que se oyeron, sobre
+  la onda. Se piden más o menos, se ajustan al ritmo y se comparan con la grabación, que sigue
+  en el mismo lugar al cambiar. «Crear pista de piano» las agrega y abre el piano roll.
 - **Tomas** (`TakeRows`): una fila por toma debajo de su pista, que se abre y se cierra
   desde la cabecera. Arrastrar sobre una elige ese trozo; un clic, la parte hasta donde algo
   empieza o termina (`partAt`, en `takes.ts`); Enter, la parte donde está el cursor. No usa

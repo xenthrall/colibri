@@ -1,6 +1,8 @@
 //! Patterns, their clips and the instruments that play them. Everything in
 //! ticks.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use super::Step;
@@ -57,6 +59,58 @@ pub fn add_track(project: &mut Project, new: NewInstrument, name: String, patter
     if kind != PatternKind::Drums || !has_one {
         add(project, kind, pattern);
     }
+}
+
+/// `notes` say their place in the song.
+pub fn add_piano_notes(
+    project: &mut Project,
+    name: String,
+    pattern_name: &str,
+    notes: &[Note],
+) -> Result<()> {
+    /// The longest pattern.
+    const BARS: u64 = 8;
+    let first = notes.iter().map(|note| note.start).min();
+    let bar = project.tempo.ticks_per_bar();
+    let first = first.ok_or(Error::NoNotes)? / bar * bar;
+    let mut parts: BTreeMap<u64, Vec<Note>> = BTreeMap::new();
+    for &note in notes {
+        let part = (note.start - first) / (BARS * bar);
+        parts.entry(part).or_default().push(note);
+    }
+
+    let track = project.add_instrument_track(name, NewInstrument::Piano.instrument());
+    for ((part, mut notes), number) in parts.into_iter().zip(1..) {
+        let start = first + part * BARS * bar;
+        for note in &mut notes {
+            note.start -= start;
+        }
+        let last = notes.iter().map(|note| note.start).max().unwrap_or(0);
+        let bars = (last / bar + 1).next_power_of_two();
+        let length = bars * bar;
+        for note in &mut notes {
+            note.length = note.length.min(length - note.start);
+        }
+
+        let pattern = project.next_pattern_id();
+        add(
+            project,
+            PatternKind::Melody,
+            format!("{pattern_name} {number}"),
+        );
+        let written = project.pattern_mut(pattern)?;
+        written.bars = bars as u32;
+        written.set_notes(&notes)?;
+        let clip = PatternClip {
+            id: project.next_clip_id(),
+            pattern,
+            start,
+            offset: 0,
+            length,
+        };
+        project.track_mut(track)?.pattern_clips_mut()?.push(clip);
+    }
+    Ok(())
 }
 
 pub fn add(project: &mut Project, kind: PatternKind, name: String) {

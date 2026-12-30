@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use super::Studio;
 use super::state::PlayedNotes;
+use super::{Preview, Studio};
 use crate::engine::keyboard::Keyboard;
 use crate::engine::keys::{KeyEvent, Sound};
 use crate::model::edit::Edit;
@@ -288,7 +288,7 @@ impl Studio {
         let plan = self.pattern_plan(track, pattern)?;
         let count_in = self.settings.count_in.then(|| self.metronome());
         self.start_player_after(plan, 0, count_in.transpose()?)?;
-        self.previewing = Some((track, pattern));
+        self.previewing = Some(Preview::Pattern(track, pattern));
         Ok(())
     }
 

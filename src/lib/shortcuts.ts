@@ -23,7 +23,9 @@ function handleShortcut(event: KeyboardEvent) {
     return;
   }
   // What is behind a window waits.
-  if (studio.settingsSection || studio.exporting || event.altKey || isTyping(event.target)) return;
+  if (studio.settingsSection || studio.exporting) return;
+  if (studio.fitting !== null || studio.transcribing !== null) return;
+  if (event.altKey || isTyping(event.target)) return;
   if (keyboard.handleDown(event)) return;
   const action = actionFor(event);
   if (!action) return;

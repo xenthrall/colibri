@@ -1,8 +1,10 @@
 <!-- What can be done with a clip, where it was clicked. -->
 <script lang="ts">
   import { tick } from "svelte";
+  import AudioWaveform from "@lucide/svelte/icons/audio-waveform";
   import Copy from "@lucide/svelte/icons/copy";
   import PencilLine from "@lucide/svelte/icons/pencil-line";
+  import Piano from "@lucide/svelte/icons/piano";
   import Scissors from "@lucide/svelte/icons/scissors";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import MenuItem from "$lib/components/ui/MenuItem.svelte";
@@ -76,6 +78,15 @@
     {const { track, pattern } = $derived(selection)}
     <MenuItem onclick={() => choose(() => studio.openEditor(track.id, pattern.id))}>
       <PencilLine size={16} /> {t.timeline.editPattern[pattern.kind]}
+    </MenuItem>
+    <hr class="my-1.5 border-line" />
+  {:else if selection?.type === "audio"}
+    {const { clip } = $derived(selection)}
+    <MenuItem disabled={blocked} onclick={() => choose(() => (studio.fitting = clip.id))}>
+      <AudioWaveform size={16} /> {t.timeline.fitTempo}
+    </MenuItem>
+    <MenuItem disabled={blocked} onclick={() => choose(() => (studio.transcribing = clip.id))}>
+      <Piano size={16} /> {t.timeline.toPiano}
     </MenuItem>
     <hr class="my-1.5 border-line" />
   {/if}

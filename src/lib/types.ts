@@ -242,6 +242,14 @@ export interface Singing {
   notes: { start: number; length: number; pitch: number }[];
 }
 
+/** What is known of a recording by hearing it. */
+export interface Heard {
+  centiBpm: number;
+  /** Sample where its first bar begins. */
+  start: number;
+  key: Key;
+}
+
 /** What each starting point contains. */
 export interface Presets {
   voice: Record<VoicePreset, VoiceChange>;
@@ -512,7 +520,7 @@ export interface StudioState {
   answer: number;
 }
 
-export type Transport = "stopped" | "playing" | "pattern" | "countIn" | "recording";
+export type Transport = "stopped" | "playing" | "pattern" | "source" | "countIn" | "recording";
 
 export interface LiveTake {
   track: number;
@@ -541,6 +549,8 @@ export interface Status {
   countdown: number | null;
   /** The pattern that is being heard alone. */
   pattern: PatternStatus | null;
+  /** Sample that is heard of a source alone. */
+  sourcePosition: number | null;
   level: number;
   clipped: boolean;
   take: LiveTake | null;
@@ -629,6 +639,8 @@ export type Edit =
   | { type: "setPan"; track: number; pan: number }
   | { type: "setMuted"; track: number; muted: boolean }
   | { type: "setSoloed"; track: number; soloed: boolean }
+  | { type: "addPianoNotes"; name: string; pattern: string; notes: Note[] }
+  | { type: "fitTempo"; clip: number; centiBpm: number; firstBar: number; key: Key | null }
   | { type: "moveClip"; clip: number; track: number; timelineStart: number }
   | { type: "trimStart"; clip: number; to: number }
   | { type: "trimEnd"; clip: number; to: number }

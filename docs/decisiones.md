@@ -86,6 +86,16 @@ Por qué las cosas son como son. Si cambias una, cambia también esta lista.
   Espacio y R funcionan siempre.
 - **Las teclas van por su lugar, no por su letra**: el dibujo del piano se conserva en
   cualquier idioma del teclado.
+- **El tempo de una grabación se propone, no se aplica.** La mitad y el doble suenan igual de
+  bien para una cuenta: en las pruebas, una canción de 144 sale como 72. Por eso ½ y ×2 están a
+  la vista y se escucha con metrónomo antes de aceptar.
+- **Una grabación se oye sin internet**: no sale del computador. Para el tempo y el tono
+  basta con cuentas.
+- **Las notas las encuentra una red, Basic Pitch.** Hacerlo con cuentas se probó y acertaba
+  bastante menos con un piano distinto al nuestro. Pesa 230 KB, es libre (Apache 2.0) y corre
+  con `rten`, que es solo Rust: no hay que instalar nada más.
+- **Las notas quedan donde se tocaron.** Ajustarlas al ritmo es opcional, porque solo sirve si
+  el tempo del proyecto es el de la grabación.
 
 ## Mezcla
 

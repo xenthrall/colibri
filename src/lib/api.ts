@@ -16,8 +16,10 @@ import type {
   Exported,
   ExportFormat,
   ExportPart,
+  Heard,
   InputDevice,
   KeyEvent,
+  Note,
   Presets,
   Progress,
   Provider,
@@ -67,6 +69,16 @@ export const redo = (): Changed => invoke("redo");
 export const play = (): Changed => invoke("play");
 export const playPattern = (track: number, pattern: number): Changed =>
   invoke("play_pattern", { track, pattern });
+/** The source of a clip from one of its samples, with the clicks of a tempo. */
+export const playWithClicks = (
+  clip: number,
+  centiBpm: number,
+  firstBar: number,
+  from: number,
+): Changed => invoke("play_with_clicks", { clip, centiBpm, firstBar, from });
+/** A clip alone from a place of the song or, instead, notes heard in it. */
+export const playHeard = (clip: number, notes: Note[] | null, from: number): Changed =>
+  invoke("play_heard", { clip, notes, from });
 /** What happened on the keyboard since the last call, in order. */
 export const playKeys = (track: number, events: KeyEvent[]): Promise<void> =>
   invoke("play_keys", { track, events });
@@ -125,6 +137,12 @@ export async function livePeaks(): Promise<Int16Array> {
 
 /** The notes that were sung in a recording. */
 export const singing = (source: string): Promise<Singing> => invoke("singing", { source });
+/** The tempo, the first bar and the key of a recording, if it has a rhythm. */
+export const hear = (source: string): Promise<Heard | null> => invoke("hear", { source });
+/** The notes of a clip, in ticks of the song. `amount`, from 0 to 1, is how
+ *  many, and `grid` corrects their rhythm, in ticks. */
+export const heardNotes = (clip: number, amount: number, grid: number | null): Promise<Note[]> =>
+  invoke("heard_notes", { clip, amount, grid });
 export const presets = (): Promise<Presets> => invoke("presets");
 
 /** Decibels at `points` frequencies, from 20 Hz to 20 kHz, equally spaced for

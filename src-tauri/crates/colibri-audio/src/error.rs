@@ -47,6 +47,9 @@ pub enum Error {
     // Files.
     NotAudio,
     NothingToExport,
+    /// The model that hears notes did not work.
+    NotesNotHeard,
+    NoNotes,
     /// Music written as text, by a demo or by the assistant. `detail` is for
     /// who wrote it.
     WrongNotation {

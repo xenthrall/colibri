@@ -5,6 +5,8 @@
   import { assistant } from "$lib/assistant.svelte";
   import AssistantPanel from "$lib/components/assistant/AssistantPanel.svelte";
   import ExportDialog from "$lib/components/shell/ExportDialog.svelte";
+  import FitDialog from "$lib/components/timeline/FitDialog.svelte";
+  import NotesDialog from "$lib/components/timeline/NotesDialog.svelte";
   import Panel from "$lib/components/shell/Panel.svelte";
   import PanelWindow from "$lib/components/shell/PanelWindow.svelte";
   import SettingsDialog from "$lib/components/settings/SettingsDialog.svelte";
@@ -105,6 +107,10 @@
     <SettingsDialog settings={studio.settings} section={studio.settingsSection} />
   {:else if studio.exporting && studio.project}
     <ExportDialog project={studio.project} asked={studio.exporting} />
+  {:else if studio.fitting !== null && studio.project && studio.selection?.type === "audio"}
+    <FitDialog project={studio.project} clip={studio.selection.clip} />
+  {:else if studio.transcribing !== null && studio.project && studio.selection?.type === "audio"}
+    <NotesDialog project={studio.project} clip={studio.selection.clip} />
   {:else}
     <Toasts />
   {/if}

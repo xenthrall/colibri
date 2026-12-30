@@ -71,6 +71,11 @@ Todo cambio es una variante de `Edit` (`model/edit/mod.rs`); el trabajo está en
 el archivo de cada tema.
 
 - `apply` puede dejar el proyecto a medias si falla: siempre se aplica a una copia.
+- `FitTempo` le da a la canción el tempo y el tono de una grabación y pone un compás donde
+  empieza uno en ella. Mueve todos los audios y las tomas lo mismo, para que una voz grabada
+  encima siga en su lugar. Los patrones no se mueven: van en ticks.
+- `AddPianoNotes` recibe notas en ticks de la canción y crea un piano con ellas, en patrones
+  de hasta 8 compases que empiezan donde empieza un compás. Donde no hay notas no hay patrón.
 - `merge_key` junta en un solo paso de deshacer los movimientos seguidos de un
   mismo control.
 - `allowed_while_recording` lista lo permitido mientras se graba.

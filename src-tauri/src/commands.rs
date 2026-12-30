@@ -13,11 +13,13 @@ use colibri_audio::engine::keys::KeyEvent;
 use colibri_audio::files::decode;
 use colibri_audio::files::export::{self, Format};
 use colibri_audio::files::session::{self, Session};
+use colibri_audio::hearing::Heard;
+use colibri_audio::instruments::piano;
 use colibri_audio::model::edit::Edit;
 use colibri_audio::model::effects::Equalizer;
-use colibri_audio::model::pattern::PatternId;
+use colibri_audio::model::pattern::{Note, PatternId};
 use colibri_audio::model::presets::Presets;
-use colibri_audio::model::project::TrackId;
+use colibri_audio::model::project::{ClipId, TrackId};
 use colibri_audio::settings::Changes;
 use colibri_audio::studio::{RecordingNames, Singing, State as StudioState, Status, Studio};
 use colibri_audio::{Action, Error, FailedImport, Result};
@@ -93,6 +95,29 @@ pub fn singing(app: State<'_, App>, source: String) -> Result<Singing> {
     // The studio is free again before the slow part.
     let sung = app.studio().sung(&source)?;
     Ok(sung.singing())
+}
+
+/// The tempo, the first bar and the key of a recording, if it has a rhythm.
+#[tauri::command(async)]
+pub fn hear(app: State<'_, App>, source: String) -> Result<Option<Heard>> {
+    // The studio is free again before the slow part.
+    let heeded = app.studio().heeded(&source)?;
+    Ok(heeded.hear())
+}
+
+/// The notes of a clip, in ticks of the song. See [`Written::notes`].
+///
+/// [`Written::notes`]: colibri_audio::studio::Written::notes
+#[tauri::command(async)]
+pub fn heard_notes(
+    app: State<'_, App>,
+    clip: ClipId,
+    amount: f32,
+    grid: Option<u64>,
+) -> Result<Vec<Note>> {
+    // The studio is free again before the slow part.
+    let written = app.studio().written(clip)?;
+    written.notes(amount, grid)
 }
 
 #[tauri::command]
@@ -367,6 +392,33 @@ pub fn play_pattern(
     pattern: PatternId,
 ) -> Result<StudioState> {
     app.change(|studio| studio.play_pattern(track, pattern))
+}
+
+/// Plays the source of a clip from a sample, with the clicks of a tempo.
+#[tauri::command(async)]
+pub fn play_with_clicks(
+    app: State<'_, App>,
+    clip: ClipId,
+    centi_bpm: u32,
+    first_bar: u64,
+    from: u64,
+) -> Result<StudioState> {
+    app.change(|studio| studio.play_with_clicks(clip, centi_bpm, first_bar, from))
+}
+
+/// Plays a clip alone from a place of the song or, instead, some notes heard in
+/// it.
+#[tauri::command(async)]
+pub fn play_heard(
+    app: State<'_, App>,
+    clip: ClipId,
+    notes: Option<Vec<Note>>,
+    from: u64,
+) -> Result<StudioState> {
+    if notes.is_some() {
+        piano::prepare();
+    }
+    app.change(|studio| studio.play_heard(clip, notes, from))
 }
 
 /// Everything that happened on the keyboard since the last call, in order.

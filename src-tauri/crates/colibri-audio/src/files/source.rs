@@ -8,6 +8,7 @@ use crate::engine::cleaning::Listened;
 use crate::engine::resample::resample;
 use crate::engine::voice::Analysis;
 use crate::files::peaks::PeakPyramid;
+use crate::hearing::notes::Sounding;
 use crate::{Result, files::wav};
 
 /// Loaded audio by file name. `Arc` lets the playback thread share the samples
@@ -24,6 +25,8 @@ pub struct Source {
     analysis: OnceLock<Analysis>,
     /// Only needed to clean it.
     listened: OnceLock<Listened>,
+    /// Only needed to find its notes.
+    sounding: OnceLock<Result<Sounding>>,
 }
 
 impl Source {
@@ -36,6 +39,7 @@ impl Source {
             peaks,
             analysis: OnceLock::new(),
             listened: OnceLock::new(),
+            sounding: OnceLock::new(),
         }
     }
 
@@ -68,14 +72,23 @@ impl Source {
     /// The first time it takes a moment: about a second for every few minutes
     /// of recording. Whoever asks meanwhile waits for the same one.
     pub fn analysis(&self) -> &Analysis {
-        self.analysis.get_or_init(|| {
-            let mono: Vec<f32> = self
-                .samples
-                .chunks_exact(self.channels)
-                .map(|frame| frame.iter().sum::<f32>() / self.channels as f32)
-                .collect();
-            Analysis::new(&mono, self.sample_rate)
-        })
+        self.analysis
+            .get_or_init(|| Analysis::new(&self.mono(), self.sample_rate))
+    }
+
+    fn mono(&self) -> Vec<f32> {
+        self.samples
+            .chunks_exact(self.channels)
+            .map(|frame| frame.iter().sum::<f32>() / self.channels as f32)
+            .collect()
+    }
+
+    /// Slow only the first time, as [`Self::analysis`].
+    pub fn sounding(&self) -> Result<&Sounding> {
+        self.sounding
+            .get_or_init(|| Sounding::new(self.mono(), self.sample_rate))
+            .as_ref()
+            .map_err(Clone::clone)
     }
 
     /// Slow only the first time, as [`Self::analysis`].

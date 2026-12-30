@@ -5,7 +5,7 @@
 
 mod audio_clips;
 mod clips;
-mod patterns;
+pub mod patterns;
 pub(crate) mod takes;
 mod tracks;
 
@@ -56,6 +56,16 @@ pub enum Edit {
     SetKey {
         key: Option<Key>,
     },
+    /// Gives the song the tempo and the key of a recording, and puts a bar where
+    /// one begins in it. Every recording moves the same, so what was recorded
+    /// over it stays with it.
+    FitTempo {
+        clip: ClipId,
+        centi_bpm: u32,
+        /// Sample of the source of the clip where a bar begins.
+        first_bar: u64,
+        key: Option<Key>,
+    },
     SetLoop {
         #[serde(rename = "loop")]
         region: LoopRegion,
@@ -71,6 +81,14 @@ pub enum Edit {
         name: String,
         /// Name of the pattern.
         pattern: String,
+    },
+    /// A piano that plays these notes, whose places are ticks of the song. They
+    /// are written in as many patterns as they need.
+    AddPianoNotes {
+        name: String,
+        /// Name of the patterns. Each one also gets its number.
+        pattern: String,
+        notes: Vec<Note>,
     },
     DeleteTrack {
         track: TrackId,
@@ -436,6 +454,17 @@ impl Edit {
                 key.map_or(Ok(()), Key::check)?;
                 project.key = key;
             }
+            Edit::FitTempo {
+                clip,
+                centi_bpm,
+                first_bar,
+                key,
+            } => {
+                key.map_or(Ok(()), Key::check)?;
+                project.key = key;
+                project.tempo = project.tempo.with_bpm(centi_bpm);
+                audio_clips::put_on_a_bar(project, clip, first_bar)?;
+            }
             Edit::SetLoop { region } => {
                 if region.end < region.start + LoopRegion::MIN_LENGTH {
                     return Err(Error::LoopTooShort);
@@ -453,6 +482,14 @@ impl Edit {
             } => {
                 let (name, pattern) = (clean_name(name)?, clean_name(pattern)?);
                 patterns::add_track(project, instrument, name, pattern);
+            }
+            Edit::AddPianoNotes {
+                ref name,
+                ref pattern,
+                ref notes,
+            } => {
+                let (name, pattern) = (clean_name(name)?, clean_name(pattern)?);
+                patterns::add_piano_notes(project, name, &pattern, notes)?;
             }
             Edit::DeleteTrack { track } => {
                 project.track(track)?;
@@ -647,6 +684,8 @@ mod tests {
     use super::*;
     use crate::engine::mix::Mix;
     use crate::engine::note_part::Voices;
+    use crate::model::key::Scale;
+    use crate::model::tempo::TICKS_PER_QUARTER;
     use crate::testing;
 
     fn render(project: &Project) -> Vec<f32> {
@@ -809,6 +848,93 @@ mod tests {
 
         assert_eq!(result, Err(Error::UnknownTrack));
         assert_eq!(project, testing::project());
+    }
+
+    #[test]
+    fn a_recording_is_put_on_the_bars_with_what_was_recorded_over_it() {
+        let key = Some(Key {
+            root: 9,
+            scale: Scale::Minor,
+        });
+        let fit = |first_bar| Edit::FitTempo {
+            clip: 2,
+            centi_bpm: 12_000,
+            first_bar,
+            key,
+        };
+        // A bar lasts 2 seconds. Clip 2 begins at 100, 50 samples inside its
+        // source, so this first bar is a little after a line, or before it.
+        let bar = 2 * u64::from(testing::RATE);
+        for (first_bar, moved) in [(150, bar - 200), (bar - 60, 10), (bar - 40, bar - 10)] {
+            let project = edited(&[fit(first_bar)]);
+            assert_eq!((project.tempo.centi_bpm, project.key), (12_000, key));
+            let starts: Vec<_> = project
+                .audio_clips()
+                .map(|clip| clip.timeline_start)
+                .collect();
+            assert_eq!(starts, [moved, 100 + moved], "{first_bar}");
+            assert_eq!((starts[1] + first_bar - 50) % bar, 0);
+        }
+
+        let missing = Edit::FitTempo {
+            clip: 9,
+            centi_bpm: 12_000,
+            first_bar: 0,
+            key,
+        };
+        let result = missing.apply(&mut testing::project(), &testing::sources());
+        assert_eq!(result, Err(Error::UnknownClip));
+    }
+
+    #[test]
+    fn the_notes_of_a_recording_are_written_where_they_sound() {
+        let bar = 4 * TICKS_PER_QUARTER;
+        let note = |start, length, pitch| Note {
+            start,
+            length,
+            pitch,
+            velocity: 90,
+        };
+        let add = |notes| Edit::AddPianoNotes {
+            name: "Piano".into(),
+            pattern: "Oído".into(),
+            notes,
+        };
+        // From the third bar to the eleventh, and one much later: eight
+        // bars without notes get no pattern.
+        let notes = vec![
+            note(2 * bar + 100, 500, 60),
+            note(10 * bar - 50, 900, 64),
+            note(10 * bar + 7, 300, 67),
+            note(30 * bar, 960, 72),
+        ];
+        let project = edited(&[add(notes)]);
+        let track = project.tracks.last().unwrap();
+        let clips: Vec<_> = project
+            .pattern_clips()
+            .map(|clip| (clip.start / bar, clip.length / bar))
+            .collect();
+        assert_eq!(clips, [(2, 8), (10, 1), (26, 8)]);
+
+        let mut written = Vec::new();
+        for (clip, name) in project.pattern_clips().zip(["Oído 1", "Oído 2", "Oído 3"]) {
+            let pattern = project.pattern(clip.pattern).unwrap();
+            assert_eq!(pattern.name, name);
+            track.check_plays(pattern.kind).unwrap();
+            let notes = pattern.notes.iter();
+            written.extend(notes.map(|note| (clip.start + note.start, note.length, note.pitch)));
+        }
+        // The second one ends with its pattern.
+        let expected = [
+            (2 * bar + 100, 500, 60),
+            (10 * bar - 50, 50, 64),
+            (10 * bar + 7, 300, 67),
+            (30 * bar, 960, 72),
+        ];
+        assert_eq!(written, expected);
+
+        let empty = add(Vec::new()).apply(&mut testing::project(), &testing::sources());
+        assert_eq!(empty, Err(Error::NoNotes));
     }
 
     #[test]

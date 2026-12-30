@@ -49,6 +49,8 @@ Las pruebas no necesitan tarjeta de sonido y van en el mismo archivo que el cód
 | Afinar la voz: notas, vibrato, tonalidad | `engine/tuning.rs` |
 | Cambiar la voz: tono, timbre, volumen, consonantes | `engine/voice.rs` |
 | Coros: notas de cada uno, lados, consonantes | `engine/choir.rs` |
+| Tempo, compás y tono de una grabación | `hearing/mod.rs` |
+| Notas de una grabación | `hearing/notes.rs`, `studio/mod.rs` |
 | Volumen, paneo, fundidos | `engine/mix.rs` |
 | Eco y reverb sobre ediciones y bucles, final de la canción | `engine/sequencer.rs` |
 | Cada efecto: lo que dice, y su dibujo | `effects/` |
@@ -91,6 +93,9 @@ corregir en `tidy.rs`. Tiene un costo, en la cuenta de la clave.
 
 - Tocar: si se siente inmediato, y cuántas teclas a la vez admite el teclado.
 - Exportar: elegir el archivo en la ventana del sistema y abrirlo en otro programa.
+- Tempo y tono de canciones de verdad: `cargo run -p colibri-audio --example escuchar --
+  cancion.mp3` dice lo que detecta, y en la app se oye con el metrónomo.
+- Notas de un piano de verdad: compararlas de oído en su ventana.
 - Cómo suena: baterías, piano, guitarra, sintetizador, efectos, metrónomo, chasquidos.
 - Micrófono real, monitoreo y desconectarlo mientras se graba.
 - Diálogos de archivos y arrastrar archivos a la ventana.

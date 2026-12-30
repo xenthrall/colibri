@@ -26,16 +26,21 @@ pub use crate::engine::tuning::Singing;
 use crate::files::peaks;
 use crate::files::session::{Imported, Session, write_json};
 use crate::files::source::Source;
+use crate::hearing::{Heard, hear};
 use crate::instruments::{drum_kit, guitar, piano};
 use crate::model::composer::Composer;
-use crate::model::edit::{Edit, NewInstrument, takes};
+use crate::model::edit::{Edit, NewInstrument, patterns, takes};
 use crate::model::effects::Equalizer;
 use crate::model::guitar::GuitarPreset;
 use crate::model::key::Key;
-use crate::model::pattern::PatternId;
-use crate::model::project::{Project, TrackId};
+use crate::model::pattern::{Note, PatternId};
+use crate::model::project::{Clip, ClipId, Project, TrackId};
+use crate::model::tempo::{Clock, Tempo};
 use crate::settings::{Changes, Settings};
 use crate::{Error, Notice, Result};
+
+/// For the notes heard in a recording.
+const USUAL_VELOCITY: f32 = 85.0;
 
 pub struct Studio {
     settings_file: PathBuf,
@@ -44,8 +49,8 @@ pub struct Studio {
     /// How the project was left when a base was added to it.
     with_base: Option<Project>,
     player: Option<Player>,
-    /// The pattern the player is repeating, instead of the song.
-    previewing: Option<(TrackId, PatternId)>,
+    /// What the player is playing, instead of the song.
+    previewing: Option<Preview>,
     /// The track that can be played live, with its own way to the sound card.
     keyboard: Option<(TrackId, Keyboard)>,
     /// What is being recorded from the keyboard.
@@ -65,6 +70,15 @@ pub struct Studio {
     answers: u64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Preview {
+    /// It repeats.
+    Pattern(TrackId, PatternId),
+    /// A recording, or what was heard in it. When the player is in 0, the
+    /// recording would be in `from`.
+    Recording { from: i64 },
+}
+
 /// See [`Studio::voice_work`].
 pub struct VoiceWork {
     recordings: Vec<Arc<Source>>,
@@ -77,6 +91,75 @@ impl VoiceWork {
         for recording in self.recordings {
             recording.prepare(self.cleaned, self.moved);
         }
+    }
+}
+
+/// A recording whose tempo is wanted. It does not need the studio either.
+pub struct Heeded {
+    recording: Arc<Source>,
+    signature: Tempo,
+}
+
+impl Heeded {
+    pub fn hear(&self) -> Option<Heard> {
+        hear(&self.recording, self.signature)
+    }
+}
+
+/// A song with only this clip, as it was recorded.
+fn alone(project: &Project, clip: Clip) -> Result<Project> {
+    let mut alone = Project::new(String::new(), project.sample_rate);
+    alone.tempo = project.tempo;
+    let track = alone.add_track(String::new());
+    alone.track_mut(track)?.audio_clips_mut()?.push(clip);
+    Ok(alone)
+}
+
+/// A clip whose notes are wanted, to write them. It does not need the studio
+/// either.
+pub struct Written {
+    recording: Arc<Source>,
+    clip: Clip,
+    clock: Clock,
+}
+
+impl Written {
+    /// Where each note goes in the song. `amount`, from 0 to 1, is how many of
+    /// them, and `grid` corrects their rhythm, in ticks.
+    pub fn notes(&self, amount: f32, grid: Option<u64>) -> Result<Vec<Note>> {
+        let heard = self.recording.sounding()?.notes(amount);
+        let (from, to) = (self.clip.source_start, self.clip.source_end());
+        let heard: Vec<_> = heard
+            .into_iter()
+            .filter(|note| (from..to).contains(&note.start))
+            .collect();
+        // What the model calls strong depends on the recording.
+        let mut strengths: Vec<f32> = heard.iter().map(|note| note.strength).collect();
+        strengths.sort_by(f32::total_cmp);
+        let usual = strengths
+            .get(strengths.len() / 2)
+            .map_or(1.0, |usual| *usual);
+
+        let grid = grid.unwrap_or(1).max(1);
+        let place = |sample: u64| {
+            let tick = self.clock.ticks(self.clip.timeline_start + sample - from);
+            (tick + grid / 2) / grid * grid
+        };
+        let notes = heard.into_iter().map(|note| {
+            let start = place(note.start);
+            let end = place((note.start + note.length).min(to));
+            Note {
+                start,
+                length: end.saturating_sub(start).max(grid),
+                pitch: note.pitch,
+                velocity: (USUAL_VELOCITY * note.strength / usual).clamp(35.0, 120.0) as u8,
+            }
+        });
+        let mut notes: Vec<Note> = notes.collect();
+        // With a grid, two of them can fall in the same place.
+        notes.sort_by_key(|note| (note.start, note.pitch));
+        notes.dedup_by_key(|note| (note.start, note.pitch));
+        Ok(notes)
     }
 }
 
@@ -157,8 +240,11 @@ impl Studio {
             None => Transport::Stopped,
             Some(_) if self.is_recording() && offset < 0 => Transport::CountIn,
             Some(_) if self.is_recording() => Transport::Recording,
-            Some(_) if self.previewing.is_some() => Transport::Pattern,
-            Some(_) => Transport::Playing,
+            Some(_) => match self.previewing {
+                Some(Preview::Pattern(..)) => Transport::Pattern,
+                Some(Preview::Recording { .. }) => Transport::Source,
+                None => Transport::Playing,
+            },
         };
         let countdown = (transport == Transport::CountIn).then(|| self.beats_in(offset));
         let frames = reading.as_ref().map_or(0, |reading| reading.frames);
@@ -172,6 +258,7 @@ impl Studio {
             position: self.current_position(),
             countdown,
             pattern: self.pattern_status(),
+            source_position: self.source_position(),
             level,
             clipped,
             take,
@@ -193,7 +280,9 @@ impl Studio {
     }
 
     fn pattern_status(&self) -> Option<PatternStatus> {
-        let (track, pattern) = self.previewing?;
+        let Some(Preview::Pattern(track, pattern)) = self.previewing else {
+            return None;
+        };
         let project = self.session.as_ref()?.project();
         let length = project.pattern(pattern).ok()?.length(project.tempo);
         let position = self.player.as_ref()?.position();
@@ -202,6 +291,15 @@ impl Studio {
             pattern,
             tick: project.clock().ticks(position) % length,
         })
+    }
+
+    fn source_position(&self) -> Option<u64> {
+        match (self.previewing, &self.player) {
+            (Some(Preview::Recording { from }), Some(player)) => {
+                Some(player.position().saturating_add_signed(from))
+            }
+            _ => None,
+        }
     }
 
     /// Bytes of the peaks recorded since the last call.
@@ -221,6 +319,22 @@ impl Studio {
         Ok(Sung {
             recording: Arc::clone(self.source(source)?),
             key: project.key,
+        })
+    }
+
+    pub fn written(&self, clip: ClipId) -> Result<Written> {
+        let clip = self.audio_clip(clip)?.clone();
+        Ok(Written {
+            recording: Arc::clone(self.source(&clip.source)?),
+            clip,
+            clock: self.session()?.project().clock(),
+        })
+    }
+
+    pub fn heeded(&self, source: &str) -> Result<Heeded> {
+        Ok(Heeded {
+            recording: Arc::clone(self.source(source)?),
+            signature: self.session()?.project().tempo,
         })
     }
 
@@ -342,6 +456,7 @@ impl Studio {
                 instrument: NewInstrument::Piano,
                 ..
             }
+            | Edit::AddPianoNotes { .. }
             | Edit::SetPianoPreset { .. } => piano::prepare(),
             Edit::AddInstrumentTrack {
                 instrument: NewInstrument::Guitar | NewInstrument::Chords,
@@ -475,7 +590,9 @@ impl Studio {
             return;
         }
         let plan = match self.previewing {
-            Some((track, pattern)) => self.pattern_plan(track, pattern),
+            Some(Preview::Pattern(track, pattern)) => self.pattern_plan(track, pattern),
+            // It is asked for again with each change.
+            Some(Preview::Recording { .. }) => return self.silence(),
             None => self.song_plan(self.take.is_some()),
         };
         match (plan, &mut self.player) {
@@ -572,14 +689,95 @@ impl Studio {
         if self.take.is_some() {
             return Err(Error::RecordingBlocksPatterns);
         }
-        let was_playing = self.previewing == Some((track, pattern));
+        let was_playing = self.previewing == Some(Preview::Pattern(track, pattern));
         self.pause()?;
         if !was_playing {
             let plan = self.pattern_plan(track, pattern)?;
             self.start_player(plan, 0)?;
-            self.previewing = Some((track, pattern));
+            self.previewing = Some(Preview::Pattern(track, pattern));
         }
         Ok(())
+    }
+
+    /// Plays the source of a clip from one of its samples, with clicks as if its
+    /// tempo were this one and a bar began in `first_bar`.
+    pub fn play_with_clicks(
+        &mut self,
+        clip: ClipId,
+        centi_bpm: u32,
+        first_bar: u64,
+        from: u64,
+    ) -> Result<()> {
+        if self.is_recording() {
+            return Err(Error::RecordingBlocksEditing);
+        }
+        let (plan, start) = self.clicks_plan(clip, centi_bpm, first_bar)?;
+        self.pause()?;
+        self.start_player(plan, from.saturating_sub(start))?;
+        self.previewing = Some(Preview::Recording {
+            from: start.cast_signed(),
+        });
+        Ok(())
+    }
+
+    /// Also says in which sample of the source it begins.
+    fn clicks_plan(&self, clip: ClipId, centi_bpm: u32, first_bar: u64) -> Result<(Plan, u64)> {
+        let mut project = self.session()?.project().clone();
+        project.tempo = project.tempo.with_bpm(centi_bpm);
+        let mut clip = self.audio_clip(clip)?.clone();
+        let frames = self.source(&clip.source)?.frames();
+
+        // The song begins in the first bar that fits in the recording.
+        let clock = project.clock();
+        let first_bar = first_bar.min(frames);
+        let bars = clock.ticks(first_bar) / clock.tempo.ticks_per_bar();
+        let start = first_bar.saturating_sub(clock.samples(bars * clock.tempo.ticks_per_bar()));
+        clip.timeline_start = 0;
+        clip.source_start = start;
+        clip.length = frames.saturating_sub(start);
+        (clip.fade_in, clip.fade_out) = Default::default();
+        // Alone and as it was recorded.
+        let alone = alone(&project, clip)?;
+
+        let metronome = Metronome {
+            clock,
+            gain: db_to_gain(self.settings.metronome_db),
+        };
+        let plan = Plan {
+            metronome: Some(metronome),
+            ..Plan::song(&alone, self.session()?.bank())
+        };
+        Ok((plan, start))
+    }
+
+    /// Plays a clip alone from a place of the song or, instead, the notes that
+    /// were heard in it.
+    pub fn play_heard(&mut self, clip: ClipId, notes: Option<Vec<Note>>, from: u64) -> Result<()> {
+        if self.is_recording() {
+            return Err(Error::RecordingBlocksEditing);
+        }
+        let project = self.session()?.project();
+        let clip = self.audio_clip(clip)?.clone();
+        let ahead = clip.source_start.cast_signed() - clip.timeline_start.cast_signed();
+        let alone = match notes {
+            None => alone(project, clip)?,
+            Some(notes) => {
+                let mut piano = Project::new(String::new(), project.sample_rate);
+                piano.tempo = project.tempo;
+                patterns::add_piano_notes(&mut piano, String::new(), "", &notes)?;
+                piano
+            }
+        };
+        let plan = Plan::song(&alone, self.session()?.bank());
+        self.pause()?;
+        self.start_player(plan, from)?;
+        self.previewing = Some(Preview::Recording { from: ahead });
+        Ok(())
+    }
+
+    fn audio_clip(&self, id: ClipId) -> Result<&Clip> {
+        let mut clips = self.session()?.project().audio_clips();
+        clips.find(|clip| clip.id == id).ok_or(Error::UnknownClip)
     }
 
     fn silence(&mut self) {
@@ -673,8 +871,11 @@ impl Studio {
             if let Err(error) = self.finish_played() {
                 self.notices.push(error.into());
             }
-            self.player = None;
-            self.position = self.return_to;
+            // The song did not move while something else was heard.
+            if self.previewing.is_none() {
+                self.position = self.return_to;
+            }
+            self.silence();
         }
     }
 
@@ -736,7 +937,10 @@ impl Studio {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::session;
+    use crate::files::wav::{self, Audio};
     use crate::model::edit::NewInstrument;
+    use crate::model::piano::PianoPreset;
     use crate::model::tempo::LoopRegion;
     use crate::testing;
 
@@ -761,6 +965,74 @@ mod tests {
         assert_eq!(studio.undo(), Err(Error::NoProject));
         assert_eq!(studio.status().transport, Transport::Stopped);
         assert!(studio.state().project.is_none());
+    }
+
+    #[test]
+    fn a_recording_is_heard_with_its_first_bar_on_a_click() {
+        let root = tempfile::tempdir().unwrap();
+        let mut studio = studio(root.path());
+        let file = root.path().join("base.wav");
+        let audio = Audio {
+            samples: vec![0.1; 480_000],
+            channels: 1,
+            sample_rate: 48_000,
+        };
+        wav::write(&file, &audio).unwrap();
+        let folder = studio.audio_folder().unwrap();
+        let imported = session::import_file(&file, &folder, 48_000).unwrap();
+        studio.add_import(&folder, imported, None, 0).unwrap();
+        let before = studio.project().unwrap().clone();
+        let clip = before.audio_clips().next().unwrap().id;
+
+        // A bar lasts 2 seconds: this one begins 1000 samples after the third.
+        let (plan, start) = studio.clicks_plan(clip, 12_000, 289_000).unwrap();
+        assert_eq!(start, 1_000);
+        assert_eq!(plan.mix.length(), 479_000);
+        assert!(plan.metronome.is_some());
+        assert_eq!(studio.project().unwrap(), &before);
+        let missing = studio.clicks_plan(99, 12_000, 0);
+        assert_eq!(missing.err(), Some(Error::UnknownClip));
+    }
+
+    #[test]
+    fn heard_notes_are_written_where_the_clip_plays_them() {
+        let source = {
+            let mut samples = vec![0.0; 240_000];
+            for (start, pitch) in [(48_000_u64, 60), (120_000, 67)] {
+                let tone = piano::Tone::new(PianoPreset::Concert.piano(), pitch, 0.7, 48_000);
+                for age in 0..tone.length(40_000).min(240_000 - start) {
+                    samples[(start + age) as usize] += tone.at(age, 40_000)[0];
+                }
+            }
+            Source::new(samples, 1, 48_000)
+        };
+        // It begins one second and a half inside the source, after the first
+        // note, and two seconds inside the song.
+        let clip = Clip {
+            id: 1,
+            source: "a.wav".into(),
+            timeline_start: 96_000,
+            source_start: 72_000,
+            length: 168_000,
+            fade_in: Default::default(),
+            fade_out: Default::default(),
+        };
+        let clock = Clock {
+            tempo: Tempo::default().with_bpm(12_000),
+            sample_rate: 48_000,
+        };
+        let written = Written {
+            recording: Arc::new(source),
+            clip,
+            clock,
+        };
+        // The second note sounds at 3 s of the song: 6 quarters.
+        let notes = written.notes(0.5, Some(240)).unwrap();
+        let places: Vec<_> = notes.iter().map(|note| (note.start, note.pitch)).collect();
+        assert_eq!(places, [(6 * 960, 67)]);
+        assert_eq!(notes[0].length % 240, 0);
+        let free = written.notes(0.5, None).unwrap();
+        assert!(free[0].start.abs_diff(6 * 960) < 100, "{free:?}");
     }
 
     #[test]

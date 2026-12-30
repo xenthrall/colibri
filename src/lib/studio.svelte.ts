@@ -20,6 +20,7 @@ import type {
   Levels,
   LiveTake,
   NewInstrument,
+  Note,
   PanelPlace,
   PanelWindow,
   Pattern,
@@ -135,6 +136,8 @@ class Studio {
   selectedClipId = $state<number | null>(null);
   /** The pattern that is being heard alone. */
   patternStatus = $state.raw<PatternStatus | null>(null);
+  /** Sample that is heard of a recording alone. */
+  sourcePosition = $state<number | null>(null);
   /** What is being recorded from the keyboard. */
   played = $state.raw<PlayedNotes | null>(null);
   /** What the pattern editor shows, or `null` if it is closed. */
@@ -145,6 +148,10 @@ class Studio {
   /** What is chosen when the export window opens. `null` while it is closed. */
   exporting = $state.raw<ExportPart | null>(null);
   exportFormat = $state<ExportFormat>("mp3Best");
+  /** The clip whose tempo is being looked for. `null` while its window is closed. */
+  fitting = $state<number | null>(null);
+  /** The same with the clip whose notes are being looked for. */
+  transcribing = $state<number | null>(null);
 
   private mixerOpen = $state(false);
   /** The panel that covers the tracks, if any. */
@@ -290,6 +297,7 @@ class Studio {
     this.transport = status.transport;
     this.countdown = status.countdown;
     this.patternStatus = status.pattern;
+    this.sourcePosition = status.sourcePosition;
     this.played = status.played;
     // The meter falls smoothly, so short peaks can be seen.
     this.level = Math.max(status.level, this.level * 0.88);
@@ -322,6 +330,8 @@ class Studio {
       this.wantedChannel = null;
       this.openTakes = [];
       this.exporting = null;
+      this.fitting = null;
+      this.transcribing = null;
       this.cursor = 0;
     } else {
       this.showNewTakes(state);
@@ -416,6 +426,16 @@ class Studio {
   edit = (edit: Edit) => this.run(() => api.edit(edit));
   undo = () => this.run(api.undo);
   redo = () => this.run(api.redo);
+
+  /** A recording alone, to compare it with the clicks of a tempo. */
+  playWithClicks = (clip: number, centiBpm: number, firstBar: number, from: number) =>
+    this.run(() => api.playWithClicks(clip, centiBpm, firstBar, from));
+  /** A clip alone or, instead, the notes that were heard in it. */
+  playHeard = (clip: number, notes: Note[] | null, from: number) =>
+    this.run(() => api.playHeard(clip, notes, from));
+  stopSource = async () => {
+    if (this.transport === "source") await this.run(api.stop);
+  };
 
   /** What the assistant wrote. */
   addBase = () => this.run(api.addBase);
@@ -635,6 +655,18 @@ class Studio {
     const track = this.project?.tracks.at(-1);
     const created = this.project?.patterns.find((pattern) => !before.has(pattern.id));
     if (track) this.openEditor(track.id, created?.id);
+  };
+
+  /** In a new track, which stays open. */
+  addPianoNotes = async (notes: Note[]) => {
+    const { piano } = t.names.instruments;
+    const edit: Edit = { type: "addPianoNotes", name: piano, pattern: piano, notes };
+    if (!(await this.editSlowly(edit))) return false;
+    const track = this.project?.tracks.at(-1);
+    if (track?.content.type === "instrument") {
+      this.openEditor(track.id, track.content.clips[0]?.pattern);
+    }
+    return true;
   };
 
   choosePiano = (track: number, preset: PianoPreset) =>

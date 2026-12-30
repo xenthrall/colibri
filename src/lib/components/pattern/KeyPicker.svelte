@@ -4,7 +4,13 @@
   import { studio } from "$lib/studio.svelte";
   import type { Key, Scale } from "$lib/types";
 
-  let { songKey }: { songKey: Key | null } = $props();
+  interface Props {
+    songKey: Key | null;
+    /** The song takes it, unless this says something else. */
+    onchoose?: (key: Key | null) => void;
+  }
+
+  let { songKey, onchoose = (key) => void studio.edit({ type: "setKey", key }) }: Props = $props();
 
   const scales = $derived(entriesOf(t.notes.scales));
 </script>
@@ -17,7 +23,7 @@
   onchange={(event) => {
     const { value } = event.currentTarget;
     const key = { scale: songKey?.scale ?? "minor", root: Number(value) };
-    void studio.edit({ type: "setKey", key: value === "none" ? null : key });
+    onchoose(value === "none" ? null : key);
   }}
 >
   <option value="none">{t.pattern.noKey}</option>
@@ -31,7 +37,7 @@
     value={songKey.scale}
     onchange={(event) => {
       const scale = event.currentTarget.value as Scale;
-      void studio.edit({ type: "setKey", key: { ...songKey, scale } });
+      onchoose({ ...songKey, scale });
     }}
   >
     {#each scales as [scale, name] (scale)}<option value={scale}>{name}</option>{/each}

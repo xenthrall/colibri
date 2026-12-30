@@ -42,6 +42,8 @@ pub struct Status {
     /// Beats left before recording begins.
     pub countdown: Option<u32>,
     pub pattern: Option<PatternStatus>,
+    /// Sample that is heard of a source alone.
+    pub source_position: Option<u64>,
     pub level: f32,
     pub clipped: bool,
     pub take: Option<LiveTake>,
@@ -59,6 +61,8 @@ pub enum Transport {
     Playing,
     /// One pattern alone, repeating.
     Pattern,
+    /// The source of a clip alone, with clicks.
+    Source,
     CountIn,
     Recording,
 }

@@ -51,6 +51,22 @@ opt-level = 2
 [profile.dev.package.symphonia-core]
 opt-level = 2
 
+# These run the model that hears notes.
+[profile.dev.package.rten]
+opt-level = 2
+
+[profile.dev.package.rten-gemm]
+opt-level = 2
+
+[profile.dev.package.rten-simd]
+opt-level = 2
+
+[profile.dev.package.rten-tensor]
+opt-level = 2
+
+[profile.dev.package.rten-vecmath]
+opt-level = 2
+
 # These write MP3 and FLAC files.
 [profile.dev.package.mp3lame-sys]
 opt-level = 2

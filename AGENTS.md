@@ -11,7 +11,7 @@ cuando una función real la necesita.
 - Tauri 2, SvelteKit (Svelte 5, modo SPA), TypeScript, Tailwind CSS 4, npm.
 - Audio en Rust: cpal (dispositivos), hound (WAV), rtrb (paso de muestras entre
   hilos), rubato (cambio de frecuencia), realfft (separar frecuencias),
-  symphonia (importar MP3, FLAC, OGG, M4A, AIFF y WAV), mp3lame-encoder y flacenc
+  rten (la red que oye las notas), symphonia (importar MP3, FLAC, OGG, M4A, AIFF y WAV), mp3lame-encoder y flacenc
   (exportar MP3 y FLAC) y serde. Cada dependencia se agrega cuando una función la usa.
 - Asistente en Rust: genai (modelos de varios proveedores) y keyring (llavero del
   sistema, donde van las claves).
@@ -41,6 +41,8 @@ cuando una función real la necesita.
   - `instruments/`: cómo suena cada instrumento.
   - `effects/`: cómo suena cada efecto.
   - `engine/`: mezcla, secuenciador, reproducción y micrófono.
+  - `hearing/`: averiguar el tempo, los compases, el tono y las notas de una
+    grabación.
   - `files/`: carpeta del proyecto, migraciones, importar y exportar.
   - `studio/`: lo que la app puede hacer; une todo lo anterior.
 

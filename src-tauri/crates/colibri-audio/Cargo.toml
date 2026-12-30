@@ -12,6 +12,8 @@ flacenc = "0.5"
 hound = "3.5.1"
 mp3lame-encoder = "0.3"
 realfft = "3.5.1"
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
 rtrb = "0.4.1"
 rubato = "5.2.0"
 serde = { version = "1", features = ["derive"] }
